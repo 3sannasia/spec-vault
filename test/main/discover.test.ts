@@ -1,0 +1,125 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { makeTmpDir, writeAt } from '../helpers/tmp';
+import { discover } from '../../src/main/sources/discover';
+import { isRelevantPath } from '../../src/main/sources/toolPaths';
+import type { Root } from '../../src/shared/types';
+
+const userRoot = (p: string): Root => ({ path: p, scope: 'user', userAdded: false });
+
+const USER_FILES = [
+  '.claude/skills/review-pr/SKILL.md',
+  '.claude/commands/ship.md',
+  '.claude/agents/helper.md',
+  '.claude/CLAUDE.md',
+  '.claude/settings.json',
+  '.cursor/skills/lint/SKILL.md',
+  '.cursor/commands/fmt.md',
+  '.cursor/agents/cur.md',
+  '.cursor/rules/style.mdc',
+  '.cursor/hooks.json',
+  '.agents/skills/cdx/SKILL.md',
+  '.codex/agents/dev.toml',
+  '.codex/AGENTS.md',
+  '.codex/hooks.json',
+];
+
+describe('discover', () => {
+  it('finds one spec per rule', async () => {
+    const home = await makeTmpDir();
+    for (const f of USER_FILES) await writeAt(home, f, 'x');
+    const { specs } = await discover([userRoot(home)]);
+    expect(specs).toHaveLength(14);
+    const by = (rel: string) => specs.find((s) => s.sourcePath === path.join(home, rel))!;
+    expect(by('.claude/commands/ship.md')).toMatchObject({ tool: 'Claude Code', type: 'workflow', format: 'markdown', name: 'ship' });
+    expect(by('.claude/settings.json')).toMatchObject({ tool: 'Claude Code', type: 'hooks', format: 'json', hooksOnly: true, name: 'Hooks (~)' });
+    expect(by('.cursor/rules/style.mdc')).toMatchObject({ tool: 'Cursor', type: 'instruction', name: 'style' });
+    expect(by('.codex/agents/dev.toml')).toMatchObject({ tool: 'Codex', type: 'subagent', format: 'toml', name: 'dev' });
+    expect(by('.codex/AGENTS.md')).toMatchObject({ tool: 'Codex', type: 'instruction', name: 'AGENTS.md (~)' });
+    expect(by('.claude/CLAUDE.md').name).toBe('CLAUDE.md (~)');
+    expect(by('.agents/skills/cdx/SKILL.md').tool).toBe('Codex');
+    expect(new Set(specs.map((s) => s.id)).size).toBe(14);
+    expect(specs.every((s) => s.id.length === 16)).toBe(true);
+  });
+
+  it('names skills by folder', async () => {
+    const home = await makeTmpDir();
+    await writeAt(home, '.claude/skills/review-pr/SKILL.md', 'x');
+    const { specs } = await discover([userRoot(home)]);
+    expect(specs).toHaveLength(1);
+    expect(specs[0].name).toBe('review-pr');
+    expect(specs[0].type).toBe('workflow');
+  });
+
+  it('ignores unrelated files', async () => {
+    const home = await makeTmpDir();
+    await writeAt(home, '.claude/projects/x/y.jsonl', 'x');
+    await writeAt(home, '.claude/skills/a/notes.md', 'x');
+    await writeAt(home, '.cursor/rules/sub/deep.mdc', 'x');
+    const { specs } = await discover([userRoot(home)]);
+    expect(specs).toEqual([]);
+  });
+
+  it('isRelevantPath prunes big folders', async () => {
+    const home = await makeTmpDir();
+    const root = userRoot(home);
+    expect(isRelevantPath(root, home + '/.claude/projects')).toBe(false);
+    expect(isRelevantPath(root, home + '/.claude/projects/x/y.jsonl')).toBe(false);
+    expect(isRelevantPath(root, home + '/.claude/skills')).toBe(true);
+    expect(isRelevantPath(root, home + '/.claude/skills/a')).toBe(true);
+    expect(isRelevantPath(root, home + '/.claude/skills/a/SKILL.md')).toBe(true);
+    expect(isRelevantPath(root, home + '/.claude/skills/a/notes.md')).toBe(false);
+    expect(isRelevantPath(root, home)).toBe(true);
+    expect(isRelevantPath(root, path.dirname(home))).toBe(false);
+    // project-only rule does not count for a user root
+    expect(isRelevantPath(root, home + '/CLAUDE.md')).toBe(false);
+    expect(isRelevantPath({ ...root, scope: 'project' }, home + '/CLAUDE.md')).toBe(true);
+    // user-only rule does not count for a project root
+    expect(isRelevantPath({ ...root, scope: 'project' }, home + '/.codex/AGENTS.md')).toBe(false);
+    expect(isRelevantPath(root, home + '/.codex/AGENTS.md')).toBe(true);
+  });
+
+  it('tracks a symlinked file once', async () => {
+    const home = await makeTmpDir();
+    await writeAt(home, '.claude/skills/s/SKILL.md', 'x');
+    await fs.mkdir(path.join(home, '.cursor/skills'), { recursive: true });
+    await fs.symlink(path.join(home, '.claude/skills/s'), path.join(home, '.cursor/skills/s'));
+    const { specs } = await discover([userRoot(home)]);
+    expect(specs).toHaveLength(1);
+    expect(specs[0].tool).toBe('Claude Code');
+    expect(specs[0].resolvedPath).toBe(await fs.realpath(path.join(home, '.claude/skills/s/SKILL.md')));
+  });
+
+  it('survives a symlink loop', async () => {
+    const home = await makeTmpDir();
+    await writeAt(home, '.claude/skills/a/SKILL.md', 'x');
+    await writeAt(home, '.claude/commands/c.md', 'x');
+    await fs.symlink(path.join(home, '.claude/skills'), path.join(home, '.claude/skills/loop'));
+    const t0 = Date.now();
+    const { specs } = await discover([userRoot(home)]);
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(specs.map((s) => s.name).sort()).toEqual(['a', 'c']);
+  });
+
+  it('reports unreachable added folders', async () => {
+    const home = await makeTmpDir();
+    await writeAt(home, '.claude/commands/c.md', 'x');
+    const missing = path.join(home, 'gone');
+    const { specs, unreachable } = await discover([
+      userRoot(home),
+      { path: missing, scope: 'project', userAdded: true },
+    ]);
+    expect(unreachable).toEqual([missing]);
+    expect(specs).toHaveLength(1);
+  });
+
+  it('project scope', async () => {
+    const base = await makeTmpDir();
+    const proj = path.join(base, 'myproj');
+    await writeAt(proj, 'CLAUDE.md', 'x');
+    await writeAt(proj, 'AGENTS.md', 'x');
+    const { specs } = await discover([{ path: proj, scope: 'project', userAdded: true }]);
+    expect(specs.map((s) => s.name).sort()).toEqual(['AGENTS.md (myproj)', 'CLAUDE.md (myproj)']);
+  });
+});
