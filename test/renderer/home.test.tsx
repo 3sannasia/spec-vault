@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Home } from '../../src/renderer/components/Home';
+import type { SpecSummary } from '../../src/shared/types';
+
+const DOT = 'Changed since you last opened it';
+
+function spec(id: string, name: string, updatedAt: string, unread = false): SpecSummary {
+  return {
+    id,
+    name,
+    type: 'workflow',
+    tool: 'Claude Code',
+    format: 'markdown',
+    sourcePath: `/fake/${id}.md`,
+    resolvedPath: `/fake/${id}.md`,
+    rootPath: '/fake',
+    sourceRemoved: false,
+    secretsHidden: false,
+    updatedAt,
+    contentHash: `h-${id}`,
+    unread,
+  };
+}
+
+const specs = [
+  spec('a', 'Oldest', '2026-11-01T10:00:00.000Z'),
+  spec('b', 'Newest', '2026-11-20T10:00:00.000Z', true),
+  spec('c', 'Middle', '2026-11-10T10:00:00.000Z'),
+];
+
+afterEach(cleanup);
+
+describe('Home', () => {
+  it('lists rows newest first', () => {
+    render(<Home specs={specs} onOpen={() => {}} />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Newest', 'Middle', 'Oldest']);
+  });
+
+  it('shows the unread dot only on the unread spec', () => {
+    render(<Home specs={specs} onOpen={() => {}} />);
+    const dots = screen.getAllByLabelText(DOT);
+    expect(dots).toHaveLength(1);
+    expect(dots[0].closest('li')?.textContent).toContain('Newest');
+  });
+
+  it('calls onOpen with the row id when clicked', () => {
+    const onOpen = vi.fn();
+    render(<Home specs={specs} onOpen={onOpen} />);
+    fireEvent.click(screen.getByText('Middle'));
+    expect(onOpen).toHaveBeenCalledWith('c');
+  });
+
+  it('shows the empty state', () => {
+    render(<Home specs={[]} onOpen={() => {}} />);
+    expect(screen.getByText(/^No specs found yet\./)).toBeTruthy();
+  });
+});
