@@ -22,3 +22,26 @@ export interface FoundSpec {
   name: string;
   hooksOnly: boolean;
 }
+
+export interface StoredSpec {
+  id: string;
+  name: string;
+  type: SpecType;
+  tool: ToolName;
+  format: SpecFormat;
+  sourcePath: string;
+  resolvedPath: string;
+  rootPath: string;
+  sourceRemoved: boolean;
+  secretsHidden: boolean;
+  /** ISO time of the latest version */
+  updatedAt: string;
+  /** sha256 hex of the stored content */
+  contentHash: string;
+}
+
+export interface VersionInfo {
+  oid: string;
+  label: string;
+  at: string;
+}
