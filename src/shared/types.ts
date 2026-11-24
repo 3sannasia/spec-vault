@@ -45,3 +45,10 @@ export interface VersionInfo {
   label: string;
   at: string;
 }
+
+export interface SyncStatus {
+  state: 'starting' | 'watching' | 'error';
+  /** plain sentences shown in the UI banner */
+  problems: string[];
+  lastSavedAt: string | null;
+}

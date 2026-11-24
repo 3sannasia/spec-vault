@@ -69,6 +69,17 @@ export function isRelevantPath(root: Root, absPath: string): boolean {
   });
 }
 
+/** The first rule (in RULES order) whose full pattern matches absPath below root, or null. */
+export function ruleFor(root: Root, absPath: string): SourceRule | null {
+  const segs = relSegments(root, absPath);
+  if (!segs || segs.length === 0) return null;
+  for (const rule of rulesFor(root)) {
+    const pat = rule.pattern.split('/');
+    if (segs.length === pat.length && segs.every((s, i) => segmentMatches(pat[i], s))) return rule;
+  }
+  return null;
+}
+
 export function specName(rule: SourceRule, absPath: string, root: Root): string {
   const where = root.scope === 'user' ? '~' : path.basename(root.path);
   if (rule.hooksOnly) return `Hooks (${where})`;
