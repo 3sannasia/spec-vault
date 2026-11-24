@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, rm, writeFile } from 'node:fs/promises';
 import fs from 'node:fs';
 import path from 'node:path';
 import git from 'isomorphic-git';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Vault, VaultConflictError } from '../../src/main/vault/vault';
 import type { FoundSpec } from '../../src/shared/types';
 import { makeTmpDir } from '../helpers/tmp';
@@ -23,6 +23,20 @@ function spec(n = 0): FoundSpec {
 }
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s));
 const log = (dir: string) => git.log({ fs, dir });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** Makes the next git commit fail, as a full disk or a locked index would. */
+function failNextCommit() {
+  const real = git.commit.bind(git);
+  return vi.spyOn(git, 'commit').mockImplementationOnce(async () => {
+    throw new Error('disk full');
+  }).mockImplementation(real);
+}
+
+const filesAt = async (dir: string, oid: string) => git.listFiles({ fs, dir, ref: oid });
 
 async function fresh() {
   const dir = path.join(await makeTmpDir(), 'vault');
@@ -117,5 +131,64 @@ describe('Vault', () => {
     const bad = vault.save({ spec: spec(1), content: 'x', secretsHidden: false, at: new Date('nope') });
     await expect(bad).rejects.toThrow();
     expect(await vault.save({ spec: spec(2), content: 'y', secretsHidden: false, at: at(1) })).toBeTruthy();
+  });
+
+  it('a failed commit does not lose that version', async () => {
+    const { dir, vault } = await fresh();
+    const s = spec();
+    await vault.save({ spec: s, content: 'one', secretsHidden: false, at: at(1) });
+    failNextCommit();
+    await expect(vault.save({ spec: s, content: 'two', secretsHidden: false, at: at(2) })).rejects.toThrow('disk full');
+    // The retry with the same content still makes the version.
+    expect(await vault.save({ spec: s, content: 'two', secretsHidden: false, at: at(3) })).toBeTruthy();
+    const v = await vault.listVersions(s.id);
+    expect(v).toHaveLength(2);
+    expect(await vault.readVersion(s.id, v[0].oid)).toBe('two');
+    expect((await log(dir)).length).toBe(3);
+  });
+
+  it('a failed first save leaves nothing behind for the next commit', async () => {
+    const { dir, vault } = await fresh();
+    failNextCommit();
+    await expect(vault.save({ spec: spec(1), content: 'x', secretsHidden: false, at: at(1) })).rejects.toThrow();
+    expect(await vault.listSpecs()).toEqual([]);
+    const oid = await vault.save({ spec: spec(2), content: 'y', secretsHidden: false, at: at(2) });
+    expect((await filesAt(dir, oid!)).filter((f) => f.startsWith('specs/'))).toEqual([
+      `specs/${spec(2).id}/meta.json`,
+      `specs/${spec(2).id}/spec.md`,
+    ]);
+    expect(await vault.save({ spec: spec(1), content: 'x', secretsHidden: false, at: at(3) })).toBeTruthy();
+    expect(await vault.listVersions(spec(1).id)).toHaveLength(1);
+  });
+
+  it('a failed source-removed commit is retried', async () => {
+    const { vault } = await fresh();
+    const s = spec();
+    await vault.save({ spec: s, content: 'a', secretsHidden: false, at: at(1) });
+    failNextCommit();
+    await expect(vault.setSourceRemoved(s.id, true, at(2))).rejects.toThrow('disk full');
+    expect((await vault.listSpecs())[0].sourceRemoved).toBe(false);
+    await vault.setSourceRemoved(s.id, true, at(3));
+    expect((await vault.listSpecs())[0].sourceRemoved).toBe(true);
+  });
+
+  it('skips a corrupt meta.json and reports it', async () => {
+    const { dir, vault } = await fresh();
+    await vault.save({ spec: spec(1), content: 'a', secretsHidden: false, at: at(1) });
+    await vault.save({ spec: spec(2), content: 'b', secretsHidden: false, at: at(2) });
+    await writeFile(path.join(dir, 'specs', spec(1).id, 'meta.json'), '{"id":');
+    await writeFile(path.join(dir, 'specs', '.DS_Store'), 'x');
+    expect((await vault.listSpecs()).map((s) => s.id)).toEqual([spec(2).id]);
+    expect(vault.unreadableSpecs()).toEqual([spec(1).id]);
+    // Saving it again repairs the record.
+    expect(await vault.save({ spec: spec(1), content: 'a', secretsHidden: false, at: at(3) })).toBeNull();
+    expect(await vault.listSpecs()).toHaveLength(2);
+    expect(vault.unreadableSpecs()).toEqual([]);
+  });
+
+  it('refuses a marked vault whose history is missing', async () => {
+    const { dir } = await fresh();
+    await rm(path.join(dir, '.git'), { recursive: true, force: true });
+    await expect(Vault.open(dir)).rejects.toThrow(`${dir} is a Spec Vault but its history (.git) is missing or damaged`);
   });
 });

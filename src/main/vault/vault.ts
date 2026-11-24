@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import git from 'isomorphic-git';
 import type { FoundSpec, SpecFormat, StoredSpec, VersionInfo } from '../../shared/types';
@@ -23,6 +23,8 @@ const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 export class Vault {
   private tail: Promise<unknown> = Promise.resolve();
+  /** Spec ids whose meta.json could not be read by the last listSpecs(). */
+  private unreadable: string[] = [];
 
   private constructor(
     private readonly dir: string,
@@ -36,7 +38,14 @@ export class Vault {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
-    if (entries && entries.includes(MARKER)) return new Vault(dir, false);
+    if (entries && entries.includes(MARKER)) {
+      try {
+        await git.resolveRef({ fs, dir, ref: 'refs/heads/main' });
+      } catch {
+        throw new Error(`${dir} is a Spec Vault but its history (.git) is missing or damaged`);
+      }
+      return new Vault(dir, false);
+    }
     if (entries && entries.length > 0) {
       throw new VaultConflictError(`${dir} already exists and is not a Spec Vault`);
     }
@@ -70,6 +79,50 @@ export class Vault {
     }
   }
 
+  /** meta.json as of the last commit: what a save is compared with, so a failed commit is retried. */
+  private async readCommittedMeta(id: string): Promise<StoredSpec | null> {
+    try {
+      const oid = await git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' });
+      const { blob } = await git.readBlob({ fs, dir: this.dir, oid, filepath: `specs/${id}/meta.json` });
+      return JSON.parse(new TextDecoder().decode(blob)) as StoredSpec;
+    } catch (e) {
+      if ((e as { code?: string }).code === 'NotFoundError' || e instanceof SyntaxError) return null;
+      throw e;
+    }
+  }
+
+  /**
+   * Writes files (vault-relative path → content) and commits them. If anything fails, the
+   * files and their index entries go back to how they were, so nothing half-done is shown by
+   * listSpecs or swept into the next commit, and the caller can simply retry.
+   */
+  private async writeAndCommit(files: Record<string, string>, message: string, at: Date): Promise<string> {
+    const paths = Object.keys(files);
+    const before = new Map<string, string | null>();
+    for (const rel of paths) {
+      try {
+        before.set(rel, await readFile(path.join(this.dir, rel), 'utf8'));
+      } catch {
+        before.set(rel, null);
+      }
+    }
+    try {
+      for (const rel of paths) {
+        await mkdir(path.dirname(path.join(this.dir, rel)), { recursive: true });
+        await writeFile(path.join(this.dir, rel), files[rel]);
+      }
+      return await this.commit(paths, message, at);
+    } catch (e) {
+      for (const rel of paths) {
+        const old = before.get(rel);
+        await git.resetIndex({ fs, dir: this.dir, filepath: rel }).catch(() => undefined);
+        if (old === null || old === undefined) await unlink(path.join(this.dir, rel)).catch(() => undefined);
+        else await writeFile(path.join(this.dir, rel), old).catch(() => undefined);
+      }
+      throw e;
+    }
+  }
+
   private async commit(files: string[], message: string, at: Date): Promise<string> {
     for (const filepath of files) await git.add({ fs, dir: this.dir, filepath });
     const timestamp = Math.floor(at.getTime() / 1000);
@@ -88,10 +141,21 @@ export class Vault {
     return this.enqueue(async () => {
       const iso = at.toISOString(); // throws on an invalid date, before anything is written
       const hash = sha256(content);
-      const prev = await this.readMeta(spec.id);
-      if (prev && prev.contentHash === hash) return null;
       const rel = `specs/${spec.id}`;
       const specFile = `spec.${EXT[spec.format]}`;
+      const metaPath = path.join(this.specDir(spec.id), 'meta.json');
+      const prev = await this.readCommittedMeta(spec.id);
+      this.unreadable = this.unreadable.filter((x) => x !== spec.id); // this save rewrites the record
+      if (prev && prev.contentHash === hash) {
+        // Already committed. Repair a damaged working copy of the record, if any.
+        const working = await this.readMeta(spec.id).catch(() => null);
+        if (working?.contentHash !== hash) {
+          await mkdir(this.specDir(spec.id), { recursive: true });
+          await writeFile(path.join(this.specDir(spec.id), specFile), content);
+          await writeFile(metaPath, JSON.stringify(prev, null, 2) + '\n');
+        }
+        return null;
+      }
       const meta: StoredSpec = {
         id: spec.id,
         name: spec.name,
@@ -106,23 +170,27 @@ export class Vault {
         updatedAt: iso,
         contentHash: hash,
       };
-      await mkdir(this.specDir(spec.id), { recursive: true });
-      await writeFile(path.join(this.specDir(spec.id), specFile), content);
-      await writeFile(path.join(this.specDir(spec.id), 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
       const label = prev ? `Updated in ${spec.tool}` : `Added from ${spec.tool}`;
-      return this.commit([`${rel}/${specFile}`, `${rel}/meta.json`], `${label}\n\nspec: ${spec.id}\n`, at);
+      return this.writeAndCommit(
+        { [`${rel}/${specFile}`]: content, [`${rel}/meta.json`]: JSON.stringify(meta, null, 2) + '\n' },
+        `${label}\n\nspec: ${spec.id}\n`,
+        at,
+      );
     });
   }
 
   setSourceRemoved(id: string, removed: boolean, at: Date): Promise<void> {
     return this.enqueue(async () => {
       at.toISOString();
-      const meta = await this.readMeta(id);
+      const meta = await this.readCommittedMeta(id);
       if (!meta || meta.sourceRemoved === removed) return;
       meta.sourceRemoved = removed;
-      await writeFile(path.join(this.specDir(id), 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
       const label = removed ? 'Source removed' : 'Source restored';
-      await this.commit([`specs/${id}/meta.json`], `${label}\n\nspec: ${id}\n`, at);
+      await this.writeAndCommit(
+        { [`specs/${id}/meta.json`]: JSON.stringify(meta, null, 2) + '\n' },
+        `${label}\n\nspec: ${id}\n`,
+        at,
+      );
     });
   }
 
@@ -130,14 +198,29 @@ export class Vault {
     return this.enqueue(async () => {
       let ids: string[];
       try {
-        ids = await readdir(path.join(this.dir, 'specs'));
+        const entries = await readdir(path.join(this.dir, 'specs'), { withFileTypes: true });
+        ids = entries.filter((e) => e.isDirectory()).map((e) => e.name); // never .DS_Store and the like
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
         throw e;
       }
-      const metas = await Promise.all(ids.map((id) => this.readMeta(id)));
+      const unreadable: string[] = [];
+      const metas = await Promise.all(
+        ids.map((id) =>
+          this.readMeta(id).catch(() => {
+            unreadable.push(id); // corrupt or unreadable: skip it, the next save repairs it
+            return null;
+          }),
+        ),
+      );
+      this.unreadable = unreadable.sort();
       return metas.filter((m): m is StoredSpec => m !== null);
     });
+  }
+
+  /** Spec ids skipped by the last listSpecs() because their meta.json could not be read. */
+  unreadableSpecs(): string[] {
+    return [...this.unreadable];
   }
 
   listVersions(id: string): Promise<VersionInfo[]> {
