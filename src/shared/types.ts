@@ -52,3 +52,38 @@ export interface SyncStatus {
   problems: string[];
   lastSavedAt: string | null;
 }
+
+// --- Renderer API (the only surface the renderer may use) -------------------------------
+
+export interface SpecSummary extends StoredSpec {
+  unread: boolean;
+}
+
+export type AddFolderResult = { added: true; path: string } | { added: false };
+
+export type UpdateInfo = { state: 'current' } | { state: 'available'; version: string; url: string } | { state: 'failed' };
+
+export interface SpecVaultApi {
+  /** Resolves after the initial scan. */
+  whenReady(): Promise<{ vaultError: string | null }>;
+  listSpecs(): Promise<SpecSummary[]>;
+  listVersions(id: string): Promise<VersionInfo[]>;
+  readVersion(id: string, oid: string): Promise<string>;
+  markOpened(id: string): Promise<void>;
+  copyText(text: string): Promise<void>;
+  addFolder(): Promise<AddFolderResult>;
+  getStatus(): Promise<SyncStatus>;
+  getOpenAtLogin(): Promise<boolean>;
+  setOpenAtLogin(on: boolean): Promise<void>;
+  checkForUpdate(): Promise<UpdateInfo>;
+  /** Only opens https://github.com/3sannasia/spec-vault/releases/... */
+  openReleasePage(url: string): Promise<void>;
+  onSpecsChanged(cb: () => void): () => void;
+  onStatus(cb: (s: SyncStatus) => void): () => void;
+}
+
+declare global {
+  interface Window {
+    specVault: SpecVaultApi;
+  }
+}
