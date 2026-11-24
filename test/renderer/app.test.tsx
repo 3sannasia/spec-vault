@@ -39,6 +39,10 @@ beforeEach(() => {
     listSpecs: vi.fn(async () => list),
     getStatus: vi.fn(async () => ({ state: 'watching', problems: [], lastSavedAt: null }) as SyncStatus),
     addFolder: vi.fn(async () => ({ added: false }) as const),
+    listVersions: vi.fn(async () => [{ oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' }]),
+    readVersion: vi.fn(async () => 'body text'),
+    markOpened: vi.fn(async () => undefined),
+    copyText: vi.fn(async () => undefined),
     onSpecsChanged: vi.fn((cb: () => void) => {
       specsChanged = cb;
       return unsubs[0];
@@ -99,5 +103,26 @@ describe('App', () => {
     unmount();
     expect(unsubs[0]).toHaveBeenCalled();
     expect(unsubs[1]).toHaveBeenCalled();
+  });
+
+  it('opens the viewer, re-fetches the list after markOpened, and falls back home when the spec goes away', async () => {
+    await boot();
+    const homeRow = screen.getAllByText('Reviewer').find((el) => el.closest('main'));
+    const before = (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length;
+    await act(async () => {
+      fireEvent.click(homeRow!);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.markOpened).toHaveBeenCalledWith('a');
+    expect((api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before);
+    expect(screen.getByText('body text')).toBeTruthy();
+
+    list = [spec('b', 'Planner')];
+    await act(async () => {
+      specsChanged?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole('heading', { name: 'Reviewer' })).toBeNull();
+    expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
   });
 });

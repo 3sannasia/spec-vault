@@ -1,22 +1,12 @@
-import { useEffect, useState } from 'react';
 import type { SpecSummary } from '../../shared/types';
 import { relativeTime } from '../lib/relativeTime';
+import { useNow } from '../lib/useNow';
 import { TYPE_LABELS } from './Sidebar';
 import { UnreadDot } from './UnreadDot';
 
 interface Props {
   specs: SpecSummary[];
   onOpen: (id: string) => void;
-}
-
-/** Re-render every minute so relative times stay current. */
-function useNow(): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
 }
 
 export function Home({ specs, onOpen }: Props) {
