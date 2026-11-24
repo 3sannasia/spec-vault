@@ -22,6 +22,15 @@ const LINE_KEY_VALUE =
 const FLAG_ARG =
   /(--(token|api[-_]key|password))(=|[ \t]+)(["']?)([^\s"'`]+)/gi;
 
+/** Words that follow a flag name in prose, never a secret value. */
+const PROSE_WORDS = new Set(
+  (
+    'a an and are as at be by can flag for from if in is it must not of on ' +
+    'only option or parameter set should so that the then this to value when ' +
+    'will with'
+  ).split(' '),
+);
+
 /** `Authorization: Bearer X` / `Authorization: Basic X`. */
 const AUTH_HEADER = /(Authorization:[ \t]*(?:Bearer|Basic)[ \t]+)([^\s"'`]+)/gi;
 
@@ -61,9 +70,10 @@ function maskInline(s: string): string {
   let out = s.replace(
     FLAG_ARG,
     (m, flag: string, name: string, sep: string, q: string, v: string) => {
-      // Skip env refs, a following flag, doc placeholders (`<token>`) and plain words (`--token to`).
-      if (SAFE_VALUE.test(v) || /^[-<[{]/.test(v) || /^[a-z]+$/.test(v))
-        return m;
+      // Skip env refs, a following flag and doc placeholders (`<token>`). In the
+      // space form only, also skip prose words (`Pass --token to the CLI`).
+      if (SAFE_VALUE.test(v) || /^[-<[{]/.test(v)) return m;
+      if (sep !== '=' && PROSE_WORDS.has(v.toLowerCase())) return m;
       return flag + sep + q + placeholder(name);
     },
   );

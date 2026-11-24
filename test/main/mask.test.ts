@@ -32,6 +32,29 @@ describe('mask', () => {
     expect(t.masked).toBe(true);
   });
 
+  it('masks lowercase-only flag values', () => {
+    const r = mask(
+      'run --token=lowercasevalue --password lowercasepassphrase --api-key abcdefgh',
+      'markdown',
+    );
+    expect(r.content).toBe(
+      'run --token=${TOKEN} --password ${PASSWORD} --api-key ${API_KEY}',
+    );
+    expect(r.masked).toBe(true);
+    // The `=` form is never prose, even with a prose-like word.
+    expect(mask('--token=to', 'markdown').content).toBe('--token=${TOKEN}');
+  });
+
+  it('leaves prose words after a flag alone', () => {
+    for (const text of [
+      'Pass --token to the CLI when needed.',
+      'Use --password or --api-key when prompted.',
+      'The --token flag is optional.',
+    ]) {
+      expect(mask(text, 'markdown')).toEqual({ content: text, masked: false });
+    }
+  });
+
   it('masks --flag=value, --api-key and --password', () => {
     const r = mask(
       'run --token=abc123 --api-key k3y456 --password hunter2',
