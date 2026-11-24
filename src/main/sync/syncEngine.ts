@@ -132,16 +132,26 @@ export class SyncEngine extends EventEmitter {
     this.scheduleRescan([...this.roots]);
   }
 
-  /** Adds a folder, scans it, then watches it. Resolves with the number of specs found in it. */
+  /**
+   * Adds a folder, scans it, then watches it. Resolves with the number of specs found in it;
+   * rejects when that scan failed (the failure is also in the status, and the rescan retries).
+   */
   async addRoot(root: Root): Promise<number> {
     if (this.stopped) return 0;
     if (!this.roots.some((r) => r.path === root.path)) this.roots.push(root);
     if (this.watcher && (await isDir(root.path))) this.watcher.add(root.path);
     let found = 0;
+    let failure: unknown = null;
     await this.enqueue(async () => {
-      found = await this.scan([root]);
+      try {
+        found = await this.scan([root]);
+      } catch (e) {
+        failure = e;
+        throw e;
+      }
     });
     this.scheduleRescan([root]);
+    if (failure !== null) throw failure;
     return found;
   }
 

@@ -378,4 +378,14 @@ describe('SyncEngine', () => {
     await sleep(200);
     expect(scan.mock.calls.length).toBe(n);
   });
+
+  it('addRoot rejects when scanning the new folder fails', async () => {
+    const ctx = await setup();
+    const engine = await startEngine(ctx);
+    const proj = path.join(await makeTmpDir(), 'proj');
+    await writeAt(proj, 'CLAUDE.md', '# p\n');
+    vi.spyOn(ctx.vault, 'listSpecs').mockRejectedValueOnce(new Error('vault unreadable'));
+    await expect(engine.addRoot({ path: proj, scope: 'project', userAdded: true })).rejects.toThrow('vault unreadable');
+    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: vault unreadable"]);
+  });
 });

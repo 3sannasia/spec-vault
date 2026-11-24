@@ -112,7 +112,8 @@ export function App() {
             </button>
           </div>
         )}
-        <ErrorBoundary onHome={goHome}>
+        {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
+        <ErrorBoundary key={route.page === 'spec' ? route.id : 'home'} onHome={goHome}>
           {current ? (
             <Viewer key={current.id} spec={current} onOpened={onOpened} />
           ) : (
