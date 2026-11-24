@@ -1,0 +1,33 @@
+name: Release
+
+# Pushing a tag like v1.0.0 builds the universal unsigned DMG and attaches it to a
+# draft GitHub Release (publish the draft by hand after checking it).
+#
+# Note: macOS runner minutes cost more than Linux minutes (they count several times over
+# against the free allowance) while the repo is private. Until the repo is public, the
+# owner may prefer to build locally with
+#   npm run make -- --arch=universal --platform=darwin
+# and upload the DMG from out/make by hand.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-forge publish --arch=universal --platform=darwin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
