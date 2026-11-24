@@ -1,11 +1,11 @@
 {
   "name": "spec-vault",
-  "productName": "spec-vault",
+  "productName": "Spec Vault",
   "version": "1.0.0",
   "private": true,
   "description": "Read-only macOS app that keeps a local git version history of your AI tool spec files.",
   "keywords": [],
-  "license": "MIT",
+  "license": "UNLICENSED",
   "author": {
     "name": "Akash Sannasi",
     "email": "sannasi2@illinois.edu"

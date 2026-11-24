@@ -52,7 +52,7 @@ You only need to do this once.
 
 Spec Vault does not update itself. To check for a new version, choose **Spec Vault → Check for Updates…** in the menu bar. If one is available, the app opens its Releases page; download the new `.dmg` and replace the app in Applications. The update check is the only time Spec Vault uses the network. Nothing about you or your specs is sent anywhere.
 
-Closing the window keeps Spec Vault running and saving versions. Quit it with **Spec Vault → Quit** (Cmd+Q). To start it automatically, turn on **Spec Vault → Open at Login**.
+Closing the window keeps Spec Vault running and saving versions. Quit it with **Spec Vault → Quit Spec Vault** (Cmd+Q). To start it automatically, turn on **Spec Vault → Open at Login**.
 
 ## For developers
 
