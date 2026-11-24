@@ -94,9 +94,13 @@ export function registerIpc(deps: IpcDeps): void {
     // Read it once now, so any macOS folder-access prompt appears while the user is here.
     // A failure is not fatal: the engine reports an unreachable folder in its status.
     await readdir(folder).catch(() => undefined);
-    await settings.addFolder(folder);
-    void engine.addRoot({ path: folder, scope: 'project', userAdded: true });
-    return { added: true, path: folder };
+    try {
+      await settings.addFolder(folder);
+      const found = await engine.addRoot({ path: folder, scope: 'project', userAdded: true });
+      return { added: true, path: folder, found };
+    } catch (e) {
+      return { added: false, path: folder, error: e instanceof Error ? e.message : String(e) };
+    }
   });
 
   handle('getStatus', async (): Promise<SyncStatus> => {

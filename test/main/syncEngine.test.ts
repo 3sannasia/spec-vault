@@ -1,6 +1,6 @@
 import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadState } from '../../src/main/state/readState';
 import { SyncEngine } from '../../src/main/sync/syncEngine';
 import { Vault } from '../../src/main/vault/vault';
@@ -21,6 +21,7 @@ async function waitFor(fn: () => Promise<boolean> | boolean, timeout = 3000): Pr
 const engines: SyncEngine[] = [];
 afterEach(async () => {
   await Promise.all(engines.splice(0).map((e) => e.stop()));
+  vi.restoreAllMocks();
 });
 
 interface Ctx {
@@ -46,8 +47,8 @@ async function setup(): Promise<Ctx> {
   };
 }
 
-async function startEngine(ctx: Ctx, debounceMs = 50): Promise<SyncEngine> {
-  const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots, debounceMs });
+async function startEngine(ctx: Ctx, debounceMs = 50, rescanMs?: number): Promise<SyncEngine> {
+  const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots, debounceMs, rescanMs });
   engines.push(engine);
   await engine.start();
   return engine;
@@ -306,5 +307,75 @@ describe('SyncEngine', () => {
     const specs = await ctx.vault.listSpecs();
     expect(specs.map((s) => s.name)).toEqual(['alpha']);
     expect(specs.some((s) => s.sourcePath.includes(`${path.sep}projects${path.sep}`))).toBe(false);
+  });
+
+  it('a failed save is shown as a problem until a later save succeeds', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    vi.spyOn(ctx.vault, 'save').mockRejectedValueOnce(new Error('disk full'));
+    const statuses: string[][] = [];
+    const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots, debounceMs: 50 });
+    engines.push(engine);
+    engine.on('status', (s: { problems: string[] }) => statuses.push(s.problems));
+    await engine.start();
+    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: disk full"]);
+    expect(statuses.some((p) => p.includes("Spec Vault couldn't save versions: disk full"))).toBe(true);
+
+    await engine.addRoot(ctx.roots[0]); // rescan: the save now succeeds
+    expect(await byName(ctx.vault, 'alpha')).toBeDefined();
+    expect(engine.status().problems).toEqual([]);
+    expect(statuses.at(-1)).toEqual([]);
+  });
+
+  it('a corrupt vault record is skipped and reported', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const betaFile = await writeAt(ctx.home, skill('beta'), '# beta\n');
+    const first = await startEngine(ctx);
+    const specs = await ctx.vault.listSpecs();
+    await first.stop();
+
+    for (const s of specs) await writeFile(path.join(ctx.vaultDir, 'specs', s.id, 'meta.json'), '{"id":');
+    await unlink(betaFile);
+    const vault = await Vault.open(ctx.vaultDir);
+    const engine = await startEngine({ ...ctx, vault });
+    // alpha's source is still there, so its record is repaired; beta's stays hidden.
+    expect((await vault.listSpecs()).map((s) => s.name)).toEqual(['alpha']);
+    expect(engine.status().problems).toEqual([
+      "Spec Vault couldn't read the saved details of 1 spec in its vault, so it is hidden. Its versions are kept.",
+    ]);
+  });
+
+  it('addRoot resolves with the number of specs found in that folder', async () => {
+    const ctx = await setup();
+    const engine = await startEngine(ctx);
+    const proj = path.join(await makeTmpDir(), 'proj');
+    await writeAt(proj, 'CLAUDE.md', '# p\n');
+    await writeAt(proj, 'AGENTS.md', '# a\n');
+    expect(await engine.addRoot({ path: proj, scope: 'project', userAdded: true })).toBe(2);
+    const parent = await makeTmpDir();
+    await writeAt(parent, 'nested/proj/CLAUDE.md', '# nested\n');
+    expect(await engine.addRoot({ path: parent, scope: 'project', userAdded: true })).toBe(0);
+  });
+
+  it('rescans once shortly after start and after addRoot, and stop cancels it', async () => {
+    const ctx = await setup();
+    const engine = await startEngine(ctx, 50, 100);
+    const scan = vi.spyOn(engine as unknown as { scan: (r: Root[]) => Promise<number> }, 'scan');
+    await waitFor(() => scan.mock.calls.length === 1);
+    expect(scan.mock.calls[0][0].map((r) => r.path)).toEqual([ctx.home]);
+
+    const proj = path.join(await makeTmpDir(), 'proj');
+    await mkdir(proj);
+    await engine.addRoot({ path: proj, scope: 'project', userAdded: true });
+    expect(scan.mock.calls.length).toBe(2); // the addRoot scan itself
+    await waitFor(() => scan.mock.calls.length === 3);
+    expect(scan.mock.calls[2][0].map((r) => r.path)).toEqual([proj]);
+
+    await engine.addRoot({ path: proj, scope: 'project', userAdded: true });
+    await engine.stop();
+    const n = scan.mock.calls.length;
+    await sleep(200);
+    expect(scan.mock.calls.length).toBe(n);
   });
 });

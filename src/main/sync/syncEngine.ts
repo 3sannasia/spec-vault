@@ -15,12 +15,19 @@ export interface SyncEngineOptions {
   readState: ReadState;
   roots: Root[];
   debounceMs?: number;
+  /** Delay of the one follow-up rescan after start() and addRoot() (closes the watcher-attach gap). */
+  rescanMs?: number;
   now?: () => Date;
 }
 
 const unreachableProblem = (p: string) => `Can't reach ${p}. Versions saved so far are kept.`;
 const watcherProblem = (message: string) =>
   `Spec Vault stopped watching for changes: ${message}. Restart the app to resume.`;
+const saveProblem = (message: string) => `Spec Vault couldn't save versions: ${message}`;
+const unreadableProblem = (n: number) =>
+  n === 1
+    ? "Spec Vault couldn't read the saved details of 1 spec in its vault, so it is hidden. Its versions are kept."
+    : `Spec Vault couldn't read the saved details of ${n} specs in its vault, so they are hidden. Their versions are kept.`;
 
 async function isDir(p: string): Promise<boolean> {
   try {
@@ -41,15 +48,20 @@ export class SyncEngine extends EventEmitter {
   private readonly readState: ReadState;
   private readonly roots: Root[];
   private readonly debounceMs: number;
+  private readonly rescanMs: number;
   private readonly now: () => Date;
 
   private state: SyncStatus['state'] = 'starting';
   private unreachable = new Set<string>();
   private watcherError: string | null = null;
+  /** The last failed work item's error, until a later save succeeds. */
+  private saveError: string | null = null;
+  private unreadableCount = 0;
   private lastSavedAt: string | null = null;
 
   private watcher: FSWatcher | null = null;
   private timers = new Map<string, NodeJS.Timeout>();
+  private rescans = new Set<NodeJS.Timeout>();
   /** All vault-changing work runs on this chain, one item at a time. */
   private work: Promise<void> = Promise.resolve();
   private started = false;
@@ -62,12 +74,15 @@ export class SyncEngine extends EventEmitter {
     this.readState = opts.readState;
     this.roots = [...opts.roots];
     this.debounceMs = opts.debounceMs ?? 500;
+    this.rescanMs = opts.rescanMs ?? 1000;
     this.now = opts.now ?? (() => new Date());
   }
 
   status(): SyncStatus {
     const problems = [...this.unreachable].map(unreachableProblem);
     if (this.watcherError !== null) problems.push(watcherProblem(this.watcherError));
+    if (this.saveError !== null) problems.push(saveProblem(this.saveError));
+    if (this.unreadableCount > 0) problems.push(unreadableProblem(this.unreadableCount));
     return { state: this.state, problems, lastSavedAt: this.lastSavedAt };
   }
 
@@ -106,7 +121,7 @@ export class SyncEngine extends EventEmitter {
     if (this.stopped) return;
 
     await this.enqueue(async () => {
-      await this.scan(this.roots);
+      await this.scan([...this.roots]);
       if (this.vault.isNew && !this.stopped) {
         const specs = await this.vault.listSpecs();
         await this.readState.markAllSeen(specs.map((s) => ({ id: s.id, contentHash: s.contentHash })));
@@ -114,13 +129,20 @@ export class SyncEngine extends EventEmitter {
     });
     if (this.stopped) return;
     if (this.state === 'starting') this.setState('watching');
+    this.scheduleRescan([...this.roots]);
   }
 
-  async addRoot(root: Root): Promise<void> {
-    if (this.stopped) return;
+  /** Adds a folder, scans it, then watches it. Resolves with the number of specs found in it. */
+  async addRoot(root: Root): Promise<number> {
+    if (this.stopped) return 0;
     if (!this.roots.some((r) => r.path === root.path)) this.roots.push(root);
     if (this.watcher && (await isDir(root.path))) this.watcher.add(root.path);
-    await this.enqueue(() => this.scan([root]));
+    let found = 0;
+    await this.enqueue(async () => {
+      found = await this.scan([root]);
+    });
+    this.scheduleRescan([root]);
+    return found;
   }
 
   async stop(): Promise<void> {
@@ -128,6 +150,8 @@ export class SyncEngine extends EventEmitter {
     this.wakeStart?.();
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
+    for (const t of this.rescans) clearTimeout(t);
+    this.rescans.clear();
     const w = this.watcher;
     this.watcher = null;
     if (w) await w.close();
@@ -157,19 +181,44 @@ export class SyncEngine extends EventEmitter {
     );
   }
 
+  /**
+   * One idempotent rescan of these roots a little later: a file written while a new watch is
+   * still attaching (macOS starts FSEvents streams asynchronously) gets no event otherwise.
+   */
+  private scheduleRescan(roots: Root[]): void {
+    if (this.stopped) return;
+    const t = setTimeout(() => {
+      this.rescans.delete(t);
+      if (this.stopped) return;
+      void this.enqueue(async () => {
+        await this.scan(roots);
+      });
+    }, this.rescanMs);
+    this.rescans.add(t);
+  }
+
   private onWatcherError(err: unknown): void {
     const message = err instanceof Error ? err.message : String(err);
     this.watcherError = message;
     this.setState('error');
   }
 
-  /** Runs fn after earlier work. The returned promise never rejects: a failed item is skipped and retried on the next event. */
+  /**
+   * Runs fn after earlier work. The returned promise never rejects: a failed item is skipped
+   * and retried on the next event, and its error is shown in the status until a save succeeds.
+   */
   private enqueue(fn: () => Promise<void>): Promise<void> {
     const run = this.work.then(async () => {
       try {
         await fn();
-      } catch {
-        // unexpected vault/fs failure for this item: leave it, the next event or launch retries
+      } catch (err) {
+        this.saveError = err instanceof Error ? err.message : String(err);
+        this.emitStatus();
+      }
+      const unreadable = this.vault.unreadableSpecs().length;
+      if (unreadable !== this.unreadableCount) {
+        this.unreadableCount = unreadable;
+        this.emitStatus();
       }
     });
     this.work = run;
@@ -224,15 +273,18 @@ export class SyncEngine extends EventEmitter {
 
   // --- scanning ---------------------------------------------------------------------------
 
-  /** Catch-up scan of the given roots; only specs of these (reachable) roots can be marked removed. */
-  private async scan(roots: Root[]): Promise<void> {
+  /**
+   * Catch-up scan of the given roots; only specs of these (reachable) roots can be marked
+   * removed. Returns how many specs were found in them.
+   */
+  private async scan(roots: Root[]): Promise<number> {
     const { specs, unreachable } = await discover(roots);
     const stored = await this.vault.listSpecs();
     const byId = new Map(stored.map((s) => [s.id, s]));
     const changed: string[] = [];
 
     for (const spec of specs) {
-      if (this.stopped) return;
+      if (this.stopped) return specs.length;
       if (await this.processSpec(spec, byId.get(spec.id))) changed.push(spec.id);
     }
 
@@ -240,7 +292,7 @@ export class SyncEngine extends EventEmitter {
     const scanned = new Set(roots.map((r) => r.path));
     const unreachableNow = new Set(unreachable);
     for (const s of stored) {
-      if (this.stopped) return;
+      if (this.stopped) return specs.length;
       if (s.sourceRemoved || foundPaths.has(s.resolvedPath)) continue;
       if (!scanned.has(s.rootPath) || unreachableNow.has(s.rootPath)) continue;
       if (!(await isDir(s.rootPath))) continue;
@@ -259,6 +311,7 @@ export class SyncEngine extends EventEmitter {
     }
     if (statusChanged) this.emitStatus();
     this.emitChanged(changed);
+    return specs.length;
   }
 
   /** extract → mask → save. Returns true when the spec got a new version or its removed flag changed. */
@@ -277,6 +330,7 @@ export class SyncEngine extends EventEmitter {
     const oid = await this.vault.save({ spec, content: masked.content, secretsHidden: masked.masked, at });
     if (oid) {
       this.lastSavedAt = at.toISOString();
+      this.saveError = null;
       this.emitStatus();
       return true;
     }

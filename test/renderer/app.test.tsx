@@ -125,4 +125,57 @@ describe('App', () => {
     expect(screen.queryByRole('heading', { name: 'Reviewer' })).toBeNull();
     expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
   });
+
+  async function clickAddFolder() {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add folder' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it('reports how many specs an added folder has', async () => {
+    api.addFolder = vi.fn(async () => ({ added: true, path: '/fake/code/proj', found: 3 }) as const);
+    await boot();
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain('Added proj: found 3 specs.');
+  });
+
+  it('says so when an added folder has no spec files', async () => {
+    api.addFolder = vi.fn(async () => ({ added: true, path: '/fake/Projects/', found: 0 }) as const);
+    await boot();
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain(
+      'No spec files found directly inside Projects. Choose the project folder itself.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows why a folder could not be added', async () => {
+    api.addFolder = vi.fn(async () => ({ added: false, path: '/fake/proj', error: 'disk full' }) as const);
+    await boot();
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain("Couldn't add proj: disk full");
+    api.addFolder = vi.fn(async () => {
+      throw new Error('IPC failed');
+    });
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain("Couldn't add the folder: IPC failed");
+  });
+
+  it('a cancelled folder choice shows nothing', async () => {
+    await boot();
+    await clickAddFolder();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows a startup failure in the banner instead of the empty state', async () => {
+    api.whenReady = vi.fn(async () => {
+      throw new Error('IPC down');
+    });
+    list = [];
+    await boot();
+    expect(screen.getByRole('alert').textContent).toContain("Spec Vault couldn't start syncing: IPC down");
+    expect(screen.queryByText(/No specs found yet/)).toBeNull();
+  });
 });

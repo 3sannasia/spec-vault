@@ -40,20 +40,23 @@ export class Settings {
     return [...this.data.addedFolders];
   }
 
-  /** Adds a folder (once) and saves. */
+  /** Adds a folder (once) and saves. The folder is kept only once the file is written. */
   addFolder(folder: string): Promise<void> {
-    if (this.data.addedFolders.includes(folder)) return this.queue;
-    this.data.addedFolders.push(folder);
-    const run = this.queue.then(() => this.write());
+    const run = this.queue.then(async () => {
+      if (this.data.addedFolders.includes(folder)) return;
+      const next: SettingsData = { addedFolders: [...this.data.addedFolders, folder] };
+      await this.write(next);
+      this.data = next;
+    });
     this.queue = run.catch(() => undefined);
     return run;
   }
 
-  private async write(): Promise<void> {
+  private async write(data: SettingsData): Promise<void> {
     const dir = path.dirname(this.file);
     await mkdir(dir, { recursive: true });
     const tmp = path.join(dir, `.${path.basename(this.file)}.${process.pid}.${this.counter++}.tmp`);
-    await writeFile(tmp, JSON.stringify(this.data, null, 2) + '\n');
+    await writeFile(tmp, JSON.stringify(data, null, 2) + '\n');
     await rename(tmp, this.file);
   }
 }

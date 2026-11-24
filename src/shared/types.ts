@@ -59,7 +59,11 @@ export interface SpecSummary extends StoredSpec {
   unread: boolean;
 }
 
-export type AddFolderResult = { added: true; path: string } | { added: false };
+/** `found`: specs found in the folder. A failure carries the chosen path and a plain error message. */
+export type AddFolderResult =
+  | { added: true; path: string; found: number }
+  | { added: false }
+  | { added: false; path: string; error: string };
 
 export type UpdateInfo = { state: 'current' } | { state: 'available'; version: string; url: string } | { state: 'failed' };
 
