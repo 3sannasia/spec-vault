@@ -16,7 +16,6 @@ function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
     resolvedPath: `/fake/${id}.md`,
     rootPath: '/fake',
     sourceRemoved: false,
-    secretsHidden: false,
     updatedAt,
     contentHash,
   };

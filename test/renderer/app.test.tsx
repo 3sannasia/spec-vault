@@ -15,7 +15,6 @@ function spec(id: string, name: string): SpecSummary {
     resolvedPath: `/fake/${id}.toml`,
     rootPath: '/fake',
     sourceRemoved: false,
-    secretsHidden: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
     unread: false,

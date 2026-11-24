@@ -7,8 +7,6 @@ import { useNow } from '../lib/useNow';
 import { HistoryPanel } from './HistoryPanel';
 import { TYPE_LABELS } from './Sidebar';
 
-const SECRETS_NOTE =
-  'Secrets hidden. Spec Vault replaced values that look like keys or tokens with placeholders like ${GITHUB_TOKEN} before saving.';
 const REMOVED_NOTE = 'The original file was removed. Its history is kept here.';
 const COPIED_MS = 1500;
 
@@ -155,7 +153,6 @@ export function Viewer({ spec, onOpened }: Props) {
           <p className="meta">
             {TYPE_LABELS[spec.type]} · {spec.tool} · Updated {relativeTime(spec.updatedAt, now)}
           </p>
-          {spec.secretsHidden && <p className="note">{SECRETS_NOTE}</p>}
           {spec.sourceRemoved && <p className="note">{REMOVED_NOTE}</p>}
           {versions !== null && versions.length === 0 ? (
             <p className="muted">No saved versions yet.</p>

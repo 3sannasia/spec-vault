@@ -68,7 +68,7 @@ describe('Vault', () => {
   it('first save is a version labeled Added from', async () => {
     const { vault } = await fresh();
     const s = spec();
-    expect(await vault.save({ spec: s, content: 'a', secretsHidden: false, at: at(1) })).toBeTruthy();
+    expect(await vault.save({ spec: s, content: 'a', at: at(1) })).toBeTruthy();
     const v = await vault.listVersions(s.id);
     expect(v).toHaveLength(1);
     expect(v[0].label).toBe('Added from Claude Code');
@@ -78,30 +78,29 @@ describe('Vault', () => {
   it('unchanged content makes no version', async () => {
     const { dir, vault } = await fresh();
     const s = spec();
-    await vault.save({ spec: s, content: 'a', secretsHidden: false, at: at(1) });
+    await vault.save({ spec: s, content: 'a', at: at(1) });
     const n = (await log(dir)).length;
-    expect(await vault.save({ spec: s, content: 'a', secretsHidden: false, at: at(2) })).toBeNull();
+    expect(await vault.save({ spec: s, content: 'a', at: at(2) })).toBeNull();
     expect((await log(dir)).length).toBe(n);
   });
 
   it('changed content makes a new version', async () => {
     const { vault } = await fresh();
     const s = spec();
-    await vault.save({ spec: s, content: 'one', secretsHidden: false, at: at(1) });
-    await vault.save({ spec: s, content: 'two', secretsHidden: true, at: at(2) });
+    await vault.save({ spec: s, content: 'one', at: at(1) });
+    await vault.save({ spec: s, content: 'two', at: at(2) });
     const v = await vault.listVersions(s.id);
     expect(v.map((x) => x.label)).toEqual(['Updated in Claude Code', 'Added from Claude Code']);
     expect(await vault.readVersion(s.id, v[0].oid)).toBe('two');
     expect(await vault.readVersion(s.id, v[1].oid)).toBe('one');
     const [stored] = await vault.listSpecs();
-    expect(stored.secretsHidden).toBe(true);
     expect(stored.updatedAt).toBe(at(2).toISOString());
   });
 
   it('source removed is not a version, and save restores it', async () => {
     const { dir, vault } = await fresh();
     const s = spec();
-    await vault.save({ spec: s, content: 'a', secretsHidden: false, at: at(1) });
+    await vault.save({ spec: s, content: 'a', at: at(1) });
     await vault.setSourceRemoved(s.id, true, at(2));
     expect((await vault.listSpecs())[0].sourceRemoved).toBe(true);
     expect(await vault.listVersions(s.id)).toHaveLength(1);
@@ -109,7 +108,7 @@ describe('Vault', () => {
     await vault.setSourceRemoved(s.id, true, at(3));
     await vault.setSourceRemoved('nope', true, at(3));
     expect((await log(dir)).length).toBe(n);
-    await vault.save({ spec: s, content: 'b', secretsHidden: false, at: at(4) });
+    await vault.save({ spec: s, content: 'b', at: at(4) });
     expect((await vault.listSpecs())[0].sourceRemoved).toBe(false);
     expect(await vault.listVersions(s.id)).toHaveLength(2);
   });
@@ -118,7 +117,7 @@ describe('Vault', () => {
     const { dir, vault } = await fresh();
     const r = await Promise.all(
       Array.from({ length: 20 }, (_, i) =>
-        vault.save({ spec: spec(i), content: `c${i}`, secretsHidden: false, at: at(i) }),
+        vault.save({ spec: spec(i), content: `c${i}`, at: at(i) }),
       ),
     );
     expect(r.every(Boolean)).toBe(true);
@@ -128,19 +127,19 @@ describe('Vault', () => {
 
   it('keeps working after a failed operation', async () => {
     const { vault } = await fresh();
-    const bad = vault.save({ spec: spec(1), content: 'x', secretsHidden: false, at: new Date('nope') });
+    const bad = vault.save({ spec: spec(1), content: 'x', at: new Date('nope') });
     await expect(bad).rejects.toThrow();
-    expect(await vault.save({ spec: spec(2), content: 'y', secretsHidden: false, at: at(1) })).toBeTruthy();
+    expect(await vault.save({ spec: spec(2), content: 'y', at: at(1) })).toBeTruthy();
   });
 
   it('a failed commit does not lose that version', async () => {
     const { dir, vault } = await fresh();
     const s = spec();
-    await vault.save({ spec: s, content: 'one', secretsHidden: false, at: at(1) });
+    await vault.save({ spec: s, content: 'one', at: at(1) });
     failNextCommit();
-    await expect(vault.save({ spec: s, content: 'two', secretsHidden: false, at: at(2) })).rejects.toThrow('disk full');
+    await expect(vault.save({ spec: s, content: 'two', at: at(2) })).rejects.toThrow('disk full');
     // The retry with the same content still makes the version.
-    expect(await vault.save({ spec: s, content: 'two', secretsHidden: false, at: at(3) })).toBeTruthy();
+    expect(await vault.save({ spec: s, content: 'two', at: at(3) })).toBeTruthy();
     const v = await vault.listVersions(s.id);
     expect(v).toHaveLength(2);
     expect(await vault.readVersion(s.id, v[0].oid)).toBe('two');
@@ -150,21 +149,21 @@ describe('Vault', () => {
   it('a failed first save leaves nothing behind for the next commit', async () => {
     const { dir, vault } = await fresh();
     failNextCommit();
-    await expect(vault.save({ spec: spec(1), content: 'x', secretsHidden: false, at: at(1) })).rejects.toThrow();
+    await expect(vault.save({ spec: spec(1), content: 'x', at: at(1) })).rejects.toThrow();
     expect(await vault.listSpecs()).toEqual([]);
-    const oid = await vault.save({ spec: spec(2), content: 'y', secretsHidden: false, at: at(2) });
+    const oid = await vault.save({ spec: spec(2), content: 'y', at: at(2) });
     expect((await filesAt(dir, oid!)).filter((f) => f.startsWith('specs/'))).toEqual([
       `specs/${spec(2).id}/meta.json`,
       `specs/${spec(2).id}/spec.md`,
     ]);
-    expect(await vault.save({ spec: spec(1), content: 'x', secretsHidden: false, at: at(3) })).toBeTruthy();
+    expect(await vault.save({ spec: spec(1), content: 'x', at: at(3) })).toBeTruthy();
     expect(await vault.listVersions(spec(1).id)).toHaveLength(1);
   });
 
   it('a failed source-removed commit is retried', async () => {
     const { vault } = await fresh();
     const s = spec();
-    await vault.save({ spec: s, content: 'a', secretsHidden: false, at: at(1) });
+    await vault.save({ spec: s, content: 'a', at: at(1) });
     failNextCommit();
     await expect(vault.setSourceRemoved(s.id, true, at(2))).rejects.toThrow('disk full');
     expect((await vault.listSpecs())[0].sourceRemoved).toBe(false);
@@ -174,14 +173,14 @@ describe('Vault', () => {
 
   it('skips a corrupt meta.json and reports it', async () => {
     const { dir, vault } = await fresh();
-    await vault.save({ spec: spec(1), content: 'a', secretsHidden: false, at: at(1) });
-    await vault.save({ spec: spec(2), content: 'b', secretsHidden: false, at: at(2) });
+    await vault.save({ spec: spec(1), content: 'a', at: at(1) });
+    await vault.save({ spec: spec(2), content: 'b', at: at(2) });
     await writeFile(path.join(dir, 'specs', spec(1).id, 'meta.json'), '{"id":');
     await writeFile(path.join(dir, 'specs', '.DS_Store'), 'x');
     expect((await vault.listSpecs()).map((s) => s.id)).toEqual([spec(2).id]);
     expect(vault.unreadableSpecs()).toEqual([spec(1).id]);
     // Saving it again repairs the record.
-    expect(await vault.save({ spec: spec(1), content: 'a', secretsHidden: false, at: at(3) })).toBeNull();
+    expect(await vault.save({ spec: spec(1), content: 'a', at: at(3) })).toBeNull();
     expect(await vault.listSpecs()).toHaveLength(2);
     expect(vault.unreadableSpecs()).toEqual([]);
   });

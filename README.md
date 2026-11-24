@@ -30,9 +30,9 @@ If `~/SpecVault` already exists and is not a Spec Vault, the app leaves it alone
 
 ## Secrets
 
-Before saving a version, Spec Vault replaces things that look like secrets (API tokens, keys, passwords, authorization values) with placeholders such as `${GITHUB_TOKEN}`, so the real value never enters the vault's history. Specs where this happened show a "secrets hidden" note.
+Spec Vault stores spec files exactly as they are written. It does not hide or remove secrets. If a spec or hook contains an API token, key or password, that value is saved in the vault, and it stays in the vault's git history even after you remove it from the original file.
 
-**Masking is best effort.** It works by pattern matching and can miss a secret written in an unusual way. Avoid pasting real keys into spec files.
+Keep secrets out of spec files: use environment variables (for example `$GITHUB_TOKEN`) instead of pasting the value. For `settings.json`, only the `hooks` section is stored, not `env` or other settings.
 
 ## Install
 

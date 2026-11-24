@@ -3,7 +3,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import type { FoundSpec, Root, StoredSpec, SyncStatus } from '../../shared/types';
-import { mask } from '../mask/mask';
 import { discover, matchSpec } from '../sources/discover';
 import { extract } from '../sources/extract';
 import { isRelevantPath } from '../sources/toolPaths';
@@ -324,7 +323,7 @@ export class SyncEngine extends EventEmitter {
     return specs.length;
   }
 
-  /** extract → mask → save. Returns true when the spec got a new version or its removed flag changed. */
+  /** extract → save. Returns true when the spec got a new version or its removed flag changed. */
   private async processSpec(spec: FoundSpec, stored: StoredSpec | undefined): Promise<boolean> {
     const result = await extract(spec);
     if (result.kind === 'unreadable') return false; // half-written or permission denied: retry on next event
@@ -335,9 +334,8 @@ export class SyncEngine extends EventEmitter {
       return true;
     }
 
-    const masked = mask(result.content, spec.format);
     const at = this.now();
-    const oid = await this.vault.save({ spec, content: masked.content, secretsHidden: masked.masked, at });
+    const oid = await this.vault.save({ spec, content: result.content, at });
     if (oid) {
       this.lastSavedAt = at.toISOString();
       this.saveError = null;

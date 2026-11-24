@@ -136,8 +136,8 @@ export class Vault {
     });
   }
 
-  save(input: { spec: FoundSpec; content: string; secretsHidden: boolean; at: Date }): Promise<string | null> {
-    const { spec, content, secretsHidden, at } = input;
+  save(input: { spec: FoundSpec; content: string; at: Date }): Promise<string | null> {
+    const { spec, content, at } = input;
     return this.enqueue(async () => {
       const iso = at.toISOString(); // throws on an invalid date, before anything is written
       const hash = sha256(content);
@@ -166,7 +166,6 @@ export class Vault {
         resolvedPath: spec.resolvedPath,
         rootPath: spec.rootPath,
         sourceRemoved: false,
-        secretsHidden,
         updatedAt: iso,
         contentHash: hash,
       };

@@ -159,20 +159,15 @@ describe('SyncEngine', () => {
     expect((await byName(ctx.vault, 'Hooks (~)'))!.sourceRemoved).toBe(false);
   });
 
-  it('a changed secret makes no new version', async () => {
+  it('stores the hooks section exactly as written', async () => {
     const ctx = await setup();
-    const file = await writeAt(ctx.home, '.claude/settings.json', hooksJson(fakeToken('A')));
+    const token = fakeToken('A');
+    await writeAt(ctx.home, '.claude/settings.json', hooksJson(token));
     await startWatching(ctx);
     const { id } = (await byName(ctx.vault, 'Hooks (~)'))!;
-    expect((await byName(ctx.vault, 'Hooks (~)'))!.secretsHidden).toBe(true);
-
-    await writeFile(file, hooksJson(fakeToken('B')));
-    await sleep(300);
-    expect(await versionCount(ctx.vault, id)).toBe(1);
-
-    // the engine is still processing this file: a real change still lands as exactly one version
-    await writeFile(file, hooksJson(fakeToken('B'), 'echo changed'));
-    await waitFor(async () => (await versionCount(ctx.vault, id)) === 2);
+    const [latest] = await ctx.vault.listVersions(id);
+    const stored = await ctx.vault.readVersion(id, latest.oid);
+    expect(JSON.parse(stored)).toEqual({ hooks: { env: { GITHUB_TOKEN: token }, PreToolUse: [{ command: 'echo hi' }] } });
   });
 
   it('deleting a source keeps history', async () => {

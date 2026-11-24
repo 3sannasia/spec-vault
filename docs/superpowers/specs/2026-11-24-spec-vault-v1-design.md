@@ -36,7 +36,7 @@ The first milestone proves the core promise: **your specs are saved and versione
 Failures even if it technically works:
 
 - The app ever modifies, moves or deletes a file in a tool's folder.
-- A secret (API token, key) ends up stored in the vault in readable form.
+- A secret (API token, key) ends up stored in the vault in readable form. (Owner decision, 2026-11-24: masking is removed for v1; files are stored verbatim and the README tells users to keep secrets out of specs.)
 - A macOS permission prompt appears unexpectedly in the background.
 - The sync silently stops and the user believes it is still saving versions.
 - Anything is uploaded or sent anywhere. The only network use is the update check.
@@ -94,7 +94,7 @@ The list is sorted by last updated, newest first, so recent changes are at the t
 
 - Read-only toward tools: the app has no code path that writes inside a tool's folders. It writes only to its own vault.
 - The interface cannot access files directly; it can only call list specs, read spec and copy text through a narrow bridge (Electron context isolation).
-- Secrets: the owner decided secrets must be masked (originally for MCP configs, which are now out of scope). The principle still stands for everything saved: versioned history must never keep a leaked secret. Masked values appear as placeholders named after the setting, for example `${GITHUB_TOKEN}`. For `settings.json` store only the `hooks` section. Masking applies to keys that look like tokens, keys, secrets, passwords or authorization values, to secret-looking values passed as command arguments, and to well-known token formats found in free text (builder's call on scope: specs are free text and a user may paste a key into one). The owner confirmed that masking must happen before saving, because versioned history would otherwise keep leaked secrets forever: the mask is applied before saving, so the vault never holds the real value at all, not only at copy time. A changed secret therefore does not create a new version. Because pattern matching can miss a secret, the viewer shows a visible "secrets hidden" note on any spec where masking was applied, and the README says masking is best effort.
+- Secrets: **v1 does not mask secrets (owner decision, 2026-11-24).** Files are stored verbatim; the README warns users that a secret in a spec stays in the vault history. Earlier design, kept for reference: Secrets: the owner decided secrets must be masked (originally for MCP configs, which are now out of scope). The principle still stands for everything saved: versioned history must never keep a leaked secret. Masked values appear as placeholders named after the setting, for example `${GITHUB_TOKEN}`. For `settings.json` store only the `hooks` section. Masking applies to keys that look like tokens, keys, secrets, passwords or authorization values, to secret-looking values passed as command arguments, and to well-known token formats found in free text (builder's call on scope: specs are free text and a user may paste a key into one). The owner confirmed that masking must happen before saving, because versioned history would otherwise keep leaked secrets forever: the mask is applied before saving, so the vault never holds the real value at all, not only at copy time. A changed secret therefore does not create a new version. Because pattern matching can miss a secret, the viewer shows a visible "secrets hidden" note on any spec where masking was applied, and the README says masking is best effort.
 - Folder access prompts happen only when the user clicks "Add folder", never during background scanning.
 
 ### Distribution
@@ -110,7 +110,7 @@ The list is sorted by last updated, newest first, so recent changes are at the t
 
 - Exact debounce interval and how to detect file-system events reliably (chokidar is the expected choice).
 - Parsing details per file type (frontmatter, TOML, JSON).
-- Exact masking rules for secrets and how to show masked values.
+- Exact masking rules for secrets and how to show masked values. (Not in v1: masking was removed.)
 - Vault folder layout inside `~/SpecVault`.
 - Visual details beyond the mockup, and empty and error states.
 - Test strategy.

@@ -6,8 +6,6 @@ import type { SpecSummary, SpecVaultApi, VersionInfo } from '../../src/shared/ty
 
 const CURRENT = 'line one\nline two changed\nline three';
 const OLDER = 'line one\nline two\nline three';
-const SECRETS =
-  'Secrets hidden. Spec Vault replaced values that look like keys or tokens with placeholders like ${GITHUB_TOKEN} before saving.';
 const REMOVED = 'The original file was removed. Its history is kept here.';
 
 function spec(over: Partial<SpecSummary> = {}): SpecSummary {
@@ -21,7 +19,6 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     resolvedPath: '/fake/reviewer.md',
     rootPath: '/fake',
     sourceRemoved: false,
-    secretsHidden: false,
     updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     contentHash: 'h1',
     unread: true,
@@ -131,14 +128,6 @@ describe('Viewer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to current' }));
     expect(content()).toBe(CURRENT);
     expect(screen.queryByText(/^Viewing an earlier version/)).toBeNull();
-  });
-
-  it('shows the secrets note only when secrets are hidden', async () => {
-    const { unmount } = await mount();
-    expect(screen.queryByText(SECRETS)).toBeNull();
-    unmount();
-    await mount(spec({ secretsHidden: true }));
-    expect(screen.getByText(SECRETS)).toBeTruthy();
   });
 
   it('shows the source-removed note only when the source is removed', async () => {

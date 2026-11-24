@@ -33,7 +33,6 @@ export interface StoredSpec {
   resolvedPath: string;
   rootPath: string;
   sourceRemoved: boolean;
-  secretsHidden: boolean;
   /** ISO time of the latest version */
   updatedAt: string;
   /** sha256 hex of the stored content */

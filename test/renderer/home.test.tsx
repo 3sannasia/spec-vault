@@ -17,7 +17,6 @@ function spec(id: string, name: string, updatedAt: string, unread = false): Spec
     resolvedPath: `/fake/${id}.md`,
     rootPath: '/fake',
     sourceRemoved: false,
-    secretsHidden: false,
     updatedAt,
     contentHash: `h-${id}`,
     unread,
