@@ -196,6 +196,143 @@ describe('mask', () => {
     }
   });
 
+  // Realistic leaks found in review: one row per shape. `tok` has no known token
+  // format, so only the shape rule can hide it; gh is a known GitHub format.
+  const tok = 'Zq9' + 'FAKE'.repeat(6) + 'x7';
+  const hookRows: [string, string][] = [
+    ['GITHUB_TOKEN=' + tok + ' npm publish', 'GITHUB_TOKEN=${GITHUB_TOKEN} npm publish'],
+    ['curl -H "X-Api-Key: ' + tok + '" https://api.example.com', 'curl -H "X-Api-Key: ${X_API_KEY}" https://api.example.com'],
+    ["curl -H 'Cookie: sid=" + tok + "' x", "curl -H 'Cookie: ${COOKIE}' x"],
+    ['curl -u admin:' + tok + ' https://example.com', 'curl -u admin:${PASSWORD} https://example.com'],
+    ['psql postgres://u:' + tok + '@h/db', 'psql postgres://u:${URL_PASSWORD}@h/db'],
+    [
+      'curl -X POST https://hooks.slack.com/services/T0/B0/' + tok,
+      'curl -X POST https://hooks.slack.com/services/${SLACK_WEBHOOK_URL}',
+    ],
+    ['curl -H "Authorization: token ' + tok + '" x', 'curl -H "Authorization: token ${AUTHORIZATION}" x'],
+    ['echo "Authorization: token ' + tok + '"', 'echo "Authorization: token ${AUTHORIZATION}"'],
+    ['cd x && OPENAI_KEY="' + tok + '" run', 'cd x && OPENAI_KEY="${OPENAI_KEY}" run'],
+    ['STRIPE_SECRET_KEY=' + tok + ';run', 'STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY};run'],
+    ['DATABASE_URL=postgres://u:' + tok + '@h/db run', 'DATABASE_URL=${DATABASE_URL} run'],
+    ['PASS=' + tok + ' login', 'PASS=${PASS} login'],
+    ['export SECRET_KEY=' + gh + ' && run', 'export SECRET_KEY=${SECRET_KEY} && run'],
+  ];
+
+  it('masks secrets in realistic hook commands', () => {
+    for (const [command, expected] of hookRows) {
+      const r = mask(hookCommand(command), 'json');
+      expect(r.content, command).toBe(hookCommand(expected));
+      expect(r.masked).toBe(true);
+    }
+  });
+
+  const mdRows: [string, string][] = [
+    // On a line of its own, `KEY=a;b` is a whole `key=value` line: all of it is masked.
+    ...hookRows.filter(([c]) => !c.includes(';')),
+    ['STRIPE_SECRET_KEY=' + tok + ';run', 'STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}'],
+    ['export API_KEY=' + tok + ' && run', 'export API_KEY=${API_KEY} && run'],
+    ['- token: ' + tok, '- token: ${TOKEN}'],
+    ['* password: "' + tok + '"', '* password: "${PASSWORD}"'],
+    ['API_KEY=' + tok + ' # from the dashboard', 'API_KEY=${API_KEY} # from the dashboard'],
+    ['"password": "pa\\"ss' + tok + '"', '"password": "${PASSWORD}"'],
+    ['SECRET_KEY: ' + tok, 'SECRET_KEY: ${SECRET_KEY}'],
+    ['STRIPE_SECRET_KEY: ' + tok, 'STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}'],
+    ['OPENAI_KEY = "' + tok + '"', 'OPENAI_KEY = "${OPENAI_KEY}"'],
+    ['DATABASE_URL: postgres://u:' + tok + '@h/db', 'DATABASE_URL: ${DATABASE_URL}'],
+    ['PASS: ' + tok, 'PASS: ${PASS}'],
+    ['pwd: ' + tok, 'pwd: ${PWD}'],
+    ['session: ' + tok, 'session: ${SESSION}'],
+    ['Run `API_KEY=' + tok + ' npm start`.', 'Run `API_KEY=${API_KEY} npm start`.'],
+  ];
+
+  it('masks secrets in realistic markdown', () => {
+    for (const [text, expected] of mdRows) {
+      const r = mask(text, 'markdown');
+      expect(r.content, text).toBe(expected);
+      expect(r.masked).toBe(true);
+    }
+  });
+
+  it('masks widened secret keys in JSON', () => {
+    const doc = json({
+      env: {
+        SECRET_KEY: tok,
+        STRIPE_SECRET_KEY: tok,
+        OPENAI_KEY: tok,
+        DATABASE_URL: 'postgres://u:' + tok + '@h/db',
+        PASS: tok,
+        pwd: tok,
+      },
+    });
+    const r = mask(doc, 'json');
+    expect(r.content).not.toContain(tok);
+    expect(JSON.parse(r.content).env).toEqual({
+      SECRET_KEY: '${SECRET_KEY}',
+      STRIPE_SECRET_KEY: '${STRIPE_SECRET_KEY}',
+      OPENAI_KEY: '${OPENAI_KEY}',
+      DATABASE_URL: '${DATABASE_URL}',
+      PASS: '${PASS}',
+      pwd: '${PWD}',
+    });
+  });
+
+  it('leaves look-alikes and safe values alone', () => {
+    const texts = [
+      'author: Jane',
+      'max_tokens: lots',
+      'keyboard: dvorak',
+      'monkey: george',
+      'primary_key: user_id',
+      'DATABASE_URL: postgres://localhost/db',
+      'Run AUTHOR=jane MAX_TOKENS=lots KEYBOARD=us make',
+      'PRIMARY_KEY=user_id make',
+      'DATABASE_URL=postgres://h:5432/db run',
+      'Session: 2',
+      'Visit https://example.com:8080/path for details.',
+      'TOKEN=$(cat ~/.token) run',
+      'TOKEN="$(security find-generic-password -w)" run',
+      'GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} run',
+      'curl -H "X-Api-Key: $API_KEY" x',
+      'curl -H "Content-Type: application/json" x',
+      'curl -u admin:$PASSWORD x',
+      'psql postgres://u:${DB_PASSWORD}@h/db',
+      'The pass mark is 80 percent. Bypass: none.',
+      'Cookies and sessions are explained below.',
+    ];
+    for (const text of texts) {
+      expect(mask(text, 'markdown'), text).toEqual({ content: text, masked: false });
+    }
+    const doc = json({
+      author: 'Jane',
+      max_tokens: '4096',
+      keyboard: 'us',
+      monkey: 'george',
+      primary_key: 'user_id',
+      base_url: 'https://example.com/api',
+      hooks: { PreToolUse: [{ command: 'MAX_TOKENS=lots AUTHOR=jane run' }] },
+    });
+    expect(mask(doc, 'json')).toEqual({ content: doc, masked: false });
+  });
+
+  it('is stable on the new shapes', () => {
+    for (const [text] of mdRows) {
+      const once = mask(text, 'markdown').content;
+      expect(mask(once, 'markdown'), text).toEqual({ content: once, masked: false });
+    }
+    for (const [command] of hookRows) {
+      const once = mask(hookCommand(command), 'json').content;
+      expect(mask(once, 'json'), command).toEqual({ content: once, masked: false });
+    }
+  });
+
+  it('two different secrets mask the new shapes to the same text', () => {
+    const other = 'Wy2' + 'ZZZZ'.repeat(6) + 'k3';
+    for (const [text] of mdRows) {
+      const swapped = text.split(tok).join(other).split(gh).join(gh2);
+      expect(mask(swapped, 'markdown').content, text).toBe(mask(text, 'markdown').content);
+    }
+  });
+
   it('two different secrets mask to the same text', () => {
     const file = (t: string) =>
       json({ hooks: { env: { GITHUB_TOKEN: t } }, note: 'echo ' + t });
