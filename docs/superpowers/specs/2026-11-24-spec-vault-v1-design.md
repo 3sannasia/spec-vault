@@ -59,7 +59,7 @@ How the vault stores versions:
 
 Why A: it directly delivers "specs outlive a subscription" because the vault is an ordinary folder with ordinary history.
 
-Interface: plain TypeScript, Preact, or React. Chosen: Preact with TypeScript and Vite (small, and v2 editing builds on it instead of replacing it). Not confirmed by the owner.
+Interface: plain TypeScript, Preact, or React. Proposed: Preact with TypeScript and Vite (small, and v2 editing builds on it instead of replacing it). The owner chose React with TypeScript and Vite instead.
 
 Background process: a separate helper process was rejected for v1 as too much install complexity. The sync engine runs in the Electron main process.
 
@@ -114,7 +114,7 @@ The list is sorted by last updated, newest first, so recent changes are at the t
 - Vault folder layout inside `~/SpecVault`.
 - Visual details beyond the mockup, and empty and error states.
 - Test strategy.
-- How to combine Forge with Vite and Preact. The builder must check how well Forge's Vite support works today; if it is not solid, use another Forge template and keep Vite for the interface only. This was not verified during design.
+- How to combine Forge with Vite and React (the owner chose React over Preact). The builder must check how well Forge's Vite support works today; if it is not solid, use another Forge template and keep Vite for the interface only. This was not verified during design.
 
 ## Notes for milestone 2: GitHub connection (not part of milestone 1)
 
@@ -135,7 +135,7 @@ Research done during design, kept so it is not repeated. The local vault is the 
 
 ## Open items
 
-- Owner to confirm: Preact (builder's call).
+- Decided: the owner chose React instead of Preact.
 - Verify the Cursor commands path (`.cursor/commands`) on a real install.
 - Logo: none exists yet. The splash uses the animated cursive "Spec Vault" text until one does. The builder picks a cursive font whose license allows bundling it in the app (for example an open-license script font from Google Fonts).
 - License: choose one before the repo goes public (owner has not chosen; MIT is the common permissive option).

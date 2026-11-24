@@ -19,6 +19,8 @@ Notes:
 - From `settings.json`, only the `hooks` section is saved. Everything else in that file is ignored.
 - The Cursor commands folder (`.cursor/commands`) comes from a secondary source and has not yet been checked against a real Cursor install.
 - macOS may ask for permission to read a folder when you click **Add folder**. Spec Vault never asks during background scanning.
+- macOS may ask once for access when you add a folder inside Desktop, Documents or Downloads. If it asks again after a relaunch or an update (possible for an unsigned app), approve it in **System Settings → Privacy & Security → Files and Folders**.
+- After you add a folder, Spec Vault says how many specs it found there. Choose the project folder itself (the one that holds `.claude`, `CLAUDE.md` or `AGENTS.md`), not a folder of projects.
 
 ## Where your versions live
 
