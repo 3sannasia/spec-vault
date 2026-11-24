@@ -9,8 +9,7 @@
     "noImplicitAny": true,
     "sourceMap": true,
     "resolveJsonModule": true,
-    "jsx": "react-jsx",
-    "jsxImportSource": "preact"
+    "jsx": "react-jsx"
   },
   "include": ["src/**/*", "test/**/*", "*.ts", "*.mts"]
 }
