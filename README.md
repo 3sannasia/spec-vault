@@ -1,6 +1,6 @@
 # Spec Vault
 
-Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructions you write for AI coding tools (Claude Code, Cursor and Codex), with every version saved. It watches the tools' folders in the background, and each time a spec changes it saves a new version into a folder you own. You can browse every spec, see its history, highlight what changed between versions, and copy any version out. Your work stays with you even if you cancel a subscription, switch tools or delete the original file.
+Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructions you write for AI coding tools (Claude Code, Cursor and Codex), with every version saved. It watches the tools' folders in the background, and each time a spec changes it saves a new version into a folder you own. You can browse or search every spec, see its history, highlight what changed between versions, and copy any version out. Your work stays with you even if you cancel a subscription, switch tools or delete the original file.
 
 Spec Vault only reads. It never changes, moves or deletes anything in a tool's folders.
 
@@ -29,6 +29,7 @@ You can also add project folders with the **Add folder** button. Spec Vault then
 
 Notes:
 
+- A skill is a folder with a `SKILL.md` file inside (for example `~/.claude/skills/release-notes/SKILL.md`). Other files in a skills folder are not picked up.
 - From `settings.json`, only the `hooks` section is saved. Everything else in that file is ignored.
 - The Cursor commands folder (`.cursor/commands`) comes from a secondary source and has not yet been checked against a real Cursor install.
 - macOS may ask for permission to read a folder when you click **Add folder**. Spec Vault never asks during background scanning.
@@ -71,13 +72,15 @@ Closing the window keeps Spec Vault running and saving versions. Quit it with **
 
 ## For developers
 
-Requires Node.js 22 or newer.
+Requires Node.js 26 or newer (see `.nvmrc`).
 
 ```sh
 npm install   # install dependencies
 npm start     # run the app in development
 npm test      # run the tests
 ```
+
+The Vite and Vitest configs live in `config/`; `forge.config.mts` at the root points to them.
 
 To build the universal (Apple Silicon + Intel) unsigned DMG:
 

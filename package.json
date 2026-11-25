@@ -11,6 +11,9 @@
     "email": "sannasi2@illinois.edu"
   },
   "main": ".vite/build/main.cjs",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "start": "electron-forge start",
     "package": "electron-forge package",
@@ -19,7 +22,7 @@
     "lint": "oxlint && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt --write",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --config config/vitest.config.mts"
   },
   "devDependencies": {
     "@electron-forge/cli": "^8.0.1",
