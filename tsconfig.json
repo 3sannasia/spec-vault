@@ -11,5 +11,5 @@
     "resolveJsonModule": true,
     "jsx": "react-jsx"
   },
-  "include": ["src/**/*", "test/**/*", "*.ts", "*.mts"]
+  "include": ["src/**/*", "test/**/*", "config/*.mts", "*.ts", "*.mts"]
 }
