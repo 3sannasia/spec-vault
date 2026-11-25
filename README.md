@@ -87,4 +87,4 @@ Pushing a tag such as `v1.0.0` runs the release workflow, which builds the DMG o
 
 ## License
 
-TODO: choose a license before the repo goes public.
+MIT. See [LICENSE](LICENSE).

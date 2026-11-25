@@ -5,7 +5,7 @@
   "private": true,
   "description": "Read-only macOS app that keeps a local git version history of your AI tool spec files.",
   "keywords": [],
-  "license": "UNLICENSED",
+  "license": "MIT",
   "author": {
     "name": "Akash Sannasi",
     "email": "sannasi2@illinois.edu"
