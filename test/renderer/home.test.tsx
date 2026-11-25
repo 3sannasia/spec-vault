@@ -52,6 +52,41 @@ describe('Home', () => {
     expect(onOpen).toHaveBeenCalledWith('c');
   });
 
+  it('filters rows by name as you type, ignoring case', () => {
+    render(<Home specs={specs} onOpen={() => {}} />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), { target: { value: 'mid' } });
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Middle']);
+  });
+
+  it('matches the tool and type label too', () => {
+    const mixed = [
+      { ...spec('x', 'Alpha', '2026-11-02T10:00:00.000Z'), tool: 'Cursor' as const },
+      { ...spec('y', 'Beta', '2026-11-03T10:00:00.000Z'), type: 'instruction' as const },
+    ];
+    render(<Home specs={mixed} onOpen={() => {}} />);
+    const box = screen.getByRole('searchbox', { name: 'Search specs' });
+    fireEvent.change(box, { target: { value: 'cursor' } });
+    expect(screen.getAllByRole('listitem').map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Alpha']);
+    fireEvent.change(box, { target: { value: 'instruction' } });
+    expect(screen.getAllByRole('listitem').map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Beta']);
+  });
+
+  it('says when nothing matches the search', () => {
+    render(<Home specs={specs} onOpen={() => {}} />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), { target: { value: 'zzz' } });
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByText('No specs match "zzz".')).toBeTruthy();
+  });
+
+  it('shows every row again when the search is cleared', () => {
+    render(<Home specs={specs} onOpen={() => {}} />);
+    const box = screen.getByRole('searchbox', { name: 'Search specs' });
+    fireEvent.change(box, { target: { value: 'mid' } });
+    fireEvent.change(box, { target: { value: '  ' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
   it('shows the empty state', () => {
     render(<Home specs={[]} onOpen={() => {}} />);
     expect(screen.getByText(/^No specs found yet\./)).toBeTruthy();
