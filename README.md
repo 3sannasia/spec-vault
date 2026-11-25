@@ -4,6 +4,10 @@ Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructio
 
 Spec Vault only reads. It never changes, moves or deletes anything in a tool's folders.
 
+![The home page, filtered by a search for "claude"](docs/screenshots/home-search.webp)
+
+![A spec open in the viewer, with its version history on the right](docs/screenshots/viewer.webp)
+
 ## What it reads
 
 Out of the box, Spec Vault looks in these folders in your home folder:
