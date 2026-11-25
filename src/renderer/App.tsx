@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AddFolderResult, SpecSummary, SyncStatus } from '../shared/types';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Home } from './components/Home';
+import { Sidebar } from './components/Sidebar';
+import { Splash } from './components/Splash';
+import { StatusBanner } from './components/StatusBanner';
+import { Viewer } from './components/Viewer';
+
+export type Route = { page: 'home' } | { page: 'spec'; id: string };
+
+const folderName = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The short message shown after "Add folder", or null when the user cancelled. */
+function addFolderMessage(r: AddFolderResult): string | null {
+  if (r.added) {
+    const name = folderName(r.path);
+    if (r.found === 0) return `No spec files found directly inside ${name}. Choose the project folder itself.`;
+    return `Added ${name}: found ${r.found} ${r.found === 1 ? 'spec' : 'specs'}.`;
+  }
+  return 'error' in r ? `Couldn't add ${folderName(r.path)}: ${r.error}` : null;
+}
+
+export function App() {
+  const [ready, setReady] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+  const [vaultError, setVaultError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [specs, setSpecs] = useState<SpecSummary[]>([]);
+  const [status, setStatus] = useState<SyncStatus | null>(null);
+  const [route, setRoute] = useState<Route>({ page: 'home' });
+  const listSeq = useRef(0);
+  const alive = useRef(true);
+
+  // Only the newest listSpecs() answer is applied, so a slow early call cannot overwrite a later one.
+  const refresh = useCallback(async () => {
+    const seq = ++listSeq.current;
+    try {
+      const list = await window.specVault.listSpecs();
+      if (alive.current && seq === listSeq.current) setSpecs(list);
+    } catch {
+      // Keep the current list; the next specs-changed event retries.
+    }
+  }, []);
+
+  useEffect(() => {
+    const api = window.specVault;
+    alive.current = true;
+
+    const offSpecs = api.onSpecsChanged(() => void refresh());
+    const offStatus = api.onStatus((s) => setStatus(s));
+
+    void (async () => {
+      try {
+        const { vaultError } = await api.whenReady();
+        if (!alive.current) return;
+        setVaultError(vaultError);
+        const [, st] = await Promise.all([refresh(), api.getStatus().catch(() => null)]);
+        // A status pushed while getStatus() was in flight is newer; keep it.
+        if (alive.current && st) setStatus((prev) => prev ?? st);
+      } catch (e) {
+        if (alive.current) setStartError(`Spec Vault couldn't start syncing: ${errorText(e)}`);
+      } finally {
+        if (alive.current) setReady(true);
+      }
+    })();
+
+    return () => {
+      alive.current = false;
+      offSpecs();
+      offStatus();
+    };
+  }, [refresh]);
+
+  const current = route.page === 'spec' ? specs.find((s) => s.id === route.id) : undefined;
+
+  // A spec that left the list (for example its vault entry is gone) falls back to Home.
+  useEffect(() => {
+    if (route.page === 'spec' && !current) setRoute({ page: 'home' });
+  }, [route, current]);
+
+  const onOpened = useCallback(() => void refresh(), [refresh]);
+
+  const finishSplash = useCallback(() => setSplashDone(true), []);
+  const addFolder = useCallback(() => {
+    setNotice(null);
+    void window.specVault.addFolder().then(
+      (r) => {
+        if (alive.current) setNotice(addFolderMessage(r));
+      },
+      (e: unknown) => {
+        if (alive.current) setNotice(`Couldn't add the folder: ${errorText(e)}`);
+      },
+    );
+  }, []);
+  const goHome = useCallback(() => setRoute({ page: 'home' }), []);
+
+  if (!splashDone) return <Splash done={ready} onFinished={finishSplash} />;
+
+  return (
+    <div className="app">
+      <Sidebar specs={specs} route={route} onNavigate={setRoute} onAddFolder={addFolder} />
+      <main className="main">
+        <StatusBanner status={status} vaultError={vaultError ?? startError} />
+        {notice && (
+          <div className="notice" role="status">
+            <span>{notice}</span>
+            <button type="button" className="notice-close" onClick={() => setNotice(null)}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
+        <ErrorBoundary key={route.page === 'spec' ? route.id : 'home'} onHome={goHome}>
+          {current ? (
+            <Viewer key={current.id} spec={current} onOpened={onOpened} />
+          ) : (
+            <div className="page-wrap">
+              {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
+              {!(startError && specs.length === 0) && (
+                <Home specs={specs} onOpen={(id) => setRoute({ page: 'spec', id })} />
+              )}
+            </div>
+          )}
+        </ErrorBoundary>
+      </main>
+    </div>
+  );
+}

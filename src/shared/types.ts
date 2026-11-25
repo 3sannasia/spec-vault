@@ -1,0 +1,92 @@
+export type ToolName = 'Claude Code' | 'Cursor' | 'Codex';
+export type SpecType = 'workflow' | 'instruction' | 'subagent' | 'hooks';
+export type SpecFormat = 'markdown' | 'toml' | 'json';
+
+export interface Root {
+  path: string;
+  scope: 'user' | 'project';
+  userAdded: boolean;
+}
+
+export interface FoundSpec {
+  /** sha256(resolvedPath) hex, first 16 chars */
+  id: string;
+  /** path as found under the root */
+  sourcePath: string;
+  /** fs.realpath of sourcePath */
+  resolvedPath: string;
+  rootPath: string;
+  tool: ToolName;
+  type: SpecType;
+  format: SpecFormat;
+  name: string;
+  hooksOnly: boolean;
+}
+
+export interface StoredSpec {
+  id: string;
+  name: string;
+  type: SpecType;
+  tool: ToolName;
+  format: SpecFormat;
+  sourcePath: string;
+  resolvedPath: string;
+  rootPath: string;
+  sourceRemoved: boolean;
+  /** ISO time of the latest version */
+  updatedAt: string;
+  /** sha256 hex of the stored content */
+  contentHash: string;
+}
+
+export interface VersionInfo {
+  oid: string;
+  label: string;
+  at: string;
+}
+
+export interface SyncStatus {
+  state: 'starting' | 'watching' | 'error';
+  /** plain sentences shown in the UI banner */
+  problems: string[];
+  lastSavedAt: string | null;
+}
+
+// --- Renderer API (the only surface the renderer may use) -------------------------------
+
+export interface SpecSummary extends StoredSpec {
+  unread: boolean;
+}
+
+/** `found`: specs found in the folder. A failure carries the chosen path and a plain error message. */
+export type AddFolderResult =
+  | { added: true; path: string; found: number }
+  | { added: false }
+  | { added: false; path: string; error: string };
+
+export type UpdateInfo = { state: 'current' } | { state: 'available'; version: string; url: string } | { state: 'failed' };
+
+export interface SpecVaultApi {
+  /** Resolves after the initial scan. */
+  whenReady(): Promise<{ vaultError: string | null }>;
+  listSpecs(): Promise<SpecSummary[]>;
+  listVersions(id: string): Promise<VersionInfo[]>;
+  readVersion(id: string, oid: string): Promise<string>;
+  markOpened(id: string): Promise<void>;
+  copyText(text: string): Promise<void>;
+  addFolder(): Promise<AddFolderResult>;
+  getStatus(): Promise<SyncStatus>;
+  getOpenAtLogin(): Promise<boolean>;
+  setOpenAtLogin(on: boolean): Promise<void>;
+  checkForUpdate(): Promise<UpdateInfo>;
+  /** Only opens https://github.com/3sannasia/spec-vault/releases/... */
+  openReleasePage(url: string): Promise<void>;
+  onSpecsChanged(cb: () => void): () => void;
+  onStatus(cb: (s: SyncStatus) => void): () => void;
+}
+
+declare global {
+  interface Window {
+    specVault: SpecVaultApi;
+  }
+}

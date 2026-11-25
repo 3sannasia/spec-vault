@@ -36,7 +36,7 @@ The first milestone proves the core promise: **your specs are saved and versione
 Failures even if it technically works:
 
 - The app ever modifies, moves or deletes a file in a tool's folder.
-- A secret (API token, key) ends up stored in the vault in readable form.
+- A secret (API token, key) ends up stored in the vault in readable form. (Owner decision, 2026-11-24: masking is removed for v1; files are stored verbatim and the README tells users to keep secrets out of specs.)
 - A macOS permission prompt appears unexpectedly in the background.
 - The sync silently stops and the user believes it is still saving versions.
 - Anything is uploaded or sent anywhere. The only network use is the update check.
@@ -59,7 +59,7 @@ How the vault stores versions:
 
 Why A: it directly delivers "specs outlive a subscription" because the vault is an ordinary folder with ordinary history.
 
-Interface: plain TypeScript, Preact, or React. Chosen: Preact with TypeScript and Vite (small, and v2 editing builds on it instead of replacing it). Not confirmed by the owner.
+Interface: plain TypeScript, Preact, or React. Proposed: Preact with TypeScript and Vite (small, and v2 editing builds on it instead of replacing it). The owner chose React with TypeScript and Vite instead.
 
 Background process: a separate helper process was rejected for v1 as too much install complexity. The sync engine runs in the Electron main process.
 
@@ -86,6 +86,8 @@ The mockup is the visual reference for the viewer: https://claude.ai/artifact/8p
 
 The list is sorted by last updated, newest first, so recent changes are at the top. Clicking a spec opens it in the viewer. A sidebar "Home" entry returns here.
 
+**Search (owner's request, 2026-11-24).** A search box sits at the top of the home page. As the user types, the list narrows to specs whose name, source tool or type label contains the text, ignoring case; the order stays newest first. When nothing matches, the page says so ("No specs match …"). Clearing the box shows every spec again. The box is hidden while there are no specs at all, so the "No specs found yet" message shows on its own. Search covers names and labels only, not the text inside specs (builder's call; full-text search is a possible later step).
+
 **3. Viewer.** The document-style viewer from the mockup: a sidebar of specs grouped by type, a read-only page showing the current spec with a Copy button, and a version history panel grouped by day. Selecting an older version shows it read-only, with "Highlight changes" and Copy. v1 has no Restore button and no "Lives at" line.
 
 **Unread dot.** A spec gets the orange dot when a new version is saved after the user last opened that spec. The dot shows both on the spec's home page row and on its sidebar entry. Opening the spec clears the dot. Each spec is marked unread by itself, like an email inbox, not by app launch, so a dot stays until the user actually looks at that spec. A spec found for the first time on the first scan starts read, so a new user doesn't see every spec with a dot. A spec found later, such as a new skill, starts unread. The read state is stored locally, outside the vault's git history. (The owner confirmed these rules.)
@@ -94,7 +96,7 @@ The list is sorted by last updated, newest first, so recent changes are at the t
 
 - Read-only toward tools: the app has no code path that writes inside a tool's folders. It writes only to its own vault.
 - The interface cannot access files directly; it can only call list specs, read spec and copy text through a narrow bridge (Electron context isolation).
-- Secrets: the owner decided secrets must be masked (originally for MCP configs, which are now out of scope). The principle still stands for everything saved: versioned history must never keep a leaked secret. Masked values appear as placeholders named after the setting, for example `${GITHUB_TOKEN}`. For `settings.json` store only the `hooks` section. Masking applies to keys that look like tokens, keys, secrets, passwords or authorization values, to secret-looking values passed as command arguments, and to well-known token formats found in free text (builder's call on scope: specs are free text and a user may paste a key into one). The owner confirmed that masking must happen before saving, because versioned history would otherwise keep leaked secrets forever: the mask is applied before saving, so the vault never holds the real value at all, not only at copy time. A changed secret therefore does not create a new version. Because pattern matching can miss a secret, the viewer shows a visible "secrets hidden" note on any spec where masking was applied, and the README says masking is best effort.
+- Secrets: **v1 does not mask secrets (owner decision, 2026-11-24).** Files are stored verbatim; the README warns users that a secret in a spec stays in the vault history. Earlier design, kept for reference: Secrets: the owner decided secrets must be masked (originally for MCP configs, which are now out of scope). The principle still stands for everything saved: versioned history must never keep a leaked secret. Masked values appear as placeholders named after the setting, for example `${GITHUB_TOKEN}`. For `settings.json` store only the `hooks` section. Masking applies to keys that look like tokens, keys, secrets, passwords or authorization values, to secret-looking values passed as command arguments, and to well-known token formats found in free text (builder's call on scope: specs are free text and a user may paste a key into one). The owner confirmed that masking must happen before saving, because versioned history would otherwise keep leaked secrets forever: the mask is applied before saving, so the vault never holds the real value at all, not only at copy time. A changed secret therefore does not create a new version. Because pattern matching can miss a secret, the viewer shows a visible "secrets hidden" note on any spec where masking was applied, and the README says masking is best effort.
 - Folder access prompts happen only when the user clicks "Add folder", never during background scanning.
 
 ### Distribution
@@ -110,11 +112,11 @@ The list is sorted by last updated, newest first, so recent changes are at the t
 
 - Exact debounce interval and how to detect file-system events reliably (chokidar is the expected choice).
 - Parsing details per file type (frontmatter, TOML, JSON).
-- Exact masking rules for secrets and how to show masked values.
+- Exact masking rules for secrets and how to show masked values. (Not in v1: masking was removed.)
 - Vault folder layout inside `~/SpecVault`.
 - Visual details beyond the mockup, and empty and error states.
 - Test strategy.
-- How to combine Forge with Vite and Preact. The builder must check how well Forge's Vite support works today; if it is not solid, use another Forge template and keep Vite for the interface only. This was not verified during design.
+- How to combine Forge with Vite and React (the owner chose React over Preact). The builder must check how well Forge's Vite support works today; if it is not solid, use another Forge template and keep Vite for the interface only. This was not verified during design.
 
 ## Notes for milestone 2: GitHub connection (not part of milestone 1)
 
@@ -135,8 +137,8 @@ Research done during design, kept so it is not repeated. The local vault is the 
 
 ## Open items
 
-- Owner to confirm: Preact (builder's call).
+- Decided: the owner chose React instead of Preact.
 - Verify the Cursor commands path (`.cursor/commands`) on a real install.
 - Logo: none exists yet. The splash uses the animated cursive "Spec Vault" text until one does. The builder picks a cursive font whose license allows bundling it in the app (for example an open-license script font from Google Fonts).
-- License: choose one before the repo goes public (owner has not chosen; MIT is the common permissive option).
+- Decided: the license is MIT (owner's decision, 2026-11-24).
 - Apple Developer membership: owner has none; v1 ships unsigned for testers (decided). Revisit before any public launch.

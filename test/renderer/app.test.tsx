@@ -1,0 +1,180 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/renderer/App';
+import type { SpecSummary, SpecVaultApi, SyncStatus } from '../../src/shared/types';
+
+function spec(id: string, name: string): SpecSummary {
+  return {
+    id,
+    name,
+    type: 'subagent',
+    tool: 'Codex',
+    format: 'toml',
+    sourcePath: `/fake/${id}.toml`,
+    resolvedPath: `/fake/${id}.toml`,
+    rootPath: '/fake',
+    sourceRemoved: false,
+    updatedAt: '2026-11-20T10:00:00.000Z',
+    contentHash: `h-${id}`,
+    unread: false,
+  };
+}
+
+let specsChanged: (() => void) | null;
+let statusCb: ((s: SyncStatus) => void) | null;
+let unsubs: ReturnType<typeof vi.fn>[];
+let api: SpecVaultApi;
+let list: SpecSummary[];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  specsChanged = null;
+  statusCb = null;
+  unsubs = [vi.fn(), vi.fn()];
+  list = [spec('a', 'Reviewer')];
+  api = {
+    whenReady: vi.fn(async () => ({ vaultError: null })),
+    listSpecs: vi.fn(async () => list),
+    getStatus: vi.fn(async () => ({ state: 'watching', problems: [], lastSavedAt: null }) as SyncStatus),
+    addFolder: vi.fn(async () => ({ added: false }) as const),
+    listVersions: vi.fn(async () => [{ oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' }]),
+    readVersion: vi.fn(async () => 'body text'),
+    markOpened: vi.fn(async () => undefined),
+    copyText: vi.fn(async () => undefined),
+    onSpecsChanged: vi.fn((cb: () => void) => {
+      specsChanged = cb;
+      return unsubs[0];
+    }),
+    onStatus: vi.fn((cb: (s: SyncStatus) => void) => {
+      statusCb = cb;
+      return unsubs[1];
+    }),
+  } as unknown as SpecVaultApi;
+  window.specVault = api;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+async function boot() {
+  const r = render(<App />);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2000);
+  });
+  return r;
+}
+
+describe('App', () => {
+  it('shows home after the splash and refetches on specs-changed', async () => {
+    await boot();
+    expect(api.whenReady).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByText('Reviewer').length).toBeGreaterThan(0);
+
+    list = [spec('a', 'Reviewer'), spec('b', 'Planner')];
+    await act(async () => {
+      specsChanged?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getAllByText('Planner').length).toBeGreaterThan(0);
+  });
+
+  it('shows status problems and the vault error in the banner', async () => {
+    api.whenReady = vi.fn(async () => ({ vaultError: 'The vault folder is not a vault.' }));
+    await boot();
+    await act(async () => {
+      statusCb?.({ state: 'error', problems: ['Cannot read /fake/x.'], lastSavedAt: null });
+    });
+    const banner = screen.getByRole('alert');
+    expect(banner.textContent).toContain('The vault folder is not a vault.');
+    expect(banner.textContent).toContain('Cannot read /fake/x.');
+  });
+
+  it('navigates to a spec, adds folders and unsubscribes on unmount', async () => {
+    const { unmount } = await boot();
+    fireEvent.click(screen.getByRole('button', { name: 'Add folder' }));
+    expect(api.addFolder).toHaveBeenCalledTimes(1);
+    const homeRow = screen.getAllByText('Reviewer').find((el) => el.closest('main'));
+    fireEvent.click(homeRow!);
+    expect(screen.getByRole('heading', { name: 'Reviewer' })).toBeTruthy();
+    unmount();
+    expect(unsubs[0]).toHaveBeenCalled();
+    expect(unsubs[1]).toHaveBeenCalled();
+  });
+
+  it('opens the viewer, re-fetches the list after markOpened, and falls back home when the spec goes away', async () => {
+    await boot();
+    const homeRow = screen.getAllByText('Reviewer').find((el) => el.closest('main'));
+    const before = (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length;
+    await act(async () => {
+      fireEvent.click(homeRow!);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.markOpened).toHaveBeenCalledWith('a');
+    expect((api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before);
+    expect(screen.getByText('body text')).toBeTruthy();
+
+    list = [spec('b', 'Planner')];
+    await act(async () => {
+      specsChanged?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole('heading', { name: 'Reviewer' })).toBeNull();
+    expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
+  });
+
+  async function clickAddFolder() {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add folder' }));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it('reports how many specs an added folder has', async () => {
+    api.addFolder = vi.fn(async () => ({ added: true, path: '/fake/code/proj', found: 3 }) as const);
+    await boot();
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain('Added proj: found 3 specs.');
+  });
+
+  it('says so when an added folder has no spec files', async () => {
+    api.addFolder = vi.fn(async () => ({ added: true, path: '/fake/Projects/', found: 0 }) as const);
+    await boot();
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain(
+      'No spec files found directly inside Projects. Choose the project folder itself.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows why a folder could not be added', async () => {
+    api.addFolder = vi.fn(async () => ({ added: false, path: '/fake/proj', error: 'disk full' }) as const);
+    await boot();
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain("Couldn't add proj: disk full");
+    api.addFolder = vi.fn(async () => {
+      throw new Error('IPC failed');
+    });
+    await clickAddFolder();
+    expect(screen.getByRole('status').textContent).toContain("Couldn't add the folder: IPC failed");
+  });
+
+  it('a cancelled folder choice shows nothing', async () => {
+    await boot();
+    await clickAddFolder();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('shows a startup failure in the banner instead of the empty state', async () => {
+    api.whenReady = vi.fn(async () => {
+      throw new Error('IPC down');
+    });
+    list = [];
+    await boot();
+    expect(screen.getByRole('alert').textContent).toContain("Spec Vault couldn't start syncing: IPC down");
+    expect(screen.queryByText(/No specs found yet/)).toBeNull();
+  });
+});
