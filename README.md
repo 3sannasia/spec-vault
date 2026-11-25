@@ -8,6 +8,8 @@ Spec Vault only reads. It never changes, moves or deletes anything in a tool's f
 
 ![A spec open in the viewer, with its version history on the right](docs/screenshots/viewer.webp)
 
+![An earlier version with its changes highlighted: removed lines in red, added lines in green](docs/screenshots/history-highlight.webp)
+
 ## What it reads
 
 Out of the box, Spec Vault looks in these folders in your home folder:
