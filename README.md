@@ -71,7 +71,7 @@ Closing the window keeps Spec Vault running and saving versions. Quit it with **
 
 ## For developers
 
-Requires Node.js 22 or newer.
+Requires Node.js 26 or newer (see `.nvmrc`).
 
 ```sh
 npm install   # install dependencies
