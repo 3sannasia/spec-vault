@@ -86,6 +86,8 @@ The mockup is the visual reference for the viewer: https://claude.ai/artifact/8p
 
 The list is sorted by last updated, newest first, so recent changes are at the top. Clicking a spec opens it in the viewer. A sidebar "Home" entry returns here.
 
+**Search (owner's request, 2026-11-24).** A search box sits at the top of the home page. As the user types, the list narrows to specs whose name, source tool or type label contains the text, ignoring case; the order stays newest first. When nothing matches, the page says so ("No specs match …"). Clearing the box shows every spec again. The box is hidden while there are no specs at all, so the "No specs found yet" message shows on its own. Search covers names and labels only, not the text inside specs (builder's call; full-text search is a possible later step).
+
 **3. Viewer.** The document-style viewer from the mockup: a sidebar of specs grouped by type, a read-only page showing the current spec with a Copy button, and a version history panel grouped by day. Selecting an older version shows it read-only, with "Highlight changes" and Copy. v1 has no Restore button and no "Lives at" line.
 
 **Unread dot.** A spec gets the orange dot when a new version is saved after the user last opened that spec. The dot shows both on the spec's home page row and on its sidebar entry. Opening the spec clears the dot. Each spec is marked unread by itself, like an email inbox, not by app launch, so a dot stays until the user actually looks at that spec. A spec found for the first time on the first scan starts read, so a new user doesn't see every spec with a dot. A spec found later, such as a new skill, starts unread. The read state is stored locally, outside the vault's git history. (The owner confirmed these rules.)
@@ -138,5 +140,5 @@ Research done during design, kept so it is not repeated. The local vault is the 
 - Decided: the owner chose React instead of Preact.
 - Verify the Cursor commands path (`.cursor/commands`) on a real install.
 - Logo: none exists yet. The splash uses the animated cursive "Spec Vault" text until one does. The builder picks a cursive font whose license allows bundling it in the app (for example an open-license script font from Google Fonts).
-- License: choose one before the repo goes public (owner has not chosen; MIT is the common permissive option).
+- Decided: the license is MIT (owner's decision, 2026-11-24).
 - Apple Developer membership: owner has none; v1 ships unsigned for testers (decided). Revisit before any public launch.
