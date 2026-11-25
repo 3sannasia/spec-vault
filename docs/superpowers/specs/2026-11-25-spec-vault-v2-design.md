@@ -1,0 +1,195 @@
+# Spec Vault v2: GitHub library sync and global specs across tools
+
+Status: draft for approval. Date: 2026-11-25. Builds on the v1 design (`2026-11-24-spec-vault-v1-design.md`); everything in v1 still holds unless this document changes it.
+
+## Intent and why
+
+Spec Vault is a developer's **personal library of the skills, commands and instructions they have built over time**, across AI coding tools. v1 proved the core: specs are found automatically, every version is kept locally, and any version can be copied out.
+
+v2 is about winning customers (owner's focus). Two things make the library worth having:
+
+1. **It is backed up to GitHub**, in a private repo the developer owns, laid out so a person can browse it and hand it straight to Claude or Codex. It survives a new laptop, a cancelled subscription or a deleted folder.
+2. **It finds every global spec on its own**, for Claude Code, Codex, Cursor and now Devin (formerly Windsurf), and shows them cleanly grouped, with nothing to set up.
+
+Rollback stays manual (owner's decision): the developer copies an old version and pastes it into their prompt or file. Spec Vault stays read-only toward every tool.
+
+## Goals
+
+- **GitHub sync.** The developer connects one private GitHub repo they created. From then on, spec changes are pushed automatically in batches, about a minute after a change, with each spec's sync state visible in the UI.
+- **Control over what leaves the Mac.** While a batch is waiting, the developer can untick specs to keep them out of that push. A spec can also be flagged **Always local** so it is never pushed. The flag is searchable.
+- **Open on GitHub.** When viewing a spec that is on GitHub, a button opens it there.
+- **Global specs for four tools, found on startup:** Claude Code, Codex, Cursor and Devin, with no configuration.
+- **Clean grouping:** the sidebar groups specs by tool, then by type. Specs that no longer exist in their tool go to a "No longer in use" section. Each project folder the developer added gets its own group.
+- **Whole skill folders.** A skill's supporting files (scripts, templates, checklists next to `SKILL.md`) are kept in the vault and pushed to GitHub, not only `SKILL.md`.
+
+## Non-goals (v2)
+
+- Writing anything into a tool's folders: no restore, no "install skill", no converting a spec into another tool's format (owner's decision).
+- Secret handling of any kind: no masking, no warnings, no scanning (owner's decision, 2026-11-25). Files are stored and pushed exactly as written; v1's README warning stays.
+- Git hosts other than GitHub (GitLab, Bitbucket, Codeberg). The design keeps them easy to add later.
+- Choosing where the vault lives (for example inside iCloud Drive or Dropbox).
+- Several Macs feeding one repo. v2 is one repo per Mac (owner's decision).
+- Changing the local vault's internal layout (owner's decision; see Approaches).
+- Code signing, notarization and silent updates. v2 stays unsigned (owner's decision).
+- Menu bar icon, MCP server configs, Windows and Linux.
+
+## Anti-goals
+
+Failures even if they technically work:
+
+- The app modifies, moves or deletes a file in any tool's folder.
+- A spec flagged **Always local**, or unticked from a batch, ends up in a commit that is pushed to GitHub.
+- A version recorded while offline or while GitHub was unreachable never reaches GitHub once it is reachable again (unless the developer excluded it).
+- Sync stops or fails and the UI still looks healthy.
+- Spec Vault pushes to a repo that already has commits it did not make, overwriting someone's work.
+- Connecting GitHub requires more than a few minutes or any technical knowledge beyond creating a repo.
+
+## Constraints
+
+- Everything in v1's constraints: Mac only (universal build), Electron, TypeScript, React, `isomorphic-git` (no system `git`), local vault in `~/SpecVault` as v1 built it.
+- Node 26 for development and CI.
+- One GitHub repo per Mac, created by the developer before connecting.
+- GitHub sign-in: a **GitHub App** using the device flow (the developer enters a short code on github.com), with a **pasted fine-grained personal access token** as a fallback (owner's decision). The owner registers the GitHub App (free) before release, with **device flow enabled** and **"Expire user authorization tokens" turned off** (owner's decision, 2026-11-25). Expiring tokens last eight hours and renewing them needs the App's client secret, which cannot be kept private in an open-source desktop app; with expiry off, one sign-in keeps background sync working until the developer revokes it.
+- Tokens are stored with Electron's `safeStorage` asynchronous API (the synchronous one is deprecated). For an unsigned app, macOS may ask for Keychain access again after an update; that is acceptable for v2.
+- Network use: the update check (v1), GitHub sign-in, and pushes to the connected repo. Nothing else.
+
+## Libraries to build on
+
+Checked 2026-11-25; all are widely used and maintained by the projects that own the protocols. The builder confirms current versions when planning.
+
+- **`isomorphic-git`** (already used by v1's vault): the library repo, commits, `fetch`, fast-forward merge of outside commits, and `push`, with the token supplied through its `onAuth` callback. No system `git` needed.
+- **`@octokit/auth-oauth-device`** (GitHub's official Octokit project): the device-flow sign-in for a GitHub App (`clientType: "github-app"`), using only the App's public client ID, no client secret.
+- **`@octokit/rest`** or **`@octokit/core`** (official): GitHub's web API for the parts git can't do: checking the App is installed, listing the repos the user can reach through it (`GET /user/installations` and each installation's repositories), and checking whether the repo is private.
+- **`isbinaryfile`**: deciding which supporting files in a skill folder are binary and should be skipped.
+- Electron's built-in **`safeStorage`** (async API) for the sign-in token, and **`chokidar`** (already used) for watching the new Devin locations and whole skill folders.
+
+No existing app or library does what Spec Vault's sync does (watch AI tool folders and keep a readable, filtered library on GitHub), so the sync logic itself is Spec Vault's own code.
+
+## Approaches considered (GitHub sync)
+
+1. **A separate, readable "library" git repo on the Mac, pushed with `isomorphic-git` (chosen by the owner).** Spec Vault keeps a second repo in its own settings folder, laid out for people. Included versions are committed there and pushed in batches.
+   *For:* the local vault does not change; Always-local specs never enter the pushed history at all; offline work queues up as ordinary commits; other git hosts are easy later.
+   *Against:* a second copy of each pushed spec on disk (small text files, in a folder the user never sees).
+2. **Push the existing vault repo directly.** Least work, but the vault's layout is internal IDs, and every spec is in its history, so an Always-local spec would still reach GitHub. Ruled out.
+3. **Write files through GitHub's web API, with no local repo.** Ruled out by the owner: versions recorded offline would be lost or need a separate fragile queue, and it ties the app to GitHub only.
+
+The owner also considered **redesigning the local vault into the readable layout**. It would not remove the second repo (Always-local specs would still be in the vault's history), it needs a risky migration of every v1 user's only copy of their history, and it makes v2 larger. Kept as a possible later project.
+
+## Design
+
+### Discovery: tools and locations
+
+On every start, and continuously while running (as in v1), Spec Vault looks in these global locations, plus the same project-level locations inside each added project folder. Claude Code, Codex and Cursor are unchanged from v1. **Devin is new.**
+
+- **Claude Code**, **Codex**, **Cursor:** as in v1.
+- **Devin** (Windsurf's agent was renamed; the owner chose the name "Devin" for the group). From Devin's documentation, checked 2026-11-25:
+  - Skills: `~/.config/devin/skills/<name>/SKILL.md`; in projects `.devin/skills/<name>/SKILL.md`.
+  - Rules: `~/.devin/global_rules.md` and `~/.devin/rules/*.md`; in projects `.devin/rules/*.md` and `.devin/global_rules.md`.
+  - Workflows: `~/.codeium/windsurf/global_workflows/*.md`; in projects `.devin/workflows/*.md`.
+  - Hooks: the `hooks` section of `~/.config/devin/config.json`; in projects `.devin/hooks.v1.json` and the `hooks` section of `.devin/config.json`.
+  - Older Windsurf locations are also read, so older installs work (builder's call): in projects `.windsurf/skills/`, `.windsurf/rules/*.md`, `.windsurf/workflows/*.md`, `.windsurfrules`, `.windsurf/global_rules.md`.
+  - Types map onto v1's: skills and workflows are slash workflows, rules are instructions, hooks are hooks.
+
+**Shared files.** Some files are read by more than one tool: `~/.agents/skills/` (Codex and Devin), `CLAUDE.md` and `AGENTS.md` (Claude Code or Codex, and Devin). Each such spec appears **once**, under the tool that owns the location (Claude Code for `.claude/...` and `CLAUDE.md`, Codex for `.agents/...` and `AGENTS.md`), with a small "Also used by Devin" label (builder's call, confirmed by the owner).
+
+**Whole skill folders.** For any skill (a folder with `SKILL.md`), the vault also stores the other files in that folder and its subfolders. A new version is recorded when any file in the folder changes. Limits (builder's call): skip files over 1 MB and anything that looks binary, and list skipped files in the viewer so nothing is silently missing. Existing v1 vaults need no migration: supporting files are simply added to each skill's next version.
+
+### Sidebar grouping
+
+Owner's decisions: group by tool, then type; deleted specs in their own section; each added project folder its own group.
+
+```
+Spec Vault
+  Home
+  CLAUDE CODE
+    Slash workflows   release-notes, review
+    Instructions      CLAUDE.md
+  CODEX
+    ...
+  CURSOR
+    ...
+  DEVIN
+    Slash workflows   ...
+    Instructions      ...
+  PROJECTS
+    my-app            (each added folder; inside, by tool then type)
+    spec-vault-site
+  NO LONGER IN USE    (specs whose source file is gone; history stays viewable)
+  [ GitHub: ✓ Up to date ]   [ Add folder ]
+```
+
+Empty tools and empty types are hidden. A spec whose file comes back returns to its normal group. The home page stays as in v1 (all specs, newest first, with search) and shows the same sync status icons as the sidebar.
+
+### GitHub sync
+
+**Connecting (Settings or a "Connect GitHub" button in the sidebar):**
+1. The developer creates an empty private repo on GitHub (the app links to github.com/new and says so).
+2. They sign in: the GitHub App device flow by default (the app shows a code and opens github.com/login/device), or "Use a token instead" to paste a fine-grained token limited to that one repo with Contents read and write.
+3. If the Spec Vault GitHub App is not yet installed on their account with access to the repo, the app opens GitHub's install page for it and waits; the developer picks the repo there (builder's call: device sign-in alone does not grant repo access).
+4. They pick the repo from the repos the signed-in user can reach through the App's installation (with a pasted token, they paste the repo's URL instead).
+5. The app checks the repo:
+   - **Empty:** it becomes this Mac's library.
+   - **A Spec Vault library from this Mac** (its marker file holds this Mac's library ID): syncing resumes.
+   - **A Spec Vault library from another Mac, or from this Mac before a reinstall:** the app asks "Continue this library on this Mac?" On yes, it downloads the repo into a fresh local library, writes this Mac's ID into the marker, and builds on top of what is there (owner's decision, 2026-11-25). One Mac at a time still applies: the previous Mac, if it is still running, sees the new ID and stops pushing with a plain message.
+   - **Anything else** (a repo with other content and no marker) is refused with a plain explanation, so nobody's work is overwritten.
+   - **Public repos are refused** (owner's decision, 2026-11-25): the app checks the repo's visibility and asks for a private one.
+6. The first push sends **each spec's full history**, not only its current version (owner's decision, 2026-11-25): the vault's history is replayed into the library in date order, one commit per version, leaving out Always-local specs. A v1 user's backup is complete from day one. Reconnecting after a disconnect sends whatever was recorded in between the same way.
+
+**The library repo** lives in `~/Library/Application Support/Spec Vault/library/`, a git repo the user never needs to see. Its layout is for people, and so Claude or Codex can be pointed at it directly (owner's decision):
+
+```
+README.md                         index: every spec with its tool, type and description (generated)
+claude-code/skills/release-notes/SKILL.md   (+ the skill's other files)
+claude-code/commands/review.md
+claude-code/agents/<name>.md
+claude-code/CLAUDE.md
+claude-code/hooks.json            (the hooks section only)
+codex/...   cursor/...   devin/skills/...   devin/rules/...   devin/workflows/...
+projects/my-app/claude-code/commands/review.md
+no-longer-in-use/claude-code/commands/old-thing.md
+.specvault-library                marker with this Mac's library ID
+```
+
+Names follow the source files. If two specs would land on the same path (two added project folders both called `my-app`), the later one gets a short suffix (builder's call). When a spec's source file is deleted, its last version moves to `no-longer-in-use/` instead of disappearing from the library, since the library is a backup (builder's call).
+
+**History.** Each vault version of an included spec becomes its own commit in the library, including versions recorded before connecting (see step 6), with the original time and a message like "Updated review (Claude Code)". GitHub history therefore matches the local history, including versions recorded offline (builder's call, serving the owner's requirement that offline history is not lost).
+
+**Batches and timing** (owner's decision: push automatically unless excluded):
+- The first change after a push starts a batch. About 60 seconds later the batch is committed and pushed. Changes during the countdown join the batch.
+- While a spec is in a waiting batch, it shows a **loading symbol**. Clicking loading symbols selects them (several at once); a selected spec is excluded from this push. Excluded versions are not pushed; the next time that spec changes, its then-current version is pushed as usual.
+- After a successful push, each pushed spec shows a **check mark**.
+- Before each push the app checks the repo is still private. If it has been made public, syncing pauses with a plain message until it is private again or another repo is connected (owner's decision, 2026-11-25).
+- If GitHub can't be reached (offline, expired sign-in, repo removed), the specs show an **✗** and the sidebar footer says why in plain words. Commits wait in the library and are pushed when GitHub is reachable again, retrying with backoff. An expired or revoked sign-in asks the developer to sign in again.
+- Before each push, Spec Vault fetches the repo. Commits made elsewhere that touch no file Spec Vault manages (for example the developer adding a file on github.com) are kept, and the library builds on top of them. If an outside commit changed a file Spec Vault manages, it pauses and shows that file with one choice, "Use my Mac's version", which adds a new commit on top so nothing on GitHub is lost; the developer can also disconnect. It never force-pushes (builder's call).
+
+**Always local** (owner's decision):
+- Any spec can be flagged Always local from the viewer. Its versions never enter the library.
+- Flagged specs show a "Local only" tag in the sidebar, home page and viewer, and searching "local" (or the tag text) finds them. The home page search added after v1 matches this tag.
+- Flagging a spec that is already on GitHub removes it from the library in a new commit. Its earlier versions remain in the repo's history on GitHub; the app says so when the flag is set.
+- Unflagging pushes the current version in the next batch.
+- Flagging a spec while commits are still waiting to be pushed (for example while offline) removes that spec's waiting versions before the next push, so they never reach GitHub (builder's call, required by the anti-goals).
+
+**Open on GitHub.** The viewer shows "Open on GitHub" for a spec that has been pushed. It opens the spec's file in the repo in the default browser. Hidden for Always-local specs and when no repo is connected.
+
+**Disconnecting** stops pushes and forgets the sign-in. The local vault and library stay; reconnecting to the same repo resumes.
+
+### Safety and read-only
+
+- Discovery and the vault stay exactly as read-only toward tools as in v1. The only new writes are to Spec Vault's own settings folder (the library repo, sync state) and to the connected GitHub repo.
+- Sign-in tokens are never written to the vault, the library, logs or crash reports.
+
+## Left to the builder
+
+- The visual design of the sync icons, the selection interaction for excluding specs (it must allow several at once), the sync status line and the connect flow, following v1's look.
+- The generated library README's exact content and format.
+- Retry and backoff timing, and how sign-in refresh is handled.
+- Name sanitizing for library paths and the collision suffix.
+- How skipped skill files are listed in the viewer, and whether non-`SKILL.md` text files can be opened read-only there.
+- Test strategy, including a fake GitHub remote for tests.
+
+## Open items
+
+- **Owner:** register the Spec Vault GitHub App before release (permissions: repository Contents read and write, Metadata read; device flow enabled; "Expire user authorization tokens" off). Until then the token fallback is the only sign-in.
+- Verify every Devin and legacy Windsurf path on a real install; Devin's docs are mid-transition from Windsurf.
+- Verify the Cursor commands path, still open from v1.
+- Confirm the exact Octokit calls for listing an installation's repos with a user token (`GET /user/installations/{installation_id}/repositories`) when planning.
