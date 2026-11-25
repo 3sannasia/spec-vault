@@ -100,30 +100,31 @@ describe('Viewer', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
-  it('selects an older version, copies it, highlights changes and goes back', async () => {
+  it('selects an older version with changes highlighted, copies it, turns highlight off and goes back', async () => {
     await mount();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Added from Claude Code/ }));
     });
-    await waitFor(() => expect(content()).toBe(OLDER));
     expect(screen.getByText(/^Viewing an earlier version from /)).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
-    });
-    expect(api.copyText).toHaveBeenLastCalledWith(OLDER);
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Highlight changes' }));
+    // Highlight changes is on by default.
+    const box = screen.getByRole('checkbox', { name: 'Highlight changes' }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await waitFor(() => expect(document.querySelectorAll('.l.del')).toHaveLength(1));
     const del = document.querySelectorAll('.l.del');
     const add = document.querySelectorAll('.l.add');
     expect([...del].map((e) => e.textContent)).toEqual(['line two']);
     expect([...add].map((e) => e.textContent)).toEqual(['line two changed']);
 
-    // Copy still copies the shown version, without highlight marks.
+    // Copy copies the shown version, without highlight marks.
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Cop/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
     });
     expect(api.copyText).toHaveBeenLastCalledWith(OLDER);
+
+    fireEvent.click(box);
+    expect(content()).toBe(OLDER);
+    expect(document.querySelectorAll('.l.del, .l.add')).toHaveLength(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to current' }));
     expect(content()).toBe(CURRENT);

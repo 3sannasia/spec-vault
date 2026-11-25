@@ -22,7 +22,7 @@ export function Viewer({ spec, onOpened }: Props) {
   const [versions, setVersions] = useState<VersionInfo[] | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
-  const [highlight, setHighlight] = useState(false);
+  const [highlight, setHighlight] = useState(true);
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const openedId = useRef<string | null>(null);
@@ -115,7 +115,7 @@ export function Viewer({ spec, onOpened }: Props) {
 
   const backToCurrent = () => {
     setSelected(null);
-    setHighlight(false);
+    setHighlight(true);
   };
 
   const shownVersion = versions?.find((v) => v.oid === shownOid);
