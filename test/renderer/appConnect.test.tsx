@@ -105,12 +105,12 @@ describe('App connect wiring', () => {
     expect(screen.getByRole('alert').textContent).toBe('Token expired');
   });
 
-  it('shows the batch banner above the list while waiting', async () => {
+  it('shows no countdown banner above the pages while waiting', async () => {
     await boot();
     await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 2, locked: 0, lastPushAt: null });
-    expect(screen.getByText('Pushing 2 changes to GitHub in 28s')).toBeTruthy();
-    await setState({ kind: 'idle', repo: 'you/lib', lastPushAt: null });
-    expect(screen.queryByRole('button', { name: 'Push now' })).toBeNull();
+    expect(screen.queryByText(/Pushing \d+ change/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Waiting to push' })).toBeNull();
+    expect(screen.getByText('Backing up…')).toBeTruthy();
   });
 
   it('See details shows the paused panel', async () => {
@@ -145,12 +145,6 @@ describe('App connect wiring', () => {
     expect(screen.getByRole('button', { name: "Use my Mac's version" })).toBeTruthy();
   });
 
-  it('the batch banner shows on a spec page', async () => {
-    await boot();
-    openSpec();
-    await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 1, locked: 0, lastPushAt: null });
-    expect(screen.getByRole('button', { name: 'Push now' })).toBeTruthy();
-  });
   it.each<[string, GithubState]>([
     ['idle', { kind: 'idle', repo: 'you/lib', lastPushAt: null }],
     ['error', { kind: 'error', repo: 'you/lib', message: 'x', signInAgain: false, retryAt: null, lastPushAt: null }],

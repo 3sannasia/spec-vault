@@ -58,12 +58,14 @@ describe('SyncFooter error messages', () => {
 });
 
 describe('SyncFooter layout', () => {
-  it('centers the disconnected and backed-up states only', () => {
+  it('centers the disconnected, backed-up and backing-up states only', () => {
     const { container, rerender } = renderFooter({ kind: 'disconnected', deviceSignIn: false });
     expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
     rerender(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
     expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
     rerender(<SyncFooter state={{ kind: 'pushing', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
+    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
+    rerender(<SyncFooter state={error('x', null)} onConnect={() => {}} />);
     expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(false);
   });
 });

@@ -261,19 +261,22 @@ describe('SyncFooter', () => {
     expect(screen.getByText('2 minutes ago')).toBeTruthy();
   });
 
-  it('counts down a waiting batch', () => {
-    const state: GithubState = {
-      kind: 'waiting',
-      repo: 'me/lib',
-      pushAt: new Date(NOW + 42_000).toISOString(),
-      count: 3,
-      locked: 0,
-      lastPushAt: null,
-    };
-    render(<SyncFooter state={state} onConnect={() => {}} />);
-    expect(screen.getByText('Pushing 3 changes in 42s')).toBeTruthy();
-    act(() => void vi.advanceTimersByTime(2000));
-    expect(screen.getByText('Pushing 3 changes in 40s')).toBeTruthy();
+  it.each<GithubState>([
+    { kind: 'waiting', repo: 'me/lib', pushAt: new Date(NOW + 42_000).toISOString(), count: 3, locked: 1, lastPushAt: null },
+    { kind: 'pushing', repo: 'me/lib', lastPushAt: null },
+    { kind: 'uploading', repo: 'me/lib', lastPushAt: null },
+  ])('shows a calm centered "Backing up…" with no numbers for %o', (state) => {
+    const onSettings = vi.fn();
+    const { container } = render(<SyncFooter state={state} onConnect={() => {}} onSettings={onSettings} />);
+    const footer = container.querySelector('.sync-footer')!;
+    expect(footer.classList.contains('centered')).toBe(true);
+    expect(footer.classList.contains('tone-wait')).toBe(false);
+    expect(footer.querySelector('svg')).toBeNull();
+    expect(footer.textContent).toBe('Backing up…GitHub settings');
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(footer.textContent).toBe('Backing up…GitHub settings');
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
+    expect(onSettings).toHaveBeenCalled();
   });
 
   it('shows retry and paused lines', () => {

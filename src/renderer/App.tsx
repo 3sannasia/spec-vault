@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AddFolderResult, GithubState, SpecSummary, SyncStatus } from '../shared/types';
-import { BatchBanner } from './components/BatchBanner';
 import { ConnectDialog } from './components/ConnectDialog';
 import { GithubSettingsDialog } from './components/GithubSettingsDialog';
 import { ContinueDialog } from './components/ContinueDialog';
@@ -172,7 +171,6 @@ export function App() {
           </div>
         )}
         {github?.kind === 'paused' && detailsOpen && <SyncPausedPanel state={github} onDismiss={() => setDetailsOpen(false)} />}
-        {github?.kind === 'waiting' && <BatchBanner state={github} />}
         {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
         <ErrorBoundary key={route.page === 'spec' ? route.id : 'home'} onHome={goHome}>
           {current ? (

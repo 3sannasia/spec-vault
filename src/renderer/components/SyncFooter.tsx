@@ -48,7 +48,7 @@ function liveMessage(message: string, retryAt: string | null, now: number): stri
 const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
 
 export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
-  const ticking = state?.kind === 'waiting' || (state?.kind === 'error' && state.retryAt !== null);
+  const ticking = state?.kind === 'error' && state.retryAt !== null;
   const idle = state?.kind === 'idle';
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -69,6 +69,24 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
           <ToneIcon tone="ok" />
         </span>
         {state.lastPushAt && <span className="sync-sub">{relativeTime(state.lastPushAt, new Date(now))}</span>}
+        {onSettings && (
+          <span className="footer-actions">
+            <button type="button" className="footer-link footer-settings" onClick={onSettings}>
+              GitHub settings
+            </button>
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  // Routine syncing is calm: no spinner, counts or countdown while changes wait or push.
+  if (state.kind === 'waiting' || state.kind === 'pushing' || state.kind === 'uploading') {
+    return (
+      <div className="sync-footer centered">
+        <span className="sync-line">
+          <strong>Backing up…</strong>
+        </span>
         {onSettings && (
           <span className="footer-actions">
             <button type="button" className="footer-link footer-settings" onClick={onSettings}>
@@ -101,23 +119,6 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
     case 'confirm-takeover':
       title = 'Connecting to GitHub';
       button = connectButton('Continue');
-      break;
-    case 'uploading':
-      tone = 'wait';
-      title = 'Uploading your library';
-      sub = state.repo;
-      break;
-    case 'waiting': {
-      tone = 'wait';
-      const n = state.count;
-      title = `Pushing ${n} ${n === 1 ? 'change' : 'changes'} in ${seconds(state.pushAt, now)}s`;
-      sub = 'Click an icon to lock a spec';
-      break;
-    }
-    case 'pushing':
-      tone = 'wait';
-      title = 'Pushing changes';
-      sub = state.repo;
       break;
     case 'error':
       tone = 'error';

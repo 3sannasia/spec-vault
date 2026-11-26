@@ -1171,27 +1171,6 @@ button:focus-visible {
   font-size: 13px;
   color: #5f5c54;
 }
-.batch-banner {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  max-width: 816px;
-  margin: 0 auto 16px;
-  background: var(--accent-soft);
-  border: 1px solid #ecc3b1;
-  border-radius: 10px;
-  padding: 12px 16px;
-}
-.batch-head {
-  margin: 0;
-  font-weight: 600;
-}
-.batch-sub {
-  margin: 2px 0 0;
-  font-size: 13px;
-  color: #5f5c54;
-}
 @media (max-width: 640px) {
   .modal {
     padding: 24px 20px;
