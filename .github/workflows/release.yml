@@ -31,3 +31,5 @@ jobs:
       - run: npx electron-forge publish --arch=universal --platform=darwin
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SPEC_VAULT_GITHUB_CLIENT_ID: ${{ secrets.SPEC_VAULT_GITHUB_CLIENT_ID }}
+          SPEC_VAULT_GITHUB_APP_SLUG: ${{ secrets.SPEC_VAULT_GITHUB_APP_SLUG }}

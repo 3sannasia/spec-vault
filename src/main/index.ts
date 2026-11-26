@@ -1,8 +1,11 @@
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, Menu, type MessageBoxOptions } from 'electron';
+import { app, BrowserWindow, dialog, Menu, safeStorage, type MessageBoxOptions } from 'electron';
 import type { Root } from '../shared/types';
+import { GithubSync } from './github/githubSync';
+import { TokenStore } from './github/tokenStore';
 import { OPEN_AT_LOGIN_MENU_ID, openReleasePage, registerIpc } from './ipc';
+import { Library } from './library/library';
 import { Settings } from './settings';
 import { userRoot } from './sources/toolPaths';
 import { ReadState } from './state/readState';
@@ -15,6 +18,7 @@ const VAULT_CONFLICT_MESSAGE =
 
 let mainWindow: BrowserWindow | null = null;
 let engine: SyncEngine | null = null;
+let githubSync: GithubSync | null = null;
 let quitting = false;
 let booted = false;
 
@@ -52,6 +56,33 @@ function createWindow(): BrowserWindow {
     void win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
   }
   return win;
+}
+
+/** Token encryption with safeStorage's async API (the sync one is deprecated). */
+function tokenStore(userData: string): TokenStore {
+  return new TokenStore(path.join(userData, 'github-token.bin'), {
+    encrypt: async (s) => {
+      if (typeof safeStorage.encryptStringAsync !== 'function') throw new Error('safeStorage.encryptStringAsync is unavailable');
+      return safeStorage.encryptStringAsync(s);
+    },
+    decrypt: async (b) => {
+      if (typeof safeStorage.decryptStringAsync !== 'function') throw new Error('safeStorage.decryptStringAsync is unavailable');
+      return (await safeStorage.decryptStringAsync(b)).result;
+    },
+  });
+}
+
+/** GitHub backup of the vault; a failure to set it up leaves the app working without it. */
+async function startGithubSync(vault: Vault, settings: Settings, userData: string): Promise<GithubSync | null> {
+  try {
+    const library = await Library.open(path.join(userData, 'library'), { userRootPath: userRoot().path });
+    const sync = new GithubSync({ vault, settings, library, tokens: tokenStore(userData) });
+    await sync.start();
+    return sync;
+  } catch (e) {
+    console.error('GitHub sync could not start:', e instanceof Error ? e.message : String(e));
+    return null;
+  }
 }
 
 function showWindow(): void {
@@ -142,6 +173,8 @@ async function boot(): Promise<void> {
     ];
     // Exactly one engine per opened vault.
     engine = new SyncEngine({ vault, readState, roots });
+    githubSync = await startGithubSync(vault, settings, userData);
+    engine.on('specs-changed', () => githubSync?.notifyVaultChanged());
     const done = { vaultError: null };
     ready = engine.start().then(
       () => done,
@@ -151,7 +184,7 @@ async function boot(): Promise<void> {
     ready = Promise.resolve({ vaultError });
   }
 
-  registerIpc({ vault, readState, engine, settings, ready });
+  registerIpc({ vault, readState, engine, settings, githubSync, ready });
   buildMenu();
   booted = true;
   showWindow();
@@ -197,6 +230,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', (e) => {
     if (quitting) return;
     quitting = true;
+    githubSync?.stop();
     const running = engine;
     if (!running) return;
     e.preventDefault();

@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SpecSummary, VersionInfo } from '../../shared/types';
+import type { GithubState, SkippedFile, SpecSummary, VersionInfo } from '../../shared/types';
 import { diffLines } from '../lib/diff';
 import { clockTime, monthDay } from '../lib/groupByDay';
 import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
 import { HistoryPanel } from './HistoryPanel';
-import { TYPE_LABELS } from './Sidebar';
+import { useLockConfirm } from './LockConfirm';
+import { TYPE_LABELS } from '../lib/typeLabels';
 
 const REMOVED_NOTE = 'The original file was removed. Its history is kept here.';
 const COPIED_MS = 1500;
+const SKIPPED_TEXT: Record<SkippedFile['reason'], string> = {
+  binary: 'Not saved: binary file',
+  'too-large': 'Not saved: over 1 MB',
+  'ignored-folder': 'Not saved: ignored folder',
+  'too-many-files': 'Not saved: too many files in this skill',
+};
 
 interface Props {
   spec: SpecSummary;
@@ -24,6 +31,7 @@ export function Viewer({ spec, onOpened }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [lastPushAt, setLastPushAt] = useState<string | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const openedId = useRef<string | null>(null);
   const onOpenedRef = useRef(onOpened);
@@ -98,6 +106,21 @@ export function Viewer({ spec, onOpened }: Props) {
 
   useEffect(() => () => clearTimeout(copyTimer.current), []);
 
+  // The last push time drives the check marks in the history.
+  useEffect(() => {
+    const api = window.specVault;
+    let alive = true;
+    const apply = (s: GithubState) => {
+      if (alive) setLastPushAt('lastPushAt' in s ? s.lastPushAt : null);
+    };
+    api.getGithubState().then(apply).catch(() => undefined);
+    const off = api.onGithubState(apply);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+
   const shownText = shownOid !== null ? texts[shownOid] : undefined;
   const currentText = currentOid !== null ? texts[currentOid] : undefined;
 
@@ -113,6 +136,12 @@ export function Viewer({ spec, onOpened }: Props) {
       .catch(() => undefined);
   };
 
+  const locked = spec.syncStatus === 'local';
+  const confirmLock = useLockConfirm();
+  const openOnGitHub = () => {
+    window.specVault.openOnGitHub(spec.id).catch(() => undefined);
+  };
+
   const backToCurrent = () => {
     setSelected(null);
     setHighlight(true);
@@ -126,6 +155,7 @@ export function Viewer({ spec, onOpened }: Props) {
 
   return (
     <div className="viewer">
+      {confirmLock.dialog}
       <div className="page-wrap">
         <article className="page">
           {viewingOlder && shownVersion && (
@@ -153,6 +183,34 @@ export function Viewer({ spec, onOpened }: Props) {
           <p className="meta">
             {TYPE_LABELS[spec.type]} · {spec.tool} · Updated {relativeTime(spec.updatedAt, now)}
           </p>
+          {spec.syncStatus === 'ok' && (
+            <div className="sync-row">
+              <span className="chip">On GitHub · up to date</span>
+              {spec.githubUrl && !locked && (
+                <button type="button" className="btn" onClick={openOnGitHub}>
+                  Open on GitHub
+                </button>
+              )}
+            </div>
+          )}
+          {spec.syncStatus !== 'ok' && spec.githubUrl && !locked && spec.syncStatus !== 'none' && (
+            <div className="sync-row">
+              <button type="button" className="btn" onClick={openOnGitHub}>
+                Open on GitHub
+              </button>
+            </div>
+          )}
+          <div className="lock-row">
+            <label className="toggle">
+              <input type="checkbox" checked={locked} onChange={(e) => confirmLock.request(spec, e.currentTarget.checked)} />
+              Always local
+            </label>
+            <p className="hint">
+              {locked
+                ? "Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."
+                : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
+            </p>
+          </div>
           {spec.sourceRemoved && <p className="note">{REMOVED_NOTE}</p>}
           {versions !== null && versions.length === 0 ? (
             <p className="muted">No saved versions yet.</p>
@@ -167,6 +225,27 @@ export function Viewer({ spec, onOpened }: Props) {
           ) : (
             shownText !== undefined && <pre className="content">{shownText}</pre>
           )}
+          {(spec.files.length > 0 || spec.skipped.length > 0) && (
+            <section className="skill-files" aria-label="Files in this skill">
+              <h2 className="files-head">Files in this skill</h2>
+              <ul>
+                <li>
+                  <span className="file-name">SKILL.md</span> <span className="muted">shown above</span>
+                </li>
+                {spec.files.map((f) => (
+                  <li key={f}>
+                    <span className="file-name">{f}</span>
+                  </li>
+                ))}
+                {spec.skipped.map((f) => (
+                  <li key={f.path}>
+                    <span className="file-name">{f.path}</span>{' '}
+                    <span className="muted">{SKIPPED_TEXT[f.reason]}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </article>
       </div>
       {versions && versions.length > 0 && (
@@ -174,6 +253,7 @@ export function Viewer({ spec, onOpened }: Props) {
           versions={versions}
           shownOid={shownOid}
           now={now}
+          pushedUntil={spec.syncStatus === 'none' || locked ? null : lastPushAt}
           onSelect={(oid) => {
             if (oid === currentOid) backToCurrent();
             else setSelected(oid);

@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AddFolderResult, SpecSummary, SyncStatus } from '../shared/types';
+import type { AddFolderResult, GithubState, SpecSummary, SyncStatus } from '../shared/types';
+import { ConnectDialog } from './components/ConnectDialog';
+import { GithubSettingsDialog } from './components/GithubSettingsDialog';
+import { ContinueDialog } from './components/ContinueDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Home } from './components/Home';
 import { Sidebar } from './components/Sidebar';
+import { DEFAULT_WIDTH, clampWidth } from './components/SidebarResizer';
 import { Splash } from './components/Splash';
 import { StatusBanner } from './components/StatusBanner';
+import { SyncPausedPanel } from './components/SyncPausedPanel';
 import { Viewer } from './components/Viewer';
 
 export type Route = { page: 'home' } | { page: 'spec'; id: string };
@@ -30,6 +35,11 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [specs, setSpecs] = useState<SpecSummary[]>([]);
   const [status, setStatus] = useState<SyncStatus | null>(null);
+  const [github, setGithub] = useState<GithubState | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [route, setRoute] = useState<Route>({ page: 'home' });
   const listSeq = useRef(0);
   const alive = useRef(true);
@@ -51,6 +61,20 @@ export function App() {
 
     const offSpecs = api.onSpecsChanged(() => void refresh());
     const offStatus = api.onStatus((s) => setStatus(s));
+    const offGithub = api.onGithubState((g) => setGithub(g));
+    // A state pushed while getGithubState() is in flight is newer; keep it.
+    api.getGithubState().then(
+      (g) => {
+        if (alive.current) setGithub((prev) => prev ?? g);
+      },
+      () => {},
+    );
+    api.getSidebarWidth().then(
+      (w) => {
+        if (alive.current) setSidebarWidth(clampWidth(w));
+      },
+      () => {},
+    );
 
     void (async () => {
       try {
@@ -71,6 +95,7 @@ export function App() {
       alive.current = false;
       offSpecs();
       offStatus();
+      offGithub();
     };
   }, [refresh]);
 
@@ -80,6 +105,21 @@ export function App() {
   useEffect(() => {
     if (route.page === 'spec' && !current) setRoute({ page: 'home' });
   }, [route, current]);
+
+  // The dialog closes itself once the connection is made, and the details panel once sync is no longer paused.
+  const githubKind = github?.kind;
+  useEffect(() => {
+    if (githubKind === 'uploading' || githubKind === 'idle' || githubKind === 'waiting' || githubKind === 'pushing' || githubKind === 'paused') {
+      setConnectOpen(false);
+    }
+    if (githubKind !== 'paused') setDetailsOpen(false);
+    if (githubKind === 'disconnected') setSettingsOpen(false);
+  }, [githubKind]);
+  // A conflict needs the user to act, so its panel opens by itself (and can be dismissed).
+  const conflictKey = github?.kind === 'paused' && github.conflict ? `${github.conflict.specId}:${github.conflict.path}` : null;
+  useEffect(() => {
+    if (conflictKey) setDetailsOpen(true);
+  }, [conflictKey]);
 
   const onOpened = useCallback(() => void refresh(), [refresh]);
 
@@ -95,13 +135,31 @@ export function App() {
       },
     );
   }, []);
+  const commitWidth = useCallback((px: number) => void window.specVault.setSidebarWidth(px), []);
+  const connectGithub = useCallback(() => setConnectOpen(true), []);
+  const showDetails = useCallback(() => setDetailsOpen(true), []);
+  const closeConnect = useCallback(() => setConnectOpen(false), []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
 
   if (!splashDone) return <Splash done={ready} onFinished={finishSplash} />;
 
   return (
-    <div className="app">
-      <Sidebar specs={specs} route={route} onNavigate={setRoute} onAddFolder={addFolder} />
+    <div className="app" style={{ gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)` }}>
+      <Sidebar
+        specs={specs}
+        route={route}
+        onNavigate={setRoute}
+        onAddFolder={addFolder}
+        github={github}
+        onConnect={connectGithub}
+        onDetails={showDetails}
+        onSettings={openSettings}
+        width={sidebarWidth}
+        onWidthChange={setSidebarWidth}
+        onWidthCommit={commitWidth}
+      />
       <main className="main">
         <StatusBanner status={status} vaultError={vaultError ?? startError} />
         {notice && (
@@ -112,6 +170,7 @@ export function App() {
             </button>
           </div>
         )}
+        {github?.kind === 'paused' && detailsOpen && <SyncPausedPanel state={github} onDismiss={() => setDetailsOpen(false)} />}
         {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
         <ErrorBoundary key={route.page === 'spec' ? route.id : 'home'} onHome={goHome}>
           {current ? (
@@ -126,6 +185,15 @@ export function App() {
           )}
         </ErrorBoundary>
       </main>
+      {settingsOpen && !connectOpen && github && 'repo' in github && github.kind !== 'confirm-takeover' && (
+        <GithubSettingsDialog repo={github.repo} onClose={closeSettings} />
+      )}
+      {connectOpen &&
+        (github?.kind === 'confirm-takeover' ? (
+          <ContinueDialog state={github} onClose={closeConnect} />
+        ) : (
+          <ConnectDialog state={github} onClose={closeConnect} />
+        ))}
     </div>
   );
 }

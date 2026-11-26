@@ -4,7 +4,7 @@ import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import type { FoundSpec, Root, StoredSpec, SyncStatus } from '../../shared/types';
 import { discover, matchSpec } from '../sources/discover';
-import { extract } from '../sources/extract';
+import { extract, isIgnoredFolder } from '../sources/extract';
 import { isRelevantPath } from '../sources/toolPaths';
 import type { ReadState } from '../state/readState';
 import type { Vault } from '../vault/vault';
@@ -19,7 +19,6 @@ export interface SyncEngineOptions {
   now?: () => Date;
 }
 
-const unreachableProblem = (p: string) => `Can't reach ${p}. Versions saved so far are kept.`;
 const watcherProblem = (message: string) =>
   `Spec Vault stopped watching for changes: ${message}. Restart the app to resume.`;
 const saveProblem = (message: string) => `Spec Vault couldn't save versions: ${message}`;
@@ -55,6 +54,8 @@ export class SyncEngine extends EventEmitter {
   private watcherError: string | null = null;
   /** The last failed work item's error, until a later save succeeds. */
   private saveError: string | null = null;
+  /** Specs whose own save failed during a scan or folder event: id → error, until that spec saves. */
+  private specErrors = new Map<string, string>();
   private unreadableCount = 0;
   private lastSavedAt: string | null = null;
 
@@ -78,11 +79,13 @@ export class SyncEngine extends EventEmitter {
   }
 
   status(): SyncStatus {
-    const problems = [...this.unreachable].map(unreachableProblem);
+    const problems: string[] = [];
     if (this.watcherError !== null) problems.push(watcherProblem(this.watcherError));
-    if (this.saveError !== null) problems.push(saveProblem(this.saveError));
+    const saveErrors = new Set(this.specErrors.values());
+    if (this.saveError !== null) saveErrors.add(this.saveError);
+    for (const message of saveErrors) problems.push(saveProblem(message));
     if (this.unreadableCount > 0) problems.push(unreadableProblem(this.unreadableCount));
-    return { state: this.state, problems, lastSavedAt: this.lastSavedAt };
+    return { state: this.state, problems, unreachable: [...this.unreachable].sort(), lastSavedAt: this.lastSavedAt };
   }
 
   async start(): Promise<void> {
@@ -96,7 +99,7 @@ export class SyncEngine extends EventEmitter {
     this.watcher = chokidar.watch(watched, {
       ignoreInitial: true,
       followSymlinks: true,
-      depth: 4,
+      depth: 20,
       ignored: (p: string) => this.isIgnored(p),
     });
     this.watcher.on('add', (p: string) => this.schedule(p));
@@ -154,6 +157,34 @@ export class SyncEngine extends EventEmitter {
     return found;
   }
 
+  /**
+   * Stops watching a folder and moves its specs to "No longer in use" (history kept). Specs
+   * still reachable through another remaining folder are left alone. Never touches the folder.
+   */
+  async removeRoot(rootPath: string): Promise<void> {
+    if (this.stopped) return;
+    const i = this.roots.findIndex((r) => r.path === rootPath);
+    if (i >= 0) this.roots.splice(i, 1);
+    this.unreachable.delete(rootPath);
+    if (this.watcher) await this.watcher.unwatch(rootPath);
+    await this.enqueue(async () => {
+      const changed: string[] = [];
+      // A spec's resolved path has every link followed, so compare it with the folders' real paths too.
+      const realRoots = await Promise.all(
+        this.roots.map(async (r) => ({ ...r, path: await fs.realpath(r.path).catch(() => r.path) })),
+      );
+      for (const s of await this.vault.listSpecs()) {
+        if (s.rootPath !== rootPath || s.sourceRemoved) continue;
+        const again = (await matchSpec(this.roots, s.resolvedPath)) ?? (await matchSpec(realRoots, s.resolvedPath));
+        if (again && again.id === s.id) continue;
+        await this.vault.setSourceRemoved(s.id, true, this.now());
+        changed.push(s.id);
+      }
+      this.emitChanged(changed);
+    });
+    this.emitStatus();
+  }
+
   async stop(): Promise<void> {
     this.stopped = true;
     this.wakeStart?.();
@@ -172,7 +203,14 @@ export class SyncEngine extends EventEmitter {
   /** R3: ignore p only when no root containing it finds it relevant; never ignore a root. */
   private isIgnored(p: string): boolean {
     const abs = path.resolve(p);
-    return !this.roots.some((r) => path.resolve(r.path) === abs || isRelevantPath(r, abs));
+    return !this.roots.some((r) => {
+      const rootAbs = path.resolve(r.path);
+      if (rootAbs === abs) return true;
+      if (!isRelevantPath(r, abs)) return false;
+      // Never watch inside a `.git` or `node_modules` folder (a git-cloned skill, say).
+      const rel = path.relative(rootAbs, abs);
+      return !rel.split(path.sep).some(isIgnoredFolder);
+    });
   }
 
   private schedule(p: string): void {
@@ -246,7 +284,12 @@ export class SyncEngine extends EventEmitter {
       const { specs } = await discover(this.roots.filter((r) => r.path === p || isRelevantPath(r, p)));
       for (const spec of specs) {
         if (!spec.sourcePath.startsWith(prefix)) continue;
-        if (await this.processSpec(spec, byId.get(spec.id))) changed.push(spec.id);
+        if (await this.processSpecSafely(spec, byId.get(spec.id))) changed.push(spec.id);
+      }
+      // A folder inside a skill folder: the skill itself changed.
+      const inner = await matchSpec(this.roots, p);
+      if (inner && !changed.includes(inner.id) && (await this.processSpec(inner, byId.get(inner.id)))) {
+        changed.push(inner.id);
       }
       this.emitChanged(changed);
       return;
@@ -294,7 +337,7 @@ export class SyncEngine extends EventEmitter {
 
     for (const spec of specs) {
       if (this.stopped) return specs.length;
-      if (await this.processSpec(spec, byId.get(spec.id))) changed.push(spec.id);
+      if (await this.processSpecSafely(spec, byId.get(spec.id))) changed.push(spec.id);
     }
 
     const foundPaths = new Set(specs.map((s) => s.resolvedPath));
@@ -323,6 +366,22 @@ export class SyncEngine extends EventEmitter {
     return specs.length;
   }
 
+  /**
+   * processSpec for one of many specs: a failure is recorded as a problem for this spec only,
+   * so the specs after it are still saved.
+   */
+  private async processSpecSafely(spec: FoundSpec, stored: StoredSpec | undefined): Promise<boolean> {
+    try {
+      const changed = await this.processSpec(spec, stored);
+      if (this.specErrors.delete(spec.id)) this.emitStatus();
+      return changed;
+    } catch (err) {
+      this.specErrors.set(spec.id, err instanceof Error ? err.message : String(err));
+      this.emitStatus();
+      return false;
+    }
+  }
+
   /** extract → save. Returns true when the spec got a new version or its removed flag changed. */
   private async processSpec(spec: FoundSpec, stored: StoredSpec | undefined): Promise<boolean> {
     const result = await extract(spec);
@@ -335,7 +394,7 @@ export class SyncEngine extends EventEmitter {
     }
 
     const at = this.now();
-    const oid = await this.vault.save({ spec, content: result.content, at });
+    const oid = await this.vault.save({ spec, content: result.content, files: result.files, skipped: result.skipped, at });
     if (oid) {
       this.lastSavedAt = at.toISOString();
       this.saveError = null;

@@ -1,4 +1,4 @@
-import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadState } from '../../src/main/state/readState';
@@ -108,6 +108,33 @@ describe('SyncEngine', () => {
     await waitFor(() => changed.some((ids) => ids.includes(before.id)));
     const after = (await byName(ctx.vault, 'alpha'))!;
     expect(ctx.readState.isUnread(after.id, after.contentHash)).toBe(true);
+  });
+
+  it("editing a skill's supporting file saves a new version", async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const script = await writeAt(ctx.home, '.claude/skills/alpha/scripts/check.sh', 'echo 1\n');
+    await startWatching(ctx);
+    const before = (await byName(ctx.vault, 'alpha'))!;
+    expect(before.files).toEqual(['scripts/check.sh']);
+    expect(await versionCount(ctx.vault, before.id)).toBe(1);
+
+    await writeFile(script, 'echo 2\n');
+    await waitFor(async () => (await versionCount(ctx.vault, before.id)) === 2);
+    await sleep(300);
+    expect(await versionCount(ctx.vault, before.id)).toBe(2);
+  });
+
+  it("editing a skill's top-level reference file saves a new version", async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const ref = await writeAt(ctx.home, '.claude/skills/alpha/reference.md', 'one\n');
+    await startWatching(ctx);
+    const before = (await byName(ctx.vault, 'alpha'))!;
+    expect(await versionCount(ctx.vault, before.id)).toBe(1);
+
+    await writeFile(ref, 'two\n');
+    await waitFor(async () => (await versionCount(ctx.vault, before.id)) === 2);
   });
 
   it('a burst of writes makes one version', async () => {
@@ -232,8 +259,8 @@ describe('SyncEngine', () => {
     const specs = await vault.listSpecs();
     expect(specs).toHaveLength(2);
     for (const s of specs) expect(s.sourceRemoved).toBe(false);
-    expect(engine.status().problems).toHaveLength(1);
-    expect(engine.status().problems[0]).toBe(`Can't reach ${added}. Versions saved so far are kept.`);
+    expect(engine.status().problems).toEqual([]);
+    expect(engine.status().unreachable).toEqual([added]);
   });
 
   it('addRoot scans a new folder and then watches it', async () => {
@@ -250,6 +277,51 @@ describe('SyncEngine', () => {
     await sleep(250); // let the new folder's fs.watch go live (see startWatching)
     await writeAt(added, '.cursor/rules/style.mdc', '# style\n');
     await waitFor(async () => (await byName(ctx.vault, 'style')) !== undefined);
+  });
+
+  it('removeRoot moves only that folder\'s specs to No longer in use and stops versioning it', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const engine = await startEngine(ctx);
+    const proj = path.join(await makeTmpDir(), 'proj');
+    const other = path.join(await makeTmpDir(), 'other');
+    await writeAt(proj, 'AGENTS.md', '# agents\n');
+    await writeAt(other, 'AGENTS.md', '# other\n');
+    await engine.addRoot({ path: proj, scope: 'project', userAdded: true });
+    await engine.addRoot({ path: other, scope: 'project', userAdded: true });
+    const { id } = (await byName(ctx.vault, 'AGENTS.md (proj)'))!;
+    await sleep(250);
+
+    await engine.removeRoot(proj);
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(true);
+    expect((await byName(ctx.vault, 'AGENTS.md (other)'))!.sourceRemoved).toBe(false);
+    expect((await byName(ctx.vault, 'alpha'))!.sourceRemoved).toBe(false);
+    expect(await versionCount(ctx.vault, id)).toBe(1);
+
+    await writeFile(path.join(proj, 'AGENTS.md'), '# agents v2\n');
+    await sleep(500);
+    expect(await versionCount(ctx.vault, id)).toBe(1);
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(true);
+    expect(await readFile(path.join(proj, 'AGENTS.md'), 'utf8')).toBe('# agents v2\n');
+  });
+
+  it('[SB-10] a spec also found through another watched folder stays when one folder is removed', async () => {
+    const ctx = await setup();
+    const engine = await startEngine(ctx);
+    const a = path.join(await makeTmpDir(), 'a');
+    const b = path.join(await makeTmpDir(), 'b');
+    const real = await writeAt(b, 'AGENTS.md', '# shared\n');
+    await mkdir(a, { recursive: true });
+    await symlink(real, path.join(a, 'AGENTS.md'));
+    await engine.addRoot({ path: a, scope: 'project', userAdded: true });
+    await engine.addRoot({ path: b, scope: 'project', userAdded: true });
+    await sleep(250);
+    const specs = (await ctx.vault.listSpecs()).filter((s) => s.name.startsWith('AGENTS.md'));
+    expect(specs).toHaveLength(1);
+
+    await engine.removeRoot(specs[0].rootPath);
+    const after = (await ctx.vault.listSpecs()).find((s) => s.id === specs[0].id)!;
+    expect(after.sourceRemoved).toBe(false);
   });
 
   it('watches a project folder that lives under the home folder', async () => {
@@ -304,7 +376,7 @@ describe('SyncEngine', () => {
     expect(specs.some((s) => s.sourcePath.includes(`${path.sep}projects${path.sep}`))).toBe(false);
   });
 
-  it('a failed save is shown as a problem until a later save succeeds', async () => {
+  it('[DISC-12] a failed save is shown as a problem until a later save succeeds', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     vi.spyOn(ctx.vault, 'save').mockRejectedValueOnce(new Error('disk full'));
@@ -382,5 +454,119 @@ describe('SyncEngine', () => {
     vi.spyOn(ctx.vault, 'listSpecs').mockRejectedValueOnce(new Error('vault unreadable'));
     await expect(engine.addRoot({ path: proj, scope: 'project', userAdded: true })).rejects.toThrow('vault unreadable');
     expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: vault unreadable"]);
+  });
+  it('[DISC-10] a git-cloned skill saves a version without its .git and node_modules files', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('cloned'), '# cloned\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/notes.md', 'notes\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/.git/HEAD', 'ref: refs/heads/main\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/.git/config', '[core]\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/node_modules/x/index.js', 'x\n');
+    await writeAt(ctx.home, skill('later'), '# later\n');
+    const engine = await startEngine(ctx);
+    const s = await byName(ctx.vault, 'cloned');
+    expect(s).toBeDefined();
+    expect(s!.files).toEqual(['notes.md']);
+    expect(s!.skipped).toEqual([
+      { path: '.git', reason: 'ignored-folder' },
+      { path: 'node_modules', reason: 'ignored-folder' },
+    ]);
+    expect(await versionCount(ctx.vault, s!.id)).toBe(1);
+    expect(await byName(ctx.vault, 'later')).toBeDefined();
+    expect(engine.status().problems).toEqual([]);
+  });
+
+  it('[DISC-12] one spec whose save throws does not stop the scan', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    await writeAt(ctx.home, skill('beta'), '# beta\n');
+    await writeAt(ctx.home, skill('gamma'), '# gamma\n');
+    const real = ctx.vault.save.bind(ctx.vault);
+    let calls = 0;
+    vi.spyOn(ctx.vault, 'save').mockImplementation(async (input) => {
+      calls++;
+      if (calls === 1) throw new Error('unsafe path');
+      return real(input);
+    });
+    const engine = await startEngine(ctx);
+    const names = (await ctx.vault.listSpecs()).map((s) => s.name).sort();
+    expect(names).toHaveLength(2);
+    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: unsafe path"]);
+
+    await engine.addRoot(ctx.roots[0]); // the rescan saves it, and the problem goes away
+    expect((await ctx.vault.listSpecs()).length).toBe(3);
+    expect(engine.status().problems).toEqual([]);
+  });
+  it('[DISC-10] the watcher ignores .git and node_modules inside a skill folder', async () => {
+    const ctx = await setup();
+    const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots });
+    const ignored = (p: string) => (engine as unknown as { isIgnored: (p: string) => boolean }).isIgnored(p);
+    const dir = path.join(ctx.home, '.claude/skills/cloned');
+    expect(ignored(path.join(dir, 'notes.md'))).toBe(false);
+    expect(ignored(path.join(dir, '.git'))).toBe(true);
+    expect(ignored(path.join(dir, '.git/HEAD'))).toBe(true);
+    expect(ignored(path.join(dir, 'node_modules/x/index.js'))).toBe(true);
+    expect(ignored(ctx.home)).toBe(false);
+  });
+  it('[DISC-08] when only a supporting file changes, the new version holds both files', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const run = await writeAt(ctx.home, '.claude/skills/alpha/scripts/run.sh', 'echo 1\n');
+    await startWatching(ctx);
+    const s = (await byName(ctx.vault, 'alpha'))!;
+    await writeFile(run, 'echo 2\n');
+    await waitFor(async () => (await versionCount(ctx.vault, s.id)) === 2);
+    const [cur] = (await ctx.vault.currentVersions()).filter((c) => c.meta.id === s.id);
+    expect(cur.content).toBe('# alpha\n');
+    expect(cur.files).toEqual({ 'scripts/run.sh': 'echo 2\n' });
+  });
+
+  it('[DISC-09] a large and a binary file in a skill are not stored and are listed as skipped', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    await writeAt(ctx.home, '.claude/skills/alpha/notes.md', 'n\n');
+    await writeFile(path.join(ctx.home, '.claude/skills/alpha/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
+    await writeFile(path.join(ctx.home, '.claude/skills/alpha/big.txt'), 'a'.repeat(1_048_577));
+    await startEngine(ctx);
+    const s = (await byName(ctx.vault, 'alpha'))!;
+    expect(s.files).toEqual(['notes.md']);
+    expect(s.skipped).toEqual([
+      { path: 'big.txt', reason: 'too-large' },
+      { path: 'logo.png', reason: 'binary' },
+    ]);
+    const [cur] = (await ctx.vault.currentVersions()).filter((c) => c.meta.id === s.id);
+    expect(Object.keys(cur.files)).toEqual(['notes.md']);
+  });
+
+  it('[DISC-14] scanning, saving and watching never create, change, move or delete files in tool folders', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const run = await writeAt(ctx.home, '.claude/skills/alpha/scripts/run.sh', 'echo 1\n');
+    await writeAt(ctx.home, '.claude/settings.json', hooksJson('x', 'echo'));
+    await writeAt(ctx.home, '.devin/rules/style.md', 's\n');
+    const gone = await writeAt(ctx.home, '.claude/commands/old.md', 'old\n');
+    const snapshot = async (dir: string, out = new Map<string, string>()): Promise<Map<string, string>> => {
+      const { readdir, lstat } = await import('node:fs/promises');
+      for (const e of await readdir(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        const st = await lstat(p);
+        out.set(p, e.isDirectory() ? `dir ${st.mtimeMs}` : `${st.mtimeMs} ${st.size} ${st.mode} ${await readFile(p, 'utf8')}`);
+        if (e.isDirectory()) await snapshot(p, out);
+      }
+      return out;
+    };
+    let before = await snapshot(ctx.home);
+    const engine = await startWatching(ctx);
+    expect(await snapshot(ctx.home)).toEqual(before);
+
+    await writeFile(run, 'echo 2\n');
+    await unlink(gone);
+    before = await snapshot(ctx.home);
+    const s = (await byName(ctx.vault, 'alpha'))!;
+    await waitFor(async () => (await versionCount(ctx.vault, s.id)) === 2);
+    await waitFor(async () => (await byName(ctx.vault, 'old'))?.sourceRemoved === true);
+    await engine.addRoot(ctx.roots[0]);
+    await sleep(200);
+    expect(await snapshot(ctx.home)).toEqual(before);
   });
 });

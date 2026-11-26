@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect GitHub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#e4e1d7}
+a{color:#8f3f22}a:hover{color:#6e2f18}
+</style>
+</helmet>
+<div style="min-height: 860px; box-sizing: border-box; padding: 56px 24px; background: #e4e1d7; display: flex; justify-content: center; align-items: flex-start; color: #2b2a27; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5">
+<section role="dialog" aria-labelledby="connect-title" style="width: 100%; max-width: 620px; box-sizing: border-box; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 14px; box-shadow: 0 12px 40px rgba(43,42,39,0.16); padding: 36px 40px; display: flex; flex-direction: column; gap: 22px">
+<div>
+<h1 id="connect-title" style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 32px; font-weight: 500">Back up your library to GitHub</h1>
+<p style="margin: 6px 0 0; color: #5f5c54">Every spec, with its full history, goes to a private repo you own. After that, changes are pushed about a minute after you make them.</p>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px">
+<li style="display: flex; gap: 14px">
+<span role="img" aria-label="Done" style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #e3eed7; color: #2f5320; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<div><p style="margin: 0; font-weight: 600">Create an empty private repo</p><p style="margin: 2px 0 0; font-size: 13px; color: #5f5c54">Use <a href="https://github.com/new">github.com/new</a>. Name it anything, for example spec-library. Public repos can't be used.</p></div>
+</li>
+<li style="display: flex; gap: 14px">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #b5562f; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 600">2</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div><p style="margin: 0; font-weight: 600">Sign in to GitHub</p><p style="margin: 2px 0 0; font-size: 13px; color: #5f5c54">Enter this code on GitHub's sign-in page.</p></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 26px; letter-spacing: 0.12em; background: #f6f4ec; border: 1px dashed #c9c4b5; border-radius: 8px; padding: 6px 14px">WDJB-MJHT</span>
+<button type="button" style="font: inherit; color: #2b2a27; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 22px; padding: 8px 14px; min-height: 44px; cursor: pointer">Copy code</button>
+<a href="https://github.com/login/device" style="display: inline-flex; align-items: center; font-weight: 600; color: #fff; background: #b5562f; border-radius: 22px; padding: 8px 16px; min-height: 44px; box-sizing: border-box; text-decoration: none">Open GitHub</a>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5f5c54; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b5562f" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg>Waiting for you to enter the code…</p>
+</div>
+</li>
+<li style="display: flex; gap: 14px; color: #5f5c54">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #c9c4b5; display: inline-flex; align-items: center; justify-content: center">3</span>
+<div><p style="margin: 0; font-weight: 600; color: #4a4740">Give Spec Vault access to that repo</p><p style="margin: 2px 0 0; font-size: 13px">GitHub asks which repos Spec Vault may use. Pick only your library repo.</p></div>
+</li>
+<li style="display: flex; gap: 14px; color: #5f5c54">
+<span aria-hidden="true" style="flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #c9c4b5; display: inline-flex; align-items: center; justify-content: center">4</span>
+<div style="flex: 1; min-width: 0"><p style="margin: 0; font-weight: 600; color: #4a4740">Choose the repo</p>
+<label for="repo-pick" style="display: block; margin-top: 6px; font-size: 12px">Repository</label>
+<select id="repo-pick" disabled="disabled" style="margin-top: 4px; width: 100%; max-width: 320px; font: inherit; padding: 8px 10px; border: 1px solid #ddd9cc; border-radius: 8px; background: #f6f4ec; color: #5f5c54"><option>Available after step 3</option></select>
+</div>
+</li>
+</ol>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #ddd9cc; padding-top: 16px">
+<a href="#">Use a token instead</a>
+<button type="button" style="font: inherit; color: #2b2a27; background: none; border: 1px solid #ddd9cc; border-radius: 22px; padding: 8px 16px; min-height: 44px; cursor: pointer">Cancel</button>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
