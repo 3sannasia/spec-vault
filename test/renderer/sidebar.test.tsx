@@ -97,6 +97,14 @@ describe('Sidebar', () => {
     expect(screen.getByText('a')).toBeTruthy();
   });
 
+  it('only the folder tree scrolls: the sync footer and Add folder sit outside it', async () => {
+    await mount([spec('review')]);
+    const scroll = screen.getByTestId('side-scroll');
+    expect(scroll.contains(screen.getByText('review'))).toBe(true);
+    expect(scroll.contains(screen.getByText('Backed up to GitHub'))).toBe(false);
+    expect(scroll.contains(screen.getByRole('button', { name: 'Add folder' }))).toBe(false);
+  });
+
   it('clicking a spec name navigates to it', async () => {
     const onNavigate = await mount([spec('review')]);
     fireEvent.click(screen.getByText('review'));

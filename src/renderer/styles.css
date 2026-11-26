@@ -104,11 +104,28 @@ button:focus-visible {
   border-right: 1px solid var(--line);
   padding: 20px 10px 16px;
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
+.side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.side-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .resizer {
   position: absolute;
   top: 0;
@@ -172,9 +189,6 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 1px;
-}
-.folders {
-  flex: 1;
 }
 .folder-row {
   width: 100%;

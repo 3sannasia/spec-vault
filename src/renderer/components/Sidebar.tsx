@@ -20,6 +20,8 @@ interface Props {
   github: GithubState | null;
   onConnect: () => void;
   onDetails?: () => void;
+  /** Opens the GitHub settings (repo name, Disconnect) while connected. */
+  onSettings?: () => void;
   width: number;
   onWidthChange: (px: number) => void;
   onWidthCommit: (px: number) => void;
@@ -63,7 +65,19 @@ function FolderIcon({ size, stroke, fill }: { size: number; stroke: string; fill
   );
 }
 
-export function Sidebar({ specs, route, onNavigate, onAddFolder, github, onConnect, onDetails, width, onWidthChange, onWidthCommit }: Props) {
+export function Sidebar({
+  specs,
+  route,
+  onNavigate,
+  onAddFolder,
+  github,
+  onConnect,
+  onDetails,
+  onSettings,
+  width,
+  onWidthChange,
+  onWidthCommit,
+}: Props) {
   const selectedId = route.page === 'spec' ? route.id : null;
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
@@ -159,11 +173,16 @@ export function Sidebar({ specs, route, onNavigate, onAddFolder, github, onConne
         >
           Home
         </button>
-        <ul className="folders">{tree.map(renderFolder)}</ul>
-        <SyncFooter state={github} onConnect={onConnect} onDetails={onDetails} />
-        <button type="button" className="add-folder" onClick={onAddFolder}>
-          Add folder
-        </button>
+        {/* Only the folder tree scrolls; the sync footer and Add folder stay pinned at the bottom. */}
+        <div className="side-scroll" data-testid="side-scroll">
+          <ul className="folders">{tree.map(renderFolder)}</ul>
+        </div>
+        <div className="side-foot">
+          <SyncFooter state={github} onConnect={onConnect} onDetails={onDetails} onSettings={onSettings} />
+          <button type="button" className="add-folder" onClick={onAddFolder}>
+            Add folder
+          </button>
+        </div>
       </nav>
       <SidebarResizer width={width} onChange={onWidthChange} onCommit={onWidthCommit} />
     </div>
