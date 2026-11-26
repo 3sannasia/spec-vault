@@ -20,7 +20,27 @@ body{margin:0}
 <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #d97757"></span>
 <span style="font-family: 'Newsreader', Georgia, serif; font-size: 24px; font-weight: 500">Spec Vault</span>
 </div>
+<div style="display: flex; gap: 6px">
 <a href="Main.dc.html" style="{{ homeStyle }}">Home</a>
+<button type="button" onClick="{{ toggleView }}" aria-pressed="{{ syncPressed }}" style="{{ tileStyle }}"><sc-if value="{{ tileDot }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: #a2321a; flex: none"></span></sc-if><span>{{ tileLabel }}</span></button>
+</div>
+<sc-if value="{{ isSyncView }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 14px">
+<button type="button" onClick="{{ toggleView }}" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 6px; border-radius: 6px; font: inherit; font-size: 12px; color: #5f5c54; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>Back to folders</button>
+<h2 style="margin: 0 8px; font-family: 'Newsreader', Georgia, serif; font-size: 20px; font-weight: 500">Sync settings</h2>
+<sc-for list="{{ sections }}" as="sec" hint-placeholder-count="3">
+<section style="display: flex; flex-direction: column; gap: 4px">
+<h3 style="margin: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5f5c54">{{ sec.title }}</h3>
+<sc-if value="{{ sec.hasPush }}" hint-placeholder-val="{{ false }}"><button type="button" style="align-self: flex-start; margin: 2px 8px 4px; font: inherit; font-size: 12px; font-weight: 600; color: #fff; background: #b5562f; border: 0; border-radius: 16px; padding: 6px 14px; min-height: 30px; cursor: pointer">Push now</button></sc-if>
+<sc-for list="{{ sec.items }}" as="si" hint-placeholder-count="2">
+<a href="Viewer.dc.html" style="display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; color: #2b2a27; text-decoration: none"><span style="flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ si.name }}</span><span style="font-size: 11px; color: #5f5c54">{{ si.tool }}</span></a>
+</sc-for>
+<sc-if value="{{ sec.hasLine }}" hint-placeholder-val="{{ false }}"><p style="margin: 0 8px; color: #3d3b35">{{ sec.line }}</p></sc-if>
+</section>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isFolderView }}" hint-placeholder-val="{{ true }}">
 <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
 <sc-for list="{{ folders }}" as="f" hint-placeholder-count="6">
 <div>
@@ -65,12 +85,13 @@ body{margin:0}
 </div>
 </sc-for>
 </div>
+</sc-if>
 <div style="{{ footerStyle }}">
 <sc-if value="{{ isSynced }}" hint-placeholder-val="{{ true }}">
-<span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span><strong style="font-weight: 600">Backed up to GitHub</strong><br><span style="color: #5f5c54">2 min ago · you/spec-library</span></span></span>
+<span style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px"><span style="position: relative; display: inline-block"><strong style="font-weight: 600; color: #2b2a27">Backed up to GitHub</strong><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 100%; top: 50%; margin-left: 6px; transform: translateY(-50%)"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="color: #5f5c54">2 min ago</span><a href="#" style="color: #3f6b2a">GitHub settings</a></span>
 </sc-if>
 <sc-if value="{{ isBatch }}" hint-placeholder-val="{{ false }}">
-<span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#b5562f" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg><span><strong style="font-weight: 600">{{ batchLine }}</strong><br><span style="color: #5f5c54">Click an icon to lock a spec</span></span></span>
+<span style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px"><strong style="font-weight: 600; color: #2b2a27">Backing up…</strong><a href="#" style="color: #5f5c54">GitHub settings</a></span>
 </sc-if>
 <sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
 <span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a2321a" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span><strong style="font-weight: 600">Sync paused</strong><br><span style="color: #5f5c54">2 changes waiting · see details</span></span></span>
@@ -81,13 +102,13 @@ body{margin:0}
 <div role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="200" aria-valuemax="420" aria-valuenow="{{ width }}" tabindex="0" title="Drag to resize. Double-click to reset." onPointerDown="{{ dragStart }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onDoubleClick="{{ resetWidth }}" onKeyDown="{{ keyResize }}" style="{{ handleStyle }}"></div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["synced","batch","error"],"default":"synced"},"active":{"editor":"text","default":"home"},"$preview":{"width":260,"height":860}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["synced","batch","error"],"default":"synced"},"active":{"editor":"text","default":"home"},"view":{"editor":"enum","options":["folders","sync"],"default":"folders"},"$preview":{"width":260,"height":860}}'>
 class Component extends DCLogic {
 constructor(props) {
 super(props);
 const locked = { 'devin-rules': true };
 if ((props.mode ?? 'synced') === 'batch') locked['claude-md'] = true;
-this.state = { locked, unlocked: {}, closed: { 'f:Cursor': true, 'f:No longer in use': true, 't:Projects/docs-site': true }, width: 260, dragging: false };
+this.state = { view: props.view ?? 'folders', locked, unlocked: {}, closed: { 'f:Cursor': true, 'f:No longer in use': true, 't:Projects/docs-site': true }, width: 260, dragging: false };
 this.dragX = 0;
 this.dragW = 260;
 }
@@ -180,7 +201,20 @@ folder('No longer in use', [
 ])
 ];
 const footerBase = 'border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.4; border: 1px solid ';
-const footerStyle = footerBase + (mode === 'error' ? '#e7b4a6; background: #f8e3dc' : mode === 'batch' ? '#ecc9b8; background: #fbeee7' : '#cfdcc0; background: #eef4e6');
+const footerStyle = footerBase + (mode === 'error' ? '#e7b4a6; background: #f8e3dc' : mode === 'batch' ? '#ddd9cc; background: #fdfcf8' : '#cfdcc0; background: #eef4e6');
+const sync = this.state.view === 'sync';
+const tileBase = 'flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 8px; border-radius: 6px; border: 1px solid #ddd9cc; background: #fdfcf8; font: inherit; font-size: 12px; color: #2b2a27; cursor: pointer; white-space: nowrap';
+const tileLabel = mode === 'batch' ? 'Backing up…' : mode === 'error' ? 'Needs attention' : 'Backed up';
+const all = [];
+for (const f of folders) for (const t of f.types) for (const it of t.items) all.push({ ...it, tool: f.name });
+const byStatus = (k) => all.filter((x) => x[k]).map((x) => ({ name: x.name, tool: x.tool }));
+const okCount = all.filter((x) => x.isOk).length;
+const sections = [
+{ title: 'Waiting to back up', items: byStatus('isPending'), hasPush: true, hasLine: false, line: '' },
+{ title: 'Couldn’t back up', items: byStatus('isError'), hasPush: false, hasLine: false, line: '' },
+{ title: 'Locked to this Mac', items: byStatus('isLocal'), hasPush: false, hasLine: false, line: '' },
+{ title: 'Backed up', items: [], hasPush: false, hasLine: true, line: okCount + ' specs · last backup 2 min ago' }
+].filter((sec) => sec.hasLine || sec.items.length > 0);
 const width = this.state.width;
 const dragging = this.state.dragging;
 return {
@@ -196,9 +230,16 @@ if (e.key === 'ArrowLeft') { e.preventDefault(); this.setState({ width: this.cla
 if (e.key === 'ArrowRight') { e.preventDefault(); this.setState({ width: this.clampWidth(width + 16) }); }
 },
 folders,
-homeStyle: active === 'home' ? homeBase + '; background: #f6e2d8; color: #6e2f18; font-weight: 500' : homeBase,
+homeStyle: 'flex: 1; ' + (active === 'home' && !sync ? homeBase + '; background: #f6e2d8; color: #6e2f18; font-weight: 500' : homeBase),
+toggleView: () => this.setState({ view: sync ? 'folders' : 'sync' }),
+syncPressed: sync ? 'true' : 'false',
+tileStyle: sync ? tileBase + '; background: #f6e2d8; border-color: #ecc9b8; color: #6e2f18; font-weight: 500' : tileBase,
+tileLabel,
+tileDot: mode === 'error',
+isSyncView: sync,
+isFolderView: !sync,
+sections,
 footerStyle,
-batchLine: 'Pushing ' + pending + (pending === 1 ? ' change' : ' changes') + ' in 42s',
 isSynced: mode === 'synced',
 isBatch: mode === 'batch',
 isError: mode === 'error'

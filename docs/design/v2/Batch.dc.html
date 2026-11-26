@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Spec Vault home, batch waiting to push</title>
+<title>Spec Vault Sync settings, backing up</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -16,16 +16,9 @@ a{color:#8f3f22}a:hover{color:#6e2f18}
 </style>
 </helmet>
 <div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #f0eee6; color: #2b2a27; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5">
-<dc-import name="Sidebar" mode="batch" active="home" hint-size="260px,860px"></dc-import>
+<dc-import name="Sidebar" mode="batch" active="home" view="sync" hint-size="260px,860px"></dc-import>
 <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px; display: flex; flex-direction: column; gap: 16px; align-items: center">
-<section aria-label="Changes waiting to push" style="box-sizing: border-box; width: 100%; max-width: 816px; background: #fbeee7; border: 1px solid #ecc9b8; border-radius: 10px; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px">
-<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#b5562f" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg>
-<div style="flex: 1 1 320px; min-width: 0">
-<p style="margin: 0; font-weight: 600">{{ headline }}</p>
-<p style="margin: 2px 0 0; font-size: 13px; color: #5f5c54">Click any status icon to lock that spec to this Mac. Locked specs are never pushed; click the lock again to push it.</p>
-</div>
-<button type="button" style="font: inherit; font-weight: 600; color: #fff; background: #b5562f; border: 0; border-radius: 22px; padding: 10px 18px; min-height: 44px; cursor: pointer">Push now</button>
-</section>
+
 <div style="width: 100%; max-width: 816px; display: flex; flex-direction: column; gap: 6px">
 <label for="batch-search" style="font-size: 12px; color: #5f5c54">Search specs</label>
 <input id="batch-search" type="search" placeholder="Search by name, tool or type, or type “local”" style="box-sizing: border-box; width: 100%; font: inherit; color: #2b2a27; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 8px; padding: 10px 14px">
@@ -90,8 +83,7 @@ toggleLabel: s === 'local' ? 'Unlock ' + r.name + ' and push it' : 'Lock ' + r.n
 toggle: () => this.setState({ status: { ...st, [r.id]: s === 'local' ? 'pending' : 'local' } })
 };
 });
-const headline = 'Pushing ' + waiting + (waiting === 1 ? ' change' : ' changes') + ' to GitHub in 42s' + (lockedCount ? ' · ' + lockedCount + ' locked' : '');
-return { rows, headline };
+return { rows };
 }
 }
 </script>

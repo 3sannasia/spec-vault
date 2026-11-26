@@ -15,10 +15,10 @@ These files only render inside the design canvas. Opened on their own, they are 
 | File | Screen |
 |---|---|
 | `Main.dc.html` | Home, synced |
-| `Batch.dc.html` | Home, batch waiting to push (status icons lock and unlock specs) |
+| `Batch.dc.html` | The Sync settings view in the sidebar while changes are backing up (opened from the sync tile next to Home) |
 | `Viewer.dc.html` | Spec viewer with Copy, Open on GitHub, Always local and skill files |
 | `Connect.dc.html` | Connect GitHub dialog |
 | `Continue.dc.html` | "Continue this library on this Mac?" dialog |
 | `Conflict.dc.html` | Sync paused after an edit on GitHub |
-| `Sidebar.dc.html` | The shared sidebar: tool folders, colors, indentation, status icons and the sync footer |
+| `Sidebar.dc.html` | The shared sidebar: the Home and sync tiles, tool folders, colors, indentation, status icons, the Sync settings view and the sync footer |
 | `canvas.json` | How the screens are laid out on the canvas |
