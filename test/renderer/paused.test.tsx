@@ -55,6 +55,13 @@ describe('SyncPausedPanel', () => {
     expect(screen.queryByRole('button', { name: "Use my Mac's version" })).toBeNull();
     expect(screen.getByRole('button', { name: 'Disconnect GitHub' })).toBeTruthy();
   });
+
+  it('an unsafe link pause shows its message and only Disconnect', () => {
+    const message = "Your library repo on GitHub contains a link Spec Vault can't safely use (devin). Remove it on GitHub to keep syncing.";
+    render(<SyncPausedPanel state={{ ...conflict, reason: 'unsafe', conflict: null, message }} />);
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: "Use my Mac's version" })).toBeNull();
+  });
 });
 
 describe('BatchBanner', () => {
