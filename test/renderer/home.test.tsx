@@ -36,6 +36,8 @@ const specs = [
 
 afterEach(cleanup);
 
+const lockedSpec = { ...spec('l', 'Secret', '2026-11-05T10:00:00.000Z'), syncStatus: 'local' as const };
+
 describe('Home', () => {
   it('lists rows newest first', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
@@ -98,5 +100,44 @@ describe('Home', () => {
   it('shows the empty state', () => {
     render(<Home specs={[]} onOpen={() => {}} />);
     expect(screen.getByText(/^No specs found yet\./)).toBeTruthy();
+  });
+
+  it('searching "local" finds locked specs', () => {
+    render(<Home specs={[...specs, lockedSpec]} onOpen={() => {}} />);
+    const box = screen.getByRole('searchbox', { name: 'Search specs' });
+    fireEvent.change(box, { target: { value: 'local' } });
+    expect(screen.getAllByRole('listitem').map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Secret']);
+    fireEvent.change(box, { target: { value: 'local only' } });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('Local only')).toBeTruthy();
+  });
+
+  it('home status switch locks a spec without opening it', async () => {
+    const setLocked = vi.fn(async () => undefined);
+    window.specVault = { setLocked } as never;
+    const onOpen = vi.fn();
+    const ok = { ...spec('o', 'Pushed', '2026-11-05T10:00:00.000Z'), syncStatus: 'ok' as const };
+    render(<Home specs={[ok]} onOpen={onOpen} />);
+    fireEvent.click(screen.getByRole('button', { name: /Click to lock it to this Mac/ }));
+    expect(setLocked).toHaveBeenCalledWith('o', true);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('home status switch unlocks a locked spec and survives a rejection', async () => {
+    const setLocked = vi.fn(async () => {
+      throw new Error('nope');
+    });
+    window.specVault = { setLocked } as never;
+    render(<Home specs={[lockedSpec]} onOpen={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Click to push it/ }));
+    expect(setLocked).toHaveBeenCalledWith('l', false);
+    await Promise.resolve();
+  });
+
+  it('also-used-by tag shows', () => {
+    const s = { ...spec('s', 'Shared', '2026-11-05T10:00:00.000Z'), alsoUsedBy: ['Cursor' as const, 'Codex' as const] };
+    render(<Home specs={[s]} onOpen={() => {}} />);
+    expect(screen.getByText('Also used by Cursor')).toBeTruthy();
+    expect(screen.getByText('Also used by Codex')).toBeTruthy();
   });
 });

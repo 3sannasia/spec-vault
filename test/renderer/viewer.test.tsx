@@ -48,6 +48,10 @@ beforeEach(() => {
     readVersion: vi.fn(async (_id: string, oid: string) => texts[oid]),
     markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
+    setLocked: vi.fn(async () => undefined),
+    openOnGitHub: vi.fn(async () => undefined),
+    getGithubState: vi.fn(async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null })),
+    onGithubState: vi.fn(() => () => {}),
   } as unknown as SpecVaultApi;
   window.specVault = api;
 });
@@ -182,5 +186,78 @@ describe('Viewer', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(api.markOpened).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows Open on GitHub only when pushed and not locked', async () => {
+    const url = 'https://github.com/me/r/blob/main/x.md';
+    const { unmount } = await mount(spec({ syncStatus: 'ok', githubUrl: url }));
+    expect(screen.getByText('On GitHub · up to date')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }));
+    });
+    expect(api.openOnGitHub).toHaveBeenCalledWith('abc123');
+    unmount();
+    await mount(spec({ syncStatus: 'local', githubUrl: url }));
+    expect(screen.queryByRole('button', { name: 'Open on GitHub' })).toBeNull();
+    expect(screen.queryByText('On GitHub · up to date')).toBeNull();
+  });
+
+  it('hides Open on GitHub without a url', async () => {
+    await mount(spec({ syncStatus: 'pending', githubUrl: null }));
+    expect(screen.queryByRole('button', { name: 'Open on GitHub' })).toBeNull();
+  });
+
+  it('Always local toggles setLocked and the hint text', async () => {
+    const { unmount } = await mount(spec({ syncStatus: 'ok' }));
+    expect(screen.getByText('Keep this spec on this Mac only. It will never be pushed to GitHub.')).toBeTruthy();
+    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
+    unmount();
+    await mount(spec({ syncStatus: 'local' }));
+    expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
+    expect(
+      screen.getByText("Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Always local' }));
+    });
+    expect(api.setLocked).toHaveBeenCalledWith('abc123', false);
+  });
+
+  it('hides Always local when GitHub is not connected', async () => {
+    await mount(spec({ syncStatus: 'none' }));
+    expect(screen.queryByRole('checkbox', { name: 'Always local' })).toBeNull();
+  });
+
+  it('skipped files are listed with their reason', async () => {
+    await mount(
+      spec({
+        files: ['scripts/run.sh'],
+        skipped: [
+          { path: 'logo.png', reason: 'binary' },
+          { path: 'big.dat', reason: 'too-large' },
+        ],
+      }),
+    );
+    expect(screen.getByText('Files in this skill')).toBeTruthy();
+    expect(screen.getByText('shown above')).toBeTruthy();
+    expect(screen.getByText('scripts/run.sh')).toBeTruthy();
+    expect(screen.getByText('Not saved: binary file')).toBeTruthy();
+    expect(screen.getByText('Not saved: over 1 MB')).toBeTruthy();
+  });
+
+  it('checks versions at or before the last push, unless locked', async () => {
+    const pushed = new Date(Date.now() - 30 * 60_000).toISOString();
+    (api.getGithubState as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: 'idle', repo: 'me/r', lastPushAt: pushed });
+    const { unmount } = await mount(spec({ syncStatus: 'ok' }));
+    await waitFor(() => expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(1));
+    expect(screen.getByLabelText('Pushed to GitHub').closest('button')?.textContent).toContain('Added from Claude Code');
+    unmount();
+    await mount(spec({ syncStatus: 'local' }));
+    expect(screen.queryByLabelText('Pushed to GitHub')).toBeNull();
   });
 });

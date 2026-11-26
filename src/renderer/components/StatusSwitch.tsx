@@ -37,13 +37,22 @@ function Icon({ status }: { status: Exclude<SpecSyncStatus, 'none'> }) {
 }
 
 /** The status icon, which is also the lock switch. Renders nothing when GitHub isn't connected. */
-export function StatusSwitch({ spec, onToggle }: { spec: SpecSummary; onToggle: (spec: SpecSummary) => void }) {
+export function StatusSwitch({
+  spec,
+  onToggle,
+  size = 'sm',
+}: {
+  spec: SpecSummary;
+  onToggle: (spec: SpecSummary) => void;
+  /** sm is 28 px (sidebar); lg is a 44 px hit area (Home). */
+  size?: 'sm' | 'lg';
+}) {
   const status = spec.syncStatus;
   if (status === 'none') return null;
   return (
     <button
       type="button"
-      className={`status-switch status-${status}`}
+      className={`status-switch status-${status}${size === 'lg' ? ' status-switch-lg' : ''}`}
       aria-label={LABELS[status]}
       title={LABELS[status]}
       onClick={() => onToggle(spec)}
