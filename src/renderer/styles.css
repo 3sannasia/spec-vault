@@ -261,6 +261,7 @@ button:focus-visible {
   margin-left: 4px;
 }
 .spec-row {
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 4px;

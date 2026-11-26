@@ -112,12 +112,19 @@ export function Sidebar({
   const renderSpecs = (items: SpecSummary[], line: string, indented: boolean) => (
     <ul className={indented ? 'spec-list indented' : 'spec-list flat'} style={indented ? { borderLeftColor: line } : undefined}>
       {items.map((s) => (
-        <li key={s.id} className={`spec-row${s.id === selectedId ? ' sel' : ''}`}>
+        <li
+          key={s.id}
+          className={`spec-row${s.id === selectedId ? ' sel' : ''}`}
+          onClick={(e) => {
+            // The lock switch only toggles; everything else on the row opens the spec.
+            if ((e.target as Element).closest('.status-switch')) return;
+            onNavigate({ page: 'spec', id: s.id });
+          }}
+        >
           <button
             type="button"
             className="spec-name"
             aria-current={s.id === selectedId ? 'page' : undefined}
-            onClick={() => onNavigate({ page: 'spec', id: s.id })}
           >
             <span style={s.unread ? { fontWeight: 700 } : undefined}>{s.name}</span>
             {s.unread && <span className="sr-only"> changed since you last opened it</span>}

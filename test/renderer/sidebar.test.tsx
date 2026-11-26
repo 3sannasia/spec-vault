@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from '../../src/renderer/components/Sidebar';
 import { SidebarResizer } from '../../src/renderer/components/SidebarResizer';
@@ -67,6 +67,17 @@ async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
 }
 
 describe('Sidebar', () => {
+  it('clicking the spec row outside the name opens the spec; the status switch only toggles the lock', async () => {
+    const onNavigate = await mount([spec('review')]);
+    const row = screen.getByText('review').closest('li')!;
+    fireEvent.click(row);
+    expect(onNavigate).toHaveBeenCalledWith({ page: 'spec', id: 'review' });
+    onNavigate.mockClear();
+    fireEvent.click(within(row).getByRole('button', { name: /Click to/ }));
+    expect(api.setLocked).toHaveBeenCalledWith('review', true);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it('unread spec name is bold and has no dot', async () => {
     await mount([spec('fresh', { unread: true }), spec('seen')]);
     expect(screen.getByText('fresh')).toHaveProperty('style.fontWeight', '700');
