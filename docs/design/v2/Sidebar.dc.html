@@ -14,7 +14,8 @@
 body{margin:0}
 </style>
 </helmet>
-<nav aria-label="Specs" style="width: 260px; min-height: 860px; box-sizing: border-box; padding: 20px 10px 16px; background: #f0eee6; border-right: 1px solid #ddd9cc; display: flex; flex-direction: column; gap: 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 13px; color: #2b2a27; line-height: 1.4">
+<div style="position: relative; display: flex; min-height: 860px">
+<nav aria-label="Specs" style="{{ navStyle }}">
 <div style="display: flex; align-items: center; gap: 8px; padding: 0 8px">
 <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #d97757"></span>
 <span style="font-family: 'Newsreader', Georgia, serif; font-size: 24px; font-weight: 500">Spec Vault</span>
@@ -77,6 +78,8 @@ body{margin:0}
 </div>
 <button type="button" style="font: inherit; font-weight: 600; color: #fff; background: #b5562f; border: 0; border-radius: 22px; padding: 11px 16px; min-height: 44px; cursor: pointer">Add folder</button>
 </nav>
+<div role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="200" aria-valuemax="420" aria-valuenow="{{ width }}" tabindex="0" title="Drag to resize. Double-click to reset." onPointerDown="{{ dragStart }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onDoubleClick="{{ resetWidth }}" onKeyDown="{{ keyResize }}" style="{{ handleStyle }}"></div>
+</div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["synced","batch","error"],"default":"synced"},"active":{"editor":"text","default":"home"},"$preview":{"width":260,"height":860}}'>
 class Component extends DCLogic {
@@ -84,7 +87,12 @@ constructor(props) {
 super(props);
 const locked = { 'devin-rules': true };
 if ((props.mode ?? 'synced') === 'batch') locked['claude-md'] = true;
-this.state = { locked, unlocked: {}, closed: { 'f:Cursor': true, 'f:No longer in use': true, 't:Projects/docs-site': true } };
+this.state = { locked, unlocked: {}, closed: { 'f:Cursor': true, 'f:No longer in use': true, 't:Projects/docs-site': true }, width: 260, dragging: false };
+this.dragX = 0;
+this.dragW = 260;
+}
+clampWidth(w) {
+return Math.max(200, Math.min(420, Math.round(w)));
 }
 renderVals() {
 const mode = this.props.mode ?? 'synced';
@@ -173,7 +181,20 @@ folder('No longer in use', [
 ];
 const footerBase = 'border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.4; border: 1px solid ';
 const footerStyle = footerBase + (mode === 'error' ? '#e7b4a6; background: #f8e3dc' : mode === 'batch' ? '#ecc9b8; background: #fbeee7' : '#cfdcc0; background: #eef4e6');
+const width = this.state.width;
+const dragging = this.state.dragging;
 return {
+width: String(width),
+navStyle: 'width: ' + width + 'px; min-height: 860px; box-sizing: border-box; padding: 20px 10px 16px; background: #f0eee6; display: flex; flex-direction: column; gap: 10px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Arial, sans-serif; font-size: 13px; color: #2b2a27; line-height: 1.4',
+handleStyle: 'flex: none; width: 6px; margin-left: -3px; margin-right: -3px; position: relative; z-index: 1; cursor: col-resize; touch-action: none; background: linear-gradient(to right, transparent 2px, ' + (dragging ? '#b5562f' : '#ddd9cc') + ' 2px, ' + (dragging ? '#b5562f' : '#ddd9cc') + ' 4px, transparent 4px)',
+dragStart: (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.dragX = e.clientX; this.dragW = width; this.setState({ dragging: true }); },
+dragMove: (e) => { if (this.state.dragging) this.setState({ width: this.clampWidth(this.dragW + e.clientX - this.dragX) }); },
+dragEnd: () => this.setState({ dragging: false }),
+resetWidth: () => this.setState({ width: 260 }),
+keyResize: (e) => {
+if (e.key === 'ArrowLeft') { e.preventDefault(); this.setState({ width: this.clampWidth(width - 16) }); }
+if (e.key === 'ArrowRight') { e.preventDefault(); this.setState({ width: this.clampWidth(width + 16) }); }
+},
 folders,
 homeStyle: active === 'home' ? homeBase + '; background: #f6e2d8; color: #6e2f18; font-weight: 500' : homeBase,
 footerStyle,
