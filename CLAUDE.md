@@ -12,3 +12,11 @@ The spec is the source of truth for what the app does: `docs/superpowers/specs/2
 - **Update Open items** when a change settles one, and add one for anything left undecided.
 - **A large new feature gets its own spec** in `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, with a matching plan in `docs/superpowers/plans/`, before any code is written. Small additions go into the current spec.
 - If code and spec disagree, ask the owner which one is right; don't silently change either to match.
+
+## Scenarios are the acceptance checklist
+
+Each Design section of the spec ends with given/when/then **Scenarios**, each with an ID such as `LOCK-03` (owner's decision, 2026-11-26).
+
+- **Test-driven, scenario first:** for a behavior change, update or add its scenario, write a test named `[ID] …` and watch it fail, then write the code. A new test for behavior that already exists is checked by briefly breaking that behavior and watching the test fail.
+- **Every scenario has a test** naming its ID; `test/specScenarios.test.ts` fails otherwise, so `npm test` checks the list. Scenarios marked "(checked by hand)" are checked by running the app.
+- **Before a pull request goes to the owner:** `npm test` and `npx tsc --noEmit` pass, every "(checked by hand)" scenario the change touches has been checked in the running app, and the PR description says what was checked by hand. The owner reviews work that already meets the spec.
