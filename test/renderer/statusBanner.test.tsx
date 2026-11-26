@@ -47,3 +47,15 @@ describe('StatusBanner', () => {
     expect(screen.getByRole('alert').textContent).toContain('A failed.');
   });
 });
+
+describe('StatusBanner layout', () => {
+  it('puts the close button first and a labelled "Remove folder" button with an icon after the message', () => {
+    window.specVault = { removeFolder: vi.fn(async () => ({ removed: true })) } as unknown as typeof window.specVault;
+    render(<StatusBanner status={status([], ['/Users/me/Gone'])} vaultError={null} />);
+    const row = screen.getByRole('alert').querySelector('.banner-row')!;
+    const [first, last] = [row.firstElementChild!, row.lastElementChild!];
+    expect(first.getAttribute('aria-label')).toMatch(/^Dismiss: /);
+    expect(last.textContent).toBe('Remove folder');
+    expect(last.querySelector('svg')).toBeTruthy();
+  });
+});

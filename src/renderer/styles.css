@@ -490,6 +490,10 @@ button:focus-visible {
   min-width: 0;
 }
 .banner-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
   font: inherit;
   font-weight: 600;
   color: var(--accent-ink);
