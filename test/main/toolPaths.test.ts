@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import path from 'node:path';
-import { ruleFor, libraryRelFor, libraryRelForStored } from '../../src/main/sources/toolPaths';
+import { isRelevantPath, ruleFor, libraryRelFor, libraryRelForStored } from '../../src/main/sources/toolPaths';
 import type { Root, StoredSpec, ToolName, SpecType } from '../../src/shared/types';
 
 const H = '/home/u';
@@ -71,5 +71,14 @@ describe('rules and library paths', () => {
       const meta: StoredSpec = { ...base, sourcePath: path.join(P, 'random/thing.md'), rootPath: P } as StoredSpec;
       expect(libraryRelForStored(meta, H)).toBe('thing.md');
     });
+  });
+});
+
+describe('isRelevantPath in skill folders', () => {
+  const home: Root = { path: H, scope: 'user', userAdded: false };
+  it('is true for any file inside a skill folder, including top-level ones', () => {
+    expect(isRelevantPath(home, path.join(H, '.claude/skills/foo/reference.md'))).toBe(true);
+    expect(isRelevantPath(home, path.join(H, '.claude/skills/foo/scripts/a/b.sh'))).toBe(true);
+    expect(isRelevantPath(home, path.join(H, '.claude/other/foo/reference.md'))).toBe(false);
   });
 });

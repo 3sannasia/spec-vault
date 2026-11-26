@@ -125,6 +125,18 @@ describe('SyncEngine', () => {
     expect(await versionCount(ctx.vault, before.id)).toBe(2);
   });
 
+  it("editing a skill's top-level reference file saves a new version", async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const ref = await writeAt(ctx.home, '.claude/skills/alpha/reference.md', 'one\n');
+    await startWatching(ctx);
+    const before = (await byName(ctx.vault, 'alpha'))!;
+    expect(await versionCount(ctx.vault, before.id)).toBe(1);
+
+    await writeFile(ref, 'two\n');
+    await waitFor(async () => (await versionCount(ctx.vault, before.id)) === 2);
+  });
+
   it('a burst of writes makes one version', async () => {
     const ctx = await setup();
     const file = await writeAt(ctx.home, skill('alpha'), '# alpha\n');

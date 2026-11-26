@@ -126,3 +126,19 @@ describe('skill folder edge cases', () => {
     expect(keys.some((k) => k.startsWith('loop'))).toBe(false);
   });
 });
+
+describe('skill folder with a symlinked SKILL.md', () => {
+  it('stores only the files of the skill folder itself', async () => {
+    const dir = await makeTmpDir();
+    const target = await writeAt(dir, 'elsewhere/real.md', '# real');
+    await writeAt(dir, 'elsewhere/unrelated.txt', 'nope');
+    await writeAt(dir, 'skills/s/notes.md', 'mine');
+    const link = path.join(dir, 'skills/s/SKILL.md');
+    await symlink(target, link);
+    const r = await extract({ ...skillSpec(target), sourcePath: link });
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    expect(r.content).toBe('# real');
+    expect(Object.keys(r.files)).toEqual(['notes.md']);
+  });
+});

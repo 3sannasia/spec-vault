@@ -83,7 +83,7 @@ export async function extract(spec: FoundSpec): Promise<ExtractResult> {
     const content = raw.replace(/\r\n/g, '\n');
     if (!spec.skill) return { kind: 'ok', content, files: {}, skipped: [] };
     try {
-      const { files, skipped } = await readSkillFiles(path.dirname(spec.resolvedPath));
+      const { files, skipped } = await readSkillFiles(path.dirname(spec.sourcePath));
       return { kind: 'ok', content, files, skipped };
     } catch (e) {
       const err = e as NodeJS.ErrnoException;

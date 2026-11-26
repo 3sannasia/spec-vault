@@ -85,7 +85,7 @@ export function isRelevantPath(root: Root, absPath: string): boolean {
   if (!segs) return false;
   return rulesFor(root).some((rule) => {
     const pat = rule.pattern.split('/');
-    if (rule.skill && segs.length > pat.length) {
+    if (rule.skill && segs.length >= pat.length) {
       return pat.slice(0, -1).every((p, i) => segmentMatches(p, segs[i]));
     }
     return segs.length <= pat.length && segs.every((s, i) => segmentMatches(pat[i], s));
