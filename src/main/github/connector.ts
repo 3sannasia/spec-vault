@@ -49,7 +49,9 @@ export async function checkRepo(repo: RepoInfo, deps: ConnectDeps): Promise<Repo
 export async function adopt(repo: RepoInfo, check: RepoCheck, deps: ConnectDeps): Promise<void> {
   if (check.kind === 'refused') return;
   const { library, settings } = deps;
-  const prior = settings.github;
+  // Sync bookmarks carry over only when reconnecting to the same repo.
+  const saved = settings.github;
+  const prior = saved && saved.repo === repo.fullName ? saved : null;
   const base = {
     repo: repo.fullName,
     cloneUrl: repo.cloneUrl,

@@ -93,6 +93,24 @@ describe('connector', () => {
     expect(g.lastPushedRemoteOid).toBe(await d.library.head());
   });
 
+  it('resume of a different repo than the saved one starts fresh bookmarks', async () => {
+    const d = await deps();
+    const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
+    await d.settings.setGithub({
+      repo: 'me/other.git', cloneUrl: 'x', htmlUrl: 'y', auth: 'app',
+      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: 'r1', lastPushAt: 'T1',
+    });
+    const check = await checkRepo(repo, d);
+    expect(check).toEqual({ kind: 'resume' });
+    await adopt(repo, check, d);
+    const g = d.settings.github!;
+    expect(g.repo).toBe(repo.fullName);
+    expect(g.auth).toBe('token');
+    expect(g.lastPushedVaultOid).toBeNull();
+    expect(g.lastPushAt).toBeNull();
+    expect(g.lastPushedRemoteOid).toBe(await d.library.head());
+  });
+
   it("another Mac's marker offers takeover with counts", async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') }, 2);
