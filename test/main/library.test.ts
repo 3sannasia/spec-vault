@@ -210,6 +210,56 @@ describe('Library', () => {
     expect(await log(dir)).toHaveLength(1);
   });
 
+  it('a failed apply leaves the caller marker and HEAD unchanged, and a retry still moves the spec', async () => {
+    const { dir, lib } = await fresh();
+    const marker = newMarker();
+    await lib.apply(skill({}, 's\n', 1, { 'a.txt': 'a\n' }), marker);
+    const head = await lib.head();
+    const before = structuredClone(marker);
+    // a supporting file that would land outside the library: the path guard refuses the commit
+    const bad = skill({ sourceRemoved: true }, 's\n', 2, { '../../../../escape.txt': 'x\n' });
+    await expect(lib.apply(bad, marker)).rejects.toThrow(/outside the library/);
+    expect(marker).toEqual(before);
+    expect(await lib.head()).toBe(head);
+    expect(existsSync(path.join(dir, 'no-longer-in-use'))).toBe(false);
+    // the valid retry removes the old path and is labelled as a move, not an add
+    expect(await lib.apply(skill({ sourceRemoved: true }, 's\n', 3, { 'a.txt': 'a\n' }), marker)).not.toBeNull();
+    const now = await files(dir);
+    expect(now.some((f) => f.startsWith('codex/'))).toBe(false);
+    expect(now).toContain('no-longer-in-use/codex/skills/deploy/a.txt');
+    expect(subject((await log(dir))[0].commit.message)).toBe('Removed source of deploy (Codex)');
+  });
+
+  it('a failed apply does not keep a new project name in the caller marker', async () => {
+    const { lib } = await fresh();
+    const marker = newMarker();
+    const bad = change({ rootPath: '/p/my-app', sourcePath: '/p/my-app/CLAUDE.md', libraryRel: '../../../../../escape.md' }, 'x\n', 1);
+    await expect(lib.apply(bad, marker)).rejects.toThrow();
+    expect(marker).toEqual(newMarker());
+    expect(await lib.head()).toBeNull();
+  });
+
+  it('a reconcile that fails then succeeds still removes a locked spec', async () => {
+    const { dir, lib } = await fresh();
+    const marker = newMarker();
+    const review = change({}, 'v1\n', 1);
+    const deploy = skill({}, 's\n', 2, { 'a.txt': 'a\n' });
+    await lib.apply(review, marker);
+    await lib.apply(deploy, marker);
+    const head = await lib.head();
+    const before = structuredClone(marker);
+    const bad = change({ libraryRel: '../../../../escape.md' }, 'v2\n', 3);
+    await expect(lib.reconcile([bad, deploy], new Set(['deploy0000000000']), marker, new Date(at(10)))).rejects.toThrow(
+      /outside the library/,
+    );
+    expect(marker).toEqual(before);
+    expect(await lib.head()).toBe(head);
+    expect(existsSync(path.join(dir, 'codex/skills/deploy/SKILL.md'))).toBe(true);
+    expect(await lib.reconcile([review, deploy], new Set(['deploy0000000000']), marker, new Date(at(11)))).not.toBeNull();
+    expect((await files(dir)).some((f) => f.startsWith('codex/'))).toBe(false);
+    expect(marker.paths['deploy0000000000']).toBeUndefined();
+  });
+
   it('resetTo moves main and the work tree, and resetTo(null) empties the branch', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();

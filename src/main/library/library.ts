@@ -123,7 +123,8 @@ export class Library {
   /** Absolute path of a library-relative path; refuses anything that would leave the library. */
   private abs(rel: string): string {
     const out = path.resolve(this.dir, rel);
-    if (!out.startsWith(this.dir + path.sep) || rel.split('/').includes('.git')) {
+    const bad = rel.split('/').some((seg) => seg === '' || seg === '.' || seg === '..' || seg === '.git');
+    if (bad || !out.startsWith(this.dir + path.sep)) {
       throw new Error(`refusing to write outside the library: ${rel}`);
     }
     return out;
@@ -191,6 +192,7 @@ export class Library {
   /** The writes and deletes that actually differ from HEAD. */
   private async diff(head: string | null, writes: Record<string, string>, deletes: Set<string>) {
     const w: Record<string, string> = {};
+    for (const f of [...Object.keys(writes), ...deletes]) this.abs(f); // refuse before reading anything
     for (const [f, text] of Object.entries(writes)) {
       if (!head || (await this.readAt(head, f)) !== text) w[f] = text;
     }
@@ -245,7 +247,8 @@ export class Library {
 
   /**
    * One commit for one vault version, dated with the version's time. Moves the spec's files when
-   * its path changed and records the path in marker (updated in place, and written to the repo).
+   * its path changed and records the path in marker (updated in place only after the commit lands,
+   * and written to the repo).
    * Returns null when the library already holds this version.
    */
   apply(change: VaultChange, marker: LibraryMarker): Promise<string | null> {
@@ -253,17 +256,18 @@ export class Library {
       const at = new Date(change.at);
       const head = await this.headNow();
       this.tracked = await this.filesAt(head);
-      const isNew = marker.paths[change.meta.id] === undefined;
+      const next = structuredClone(marker); // the caller's marker changes only once the commit lands
+      const isNew = next.paths[change.meta.id] === undefined;
       const writes: Record<string, string> = {};
       const deletes = new Set<string>();
-      this.place(change, marker, writes, deletes);
+      this.place(change, next, writes, deletes);
       const d = await this.diff(head, writes, deletes);
-      if (d.empty) return null;
+      if (d.empty) return adopt(marker, next, null);
       const label = change.meta.sourceRemoved ? 'Removed source of' : isNew ? 'Added' : 'Updated';
-      const markerText = serializeMarker(marker);
+      const markerText = serializeMarker(next);
       if (!head || (await this.readAt(head, LIBRARY_MARKER)) !== markerText) d.writes[LIBRARY_MARKER] = markerText;
       const message = `${label} ${change.meta.name} (${change.meta.tool})\n\nspec: ${change.meta.id}\nvault: ${change.oid}\n`;
-      return this.commit(head, d.writes, d.deletes, message, at);
+      return adopt(marker, next, await this.commit(head, d.writes, d.deletes, message, at));
     });
   }
 
@@ -279,16 +283,17 @@ export class Library {
       const writes: Record<string, string> = {};
       const deletes = new Set<string>();
       const removed: string[] = [];
-      for (const id of Object.keys(marker.paths)) {
+      const next = structuredClone(marker); // the caller's marker changes only once the commit lands
+      for (const id of Object.keys(next.paths)) {
         if (!locked.has(id)) continue;
-        for (const f of this.owned(marker.paths[id])) deletes.add(f);
-        delete marker.paths[id];
+        for (const f of this.owned(next.paths[id])) deletes.add(f);
+        delete next.paths[id];
         removed.push(id);
       }
       const rows: { name: string; tool: string; type: string; description: string; file: string }[] = [];
       for (const change of current) {
         if (locked.has(change.meta.id)) continue;
-        const { path: p, rel } = this.place(change, marker, writes, deletes);
+        const { path: p, rel } = this.place(change, next, writes, deletes);
         rows.push({
           name: change.meta.name,
           tool: change.meta.tool,
@@ -298,11 +303,11 @@ export class Library {
         });
       }
       writes[README] = renderReadme(rows);
-      writes[LIBRARY_MARKER] = serializeMarker(marker);
+      writes[LIBRARY_MARKER] = serializeMarker(next);
       const d = await this.diff(head, writes, deletes);
-      if (d.empty) return null;
+      if (d.empty) return adopt(marker, next, null);
       const body = removed.length ? `\nKept local only: ${removed.sort().join(', ')}\n` : '';
-      return this.commit(head, d.writes, d.deletes, `Update library index\n${body}`, at);
+      return adopt(marker, next, await this.commit(head, d.writes, d.deletes, `Update library index\n${body}`, at));
     });
   }
 
@@ -315,6 +320,15 @@ export class Library {
     }
     return out;
   }
+}
+
+/** Copies next's paths and project names onto the caller's marker (same objects), then returns result. */
+function adopt<T>(marker: LibraryMarker, next: LibraryMarker, result: T): T {
+  for (const key of ['paths', 'projectNames'] as const) {
+    for (const k of Object.keys(marker[key])) delete marker[key][k];
+    Object.assign(marker[key], next[key]);
+  }
+  return result;
 }
 
 function renderReadme(rows: { name: string; tool: string; type: string; description: string; file: string }[]): string {
