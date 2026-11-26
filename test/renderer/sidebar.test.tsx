@@ -121,9 +121,16 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: 'Couldn’t push. Click to lock it to this Mac' })).toBeTruthy();
   });
 
-  it('no status button when disconnected', async () => {
-    await mount([spec('review', { syncStatus: 'none' })], { kind: 'disconnected', deviceSignIn: true });
-    expect(screen.queryByRole('button', { name: /lock it to this Mac|Click to push it/ })).toBeNull();
+  it('a lock-only switch when disconnected', async () => {
+    await mount([spec('review', { syncStatus: 'none' }), spec('kept', { syncStatus: 'local' })], {
+      kind: 'disconnected',
+      deviceSignIn: true,
+    });
+    expect(screen.queryByRole('button', { name: /lock it to this Mac/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Not backed up. Click to keep it on this Mac only' }));
+    expect(api.setLocked).toHaveBeenCalledWith('review', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    expect(api.setLocked).toHaveBeenCalledWith('kept', false);
     expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeTruthy();
     expect(screen.getByText('Not backed up yet')).toBeTruthy();
   });

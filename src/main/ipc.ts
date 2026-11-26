@@ -74,7 +74,13 @@ export function registerIpc(deps: IpcDeps): void {
   handle('listSpecs', async (): Promise<SpecSummary[]> => {
     if (!vault) return [];
     const specs = await vault.listSpecs();
-    if (!githubSync) return toSummaries(specs, readState);
+    if (!githubSync) {
+      const locked = new Set(settings.lockedSpecs);
+      return toSummaries(specs, readState, {
+        statuses: new Map(specs.map((m) => [m.id, locked.has(m.id) ? ('local' as const) : ('none' as const)])),
+        githubUrl: () => null,
+      });
+    }
     return toSummaries(specs, readState, {
       statuses: githubSync.syncStatusFor(specs),
       githubUrl: (m) => githubSync.githubUrlFor(m),
@@ -169,7 +175,10 @@ export function registerIpc(deps: IpcDeps): void {
     assertId(id);
     assertBool(locked);
     if (githubSync) await githubSync.setLocked(id, locked);
-    else await settings.setLocked(id, locked);
+    else {
+      await settings.setLocked(id, locked);
+      broadcast('spec-vault:specs-changed');
+    }
   });
 
   handle('getClosedFolders', (): string[] => settings.closedFolders ?? [...DEFAULT_CLOSED_FOLDERS]);

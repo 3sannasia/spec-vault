@@ -572,7 +572,28 @@ describe('GithubSync', () => {
     await env.sync.pushNow();
     expect(await status()).toEqual({ [A.id]: 'ok', [B.id]: 'local' });
     await env.sync.disconnect();
-    expect(await status()).toEqual({ [A.id]: 'none', [B.id]: 'none' });
+    expect(await status()).toEqual({ [A.id]: 'none', [B.id]: 'local' });
+  });
+
+  it('a spec locked while disconnected shows local and stays out of the first upload', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.sync.start();
+    let statusEvents = 0;
+    env.sync.on('statuses', () => statusEvents++);
+    await env.sync.setLocked(B.id, true);
+    expect(statusEvents).toBeGreaterThan(0);
+    expect(Object.fromEntries(env.sync.syncStatusFor(await env.vault.listSpecs()))).toEqual({
+      [A.id]: 'none',
+      [B.id]: 'local',
+    });
+    await env.sync.useToken(GOOD, `me/${env.name}`);
+    await env.sync.settled();
+    const r = await remote(env);
+    expect(await r.files()).toContain(fileOf(A));
+    expect(await r.files()).not.toContain(fileOf(B));
+    expect(r.log.some((c) => c.commit.message.includes(B.id) || c.commit.message.includes('beta'))).toBe(false);
   });
 
   it('device sign-in walks through choosing a repo', async () => {

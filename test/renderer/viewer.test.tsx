@@ -228,9 +228,18 @@ describe('Viewer', () => {
     expect(api.setLocked).toHaveBeenCalledWith('abc123', false);
   });
 
-  it('hides Always local when GitHub is not connected', async () => {
-    await mount(spec({ syncStatus: 'none' }));
-    expect(screen.queryByRole('checkbox', { name: 'Always local' })).toBeNull();
+  it('shows Always local while GitHub is not connected', async () => {
+    const { unmount } = await mount(spec({ syncStatus: 'none' }));
+    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
+    unmount();
+    // Locked while disconnected: the spec is 'local' and the box is checked.
+    await mount(spec({ syncStatus: 'local' }));
+    expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('skipped files are listed with their reason', async () => {

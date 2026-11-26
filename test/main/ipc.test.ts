@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const handlers = new Map<string, (...a: unknown[]) => unknown>();
 const openExternal = vi.fn(async (_u: string) => undefined);
+const sent: string[] = [];
 vi.mock('electron', () => ({
   app: { getVersion: () => '0', getLoginItemSettings: () => ({ openAtLogin: false }), setLoginItemSettings: () => undefined },
-  BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null },
+  BrowserWindow: {
+    getAllWindows: () => [{ isDestroyed: () => false, webContents: { send: (ch: string) => sent.push(ch) } }],
+    getFocusedWindow: () => null,
+  },
   clipboard: { writeText: () => undefined },
   dialog: {},
   Menu: { getApplicationMenu: () => null },
@@ -109,7 +113,10 @@ async function setup(opts: { sync?: boolean; htmlUrl?: string } = {}) {
     github: opts.htmlUrl ? { htmlUrl: opts.htmlUrl } : null,
     setFolderOpen: vi.fn(async (k: string, o: boolean) => void calls.push(`folder:${k}:${o}`)),
     setSidebarWidth: vi.fn(async () => undefined),
-    setLocked: vi.fn(async () => undefined),
+    setLocked: vi.fn(async (id: string, on: boolean) => {
+      settings.lockedSpecs = on ? [id] : [];
+    }),
+    lockedSpecs: [] as string[],
   };
   const s = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
   const vault = { listSpecs: async () => [s] };
@@ -201,8 +208,12 @@ describe('GitHub IPC', () => {
     const { settings } = await setup({ sync: false });
     expect(await call('getGithubState')).toEqual({ kind: 'disconnected', deviceSignIn: false });
     await expect(call('pushNow')).rejects.toThrow();
+    expect(((await call('listSpecs')) as { syncStatus: string }[])[0].syncStatus).toBe('none');
+    sent.length = 0;
     await call('setLocked', ID, true);
     expect(settings.setLocked).toHaveBeenCalledWith(ID, true);
+    expect(sent).toContain('spec-vault:specs-changed');
+    expect(((await call('listSpecs')) as { syncStatus: string }[])[0].syncStatus).toBe('local');
   });
 
   it('setLocked goes through GithubSync when present', async () => {

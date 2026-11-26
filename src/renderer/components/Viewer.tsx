@@ -200,19 +200,17 @@ export function Viewer({ spec, onOpened }: Props) {
               </button>
             </div>
           )}
-          {spec.syncStatus !== 'none' && (
-            <div className="lock-row">
-              <label className="toggle">
-                <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.currentTarget.checked)} />
-                Always local
-              </label>
-              <p className="hint">
-                {locked
-                  ? "Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."
-                  : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
-              </p>
-            </div>
-          )}
+          <div className="lock-row">
+            <label className="toggle">
+              <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.currentTarget.checked)} />
+              Always local
+            </label>
+            <p className="hint">
+              {locked
+                ? "Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."
+                : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
+            </p>
+          </div>
           {spec.sourceRemoved && <p className="note">{REMOVED_NOTE}</p>}
           {versions !== null && versions.length === 0 ? (
             <p className="muted">No saved versions yet.</p>

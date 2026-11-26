@@ -38,8 +38,9 @@ const isPending = (v: PushView, id: string) => v.changed.has(id) || !v.entries.h
 export function statusesFor(specs: StoredSpec[], v: PushView): Map<string, SpecSyncStatus> {
   const out = new Map<string, SpecSyncStatus>();
   for (const s of specs) {
-    if (!v.connected) out.set(s.id, 'none');
-    else if (v.locked.has(s.id)) out.set(s.id, 'local');
+    // A lock holds whether or not GitHub is connected, so a spec can be kept out of the first upload.
+    if (v.locked.has(s.id)) out.set(s.id, 'local');
+    else if (!v.connected) out.set(s.id, 'none');
     else if (isPending(v, s.id)) out.set(s.id, v.failing ? 'error' : 'pending');
     else out.set(s.id, 'ok');
   }

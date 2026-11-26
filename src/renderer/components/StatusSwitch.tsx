@@ -1,6 +1,7 @@
 import type { SpecSummary, SpecSyncStatus } from '../../shared/types';
 
-const LABELS: Record<Exclude<SpecSyncStatus, 'none'>, string> = {
+const LABELS: Record<SpecSyncStatus, string> = {
+  none: 'Not backed up. Click to keep it on this Mac only',
   ok: 'On GitHub. Click to lock it to this Mac',
   pending: 'Waiting to push. Click to lock it to this Mac',
   error: 'Couldn’t push. Click to lock it to this Mac',
@@ -9,7 +10,7 @@ const LABELS: Record<Exclude<SpecSyncStatus, 'none'>, string> = {
 
 const SVG = { 'aria-hidden': true, width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor' } as const;
 
-function Icon({ status }: { status: Exclude<SpecSyncStatus, 'none'> }) {
+function Icon({ status }: { status: SpecSyncStatus }) {
   if (status === 'ok')
     return (
       <svg {...SVG} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
@@ -28,6 +29,14 @@ function Icon({ status }: { status: Exclude<SpecSyncStatus, 'none'> }) {
         <path d="M6 6l12 12M18 6L6 18" />
       </svg>
     );
+  if (status === 'none')
+    // An open, outline lock: GitHub isn't connected, so this is only the lock control.
+    return (
+      <svg {...SVG} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 7.5-1.9" />
+      </svg>
+    );
   return (
     <svg {...SVG} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
       <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -36,7 +45,7 @@ function Icon({ status }: { status: Exclude<SpecSyncStatus, 'none'> }) {
   );
 }
 
-/** The status icon, which is also the lock switch. Renders nothing when GitHub isn't connected. */
+/** The status icon, which is also the lock switch. While GitHub isn't connected it is a lock-only control. */
 export function StatusSwitch({
   spec,
   onToggle,
@@ -48,7 +57,6 @@ export function StatusSwitch({
   size?: 'sm' | 'lg';
 }) {
   const status = spec.syncStatus;
-  if (status === 'none') return null;
   return (
     <button
       type="button"

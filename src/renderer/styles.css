@@ -302,6 +302,9 @@ button:focus-visible {
 .status-local {
   color: #4a4740;
 }
+.status-none {
+  color: #9a958a;
+}
 .sr-only {
   position: absolute;
   width: 1px;

@@ -436,9 +436,12 @@ export class GithubSync extends EventEmitter {
       if (this.lockOverrides.get(id) === locked) this.lockOverrides.delete(id);
       this.lockEpoch++;
       this.maybeBatch(this.now());
+      this.emit('statuses');
       throw e;
     }
     if (this.lockOverrides.get(id) === locked) this.lockOverrides.delete(id);
+    // Connected or not, the spec's status (local or not) changed.
+    this.emit('statuses');
   }
 
   /** Accepts GitHub's outside commits as the base and puts this Mac's versions on top. */
