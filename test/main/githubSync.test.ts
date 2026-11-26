@@ -596,6 +596,24 @@ describe('GithubSync', () => {
     expect(r.log.some((c) => c.commit.message.includes(B.id) || c.commit.message.includes('beta'))).toBe(false);
   });
 
+  it('a failed refresh shows an error and schedules the batch after the retry', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    vi.spyOn(env.vault, 'listSpecs').mockRejectedValueOnce(new Error('vault busy'));
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(env.sync.state()).toMatchObject({
+      kind: 'error',
+      message: "Spec Vault couldn't check what needs backing up. Retrying in 30s.",
+      signInAgain: false,
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'waiting', count: 1 });
+  });
+
   it('device sign-in walks through choosing a repo', async () => {
     const env = await setup();
     await env.sync.start();

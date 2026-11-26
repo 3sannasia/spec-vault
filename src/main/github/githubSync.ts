@@ -19,6 +19,7 @@ import {
   networkMessage,
   PROTECTED_MESSAGE,
   type PushView,
+  refreshMessage,
   statusesFor,
 } from './syncStatus';
 import type { TokenStore } from './tokenStore';
@@ -92,6 +93,8 @@ export class GithubSync extends EventEmitter {
   private batchTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryIndex = 0;
+  /** The last refresh failed; the error state shown is about that, not a push. */
+  private refreshFailing = false;
   private uploading = false;
   private stopped = false;
   private conflictOid: string | null = null;
@@ -264,8 +267,45 @@ export class GithubSync extends EventEmitter {
     }
     this.token = token;
     this.setState({ kind: 'idle', repo: g.repo, lastPushAt: g.lastPushAt });
-    const t = this.now();
-    await this.enqueue(() => this.refresh()).catch(() => undefined);
+    await this.refreshThenBatch(this.now());
+  }
+
+  /**
+   * Re-reads what is waiting, then starts or updates the batch. If reading fails, shows an error
+   * and tries again on the retry schedule, so a waiting version is never shown as backed up.
+   */
+  private async refreshThenBatch(t: Date): Promise<void> {
+    const session = this.session;
+    try {
+      await this.enqueue(() => this.refresh());
+    } catch {
+      if (session !== this.session || !this.connected() || this.stopped) return;
+      this.clearTimers();
+      const ms = this.retryMs[Math.min(this.retryIndex, this.retryMs.length - 1)];
+      this.retryIndex++;
+      this.refreshFailing = true;
+      this.setSyncState({
+        kind: 'error',
+        repo: this.repoName(),
+        message: refreshMessage(Math.round(ms / 1000)),
+        signInAgain: false,
+        retryAt: new Date(this.now().getTime() + ms).toISOString(),
+        lastPushAt: this.lastPushAt(),
+      });
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        void this.refreshThenBatch(t);
+      }, ms);
+      return;
+    }
+    if (session !== this.session) return;
+    if (this.refreshFailing) {
+      this.refreshFailing = false;
+      this.retryIndex = 0;
+      if (this.syncState?.kind === 'error') {
+        this.setSyncState({ kind: 'idle', repo: this.repoName(), lastPushAt: this.lastPushAt() });
+      }
+    }
     this.maybeBatch(t);
   }
 
@@ -304,10 +344,7 @@ export class GithubSync extends EventEmitter {
 
   notifyVaultChanged(): void {
     if (!this.connected()) return;
-    const t = this.now();
-    void this.enqueue(() => this.refresh())
-      .then(() => this.maybeBatch(t))
-      .catch(() => undefined);
+    void this.refreshThenBatch(this.now());
   }
 
   pushNow(): Promise<void> {
@@ -328,6 +365,7 @@ export class GithubSync extends EventEmitter {
     if (!token || !g) return;
     const session = this.session;
     this.clearTimers();
+    this.refreshFailing = false;
     const kind = this.uploading ? 'uploading' : 'pushing';
     this.setSyncState({ kind, repo: g.repo, lastPushAt: g.lastPushAt });
     const api = this.makeApi(token, g.auth);
@@ -602,6 +640,7 @@ export class GithubSync extends EventEmitter {
     this.conflictOid = null;
     this.syncState = null;
     this.retryIndex = 0;
+    this.refreshFailing = false;
     await this.tokens.clear();
     this.setState(this.disconnectedState());
   }

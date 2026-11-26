@@ -6,6 +6,7 @@ export const PROTECTED_MESSAGE = "GitHub refused the push. Check the repo's bran
 export const networkMessage = (s: number) => `Can't reach GitHub. Retrying in ${s}s.`;
 export const missingMessage = (repo: string, s: number) =>
   `GitHub can't find ${repo}, or this sign-in can't reach it. Retrying in ${s}s.`;
+export const refreshMessage = (s: number) => `Spec Vault couldn't check what needs backing up. Retrying in ${s}s.`;
 export const failedMessage = (s: number) => `Couldn't back up to GitHub. Retrying in ${s}s.`;
 
 /** Plain copy for a failure while connecting. */
