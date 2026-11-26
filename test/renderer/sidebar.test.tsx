@@ -32,7 +32,7 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
   };
 }
 
-let api: { [K in 'getClosedFolders' | 'setFolderOpen' | 'setLocked']: ReturnType<typeof vi.fn> };
+let api: { [K in 'getClosedFolders' | 'setFolderOpen' | 'setLocked' | 'getGithubState' | 'onGithubState']: ReturnType<typeof vi.fn> };
 let closed: string[];
 
 beforeEach(() => {
@@ -41,6 +41,8 @@ beforeEach(() => {
     getClosedFolders: vi.fn(async () => closed),
     setFolderOpen: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
+    getGithubState: vi.fn(async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null })),
+    onGithubState: vi.fn(() => () => {}),
   };
   window.specVault = api as unknown as SpecVaultApi;
 });

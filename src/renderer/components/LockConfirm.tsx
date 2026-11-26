@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import type { SpecSummary } from '../../shared/types';
+import { useCallback, useEffect, useState } from 'react';
+import type { GithubState, SpecSummary } from '../../shared/types';
 import { Modal } from './Modal';
 
 const TITLE_ID = 'lock-confirm-title';
@@ -9,8 +9,33 @@ interface Pending {
   toLock: boolean;
 }
 
+/** States where a backup can actually run; otherwise an unlocked spec waits until GitHub is connected. */
+const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
+
+/** The current GitHub state, or null until it is known. */
+function useGithubState(): GithubState | null {
+  const [state, setState] = useState<GithubState | null>(null);
+  useEffect(() => {
+    const api = window.specVault;
+    let alive = true;
+    const apply = (s: GithubState) => {
+      if (alive) setState(s);
+    };
+    api.getGithubState().then(apply).catch(() => undefined);
+    const off = api.onGithubState(apply);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  return state;
+}
+
 function LockConfirmDialog({ pending, onCancel, onConfirm }: { pending: Pending; onCancel: () => void; onConfirm: () => void }) {
   const { spec, toLock } = pending;
+  const github = useGithubState();
+  // Until the state is known, assume connected: that is the usual case and avoids a flash of the other wording.
+  const connected = github === null || CONNECTED.has(github.kind);
   return (
     <Modal titleId={TITLE_ID} onEscape={onCancel} className="lock-confirm">
       <div>
@@ -22,7 +47,9 @@ function LockConfirmDialog({ pending, onCancel, onConfirm }: { pending: Pending;
       <p className="lock-confirm-body">
         {toLock
           ? 'This spec stays on this Mac and won’t be backed up. If it’s already on GitHub, it’s removed on the next backup; earlier versions stay in the repo’s history.'
-          : 'This spec will be backed up to GitHub with the next backup, in about a minute.'}
+          : connected
+            ? 'This spec will be backed up to GitHub with the next backup, in about a minute.'
+            : 'This spec will be backed up once GitHub is connected.'}
       </p>
       <div className="modal-foot">
         <button type="button" className="btn pill" onClick={onCancel}>

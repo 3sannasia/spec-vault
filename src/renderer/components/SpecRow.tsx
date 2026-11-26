@@ -37,7 +37,9 @@ export function SpecRow({
         </button>
         <StatusSwitch spec={spec} onToggle={onToggleLock} size={onBackUp ? 'tight' : 'sm'} />
         {onBackUp && (
-          <button type="button" className="spec-push" aria-label="Back up now" title="Back up now" onClick={onBackUp}>
+          <button type="button" className="spec-push" // One backup sends everything waiting (single-spec backup is v3); the name says so and tells rows apart.
+            aria-label={`Back up now: everything waiting, including ${spec.name}`}
+            title="Back up now" onClick={onBackUp}>
             <UploadIcon size={14} strokeWidth={2.4} />
           </button>
         )}

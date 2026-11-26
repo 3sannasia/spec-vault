@@ -25,6 +25,8 @@ beforeEach(() => {
     setFolderOpen: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
     pushNow: vi.fn(async () => undefined),
+    getGithubState: vi.fn(async () => idle),
+    onGithubState: vi.fn(() => () => {}),
   };
   window.specVault = api as unknown as SpecVaultApi;
 });
@@ -192,16 +194,16 @@ describe('Backup view groups', () => {
     const kids = Array.from(row.querySelectorAll('button')).map((b) => b.className);
     expect(kids[1]).toContain('status-switch');
     expect(kids[2]).toContain('spec-push');
-    expect(within(screen.getByText('bad').closest('li')!).getByRole('button', { name: 'Back up now' })).toBeTruthy();
-    expect(within(screen.getByText('lk').closest('li')!).queryByRole('button', { name: 'Back up now' })).toBeNull();
-    expect(within(screen.getByText('o1').closest('li')!).queryByRole('button', { name: 'Back up now' })).toBeNull();
+    expect(within(screen.getByText('bad').closest('li')!).getByRole('button', { name: 'Back up now: everything waiting, including bad' })).toBeTruthy();
+    expect(within(screen.getByText('lk').closest('li')!).queryByRole('button', { name: /^Back up now/ })).toBeNull();
+    expect(within(screen.getByText('o1').closest('li')!).queryByRole('button', { name: /^Back up now/ })).toBeNull();
   });
 
   it('both the group icon and a row icon start the full backup, without opening the spec', async () => {
     const nav = await open(mixed());
     fireEvent.click(screen.getByRole('button', { name: 'Back up all now' }));
     expect(api.pushNow).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(screen.getByText('pe').closest('li')!).getByRole('button', { name: 'Back up now' }));
+    fireEvent.click(within(screen.getByText('pe').closest('li')!).getByRole('button', { name: /^Back up now/ }));
     expect(api.pushNow).toHaveBeenCalledTimes(2);
     expect(nav).not.toHaveBeenCalled();
   });
@@ -265,6 +267,16 @@ describe('lock confirmation', () => {
     fireEvent.keyDown(dlg, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.setLocked).not.toHaveBeenCalled();
+  });
+
+  it('unlocking while GitHub is not connected says it backs up once connected', async () => {
+    api.getGithubState.mockResolvedValue(disconnected);
+    await mount([spec('review', { syncStatus: 'local' })], disconnected);
+    fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog', { name: 'Back up to GitHub?' });
+    expect(within(dlg).getByText('This spec will be backed up once GitHub is connected.')).toBeTruthy();
+    expect(within(dlg).queryByText(/in about a minute/)).toBeNull();
   });
 
   it('confirming calls setLocked once and closes; focus returns to the switch', async () => {

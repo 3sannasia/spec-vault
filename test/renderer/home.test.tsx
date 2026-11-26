@@ -39,6 +39,12 @@ afterEach(cleanup);
 
 const lockedSpec = { ...spec('l', 'Secret', '2026-11-05T10:00:00.000Z'), syncStatus: 'local' as const };
 
+/** The lock confirmation reads the GitHub state; connected keeps its usual wording. */
+const github = {
+  getGithubState: async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null }),
+  onGithubState: () => () => {},
+};
+
 describe('Home', () => {
   it('lists rows newest first', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
@@ -115,7 +121,7 @@ describe('Home', () => {
 
   it('home status switch locks a spec without opening it', async () => {
     const setLocked = vi.fn(async () => undefined);
-    window.specVault = { setLocked } as never;
+    window.specVault = { setLocked, ...github } as never;
     const onOpen = vi.fn();
     const ok = { ...spec('o', 'Pushed', '2026-11-05T10:00:00.000Z'), syncStatus: 'ok' as const };
     render(<Home specs={[ok]} onOpen={onOpen} />);
@@ -130,7 +136,7 @@ describe('Home', () => {
     const setLocked = vi.fn(async () => {
       throw new Error('nope');
     });
-    window.specVault = { setLocked } as never;
+    window.specVault = { setLocked, ...github } as never;
     render(<Home specs={[lockedSpec]} onOpen={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Click to push it/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Back up' }));

@@ -216,7 +216,8 @@ export function Sidebar({
           {view === 'backup' ? (
             <BackupView
               specs={specs}
-              connected={github !== null && CONNECTED.has(github.kind)}
+              // Until the GitHub state arrives, don't flash "Not backed up yet".
+              connected={github === null || CONNECTED.has(github.kind)}
               selectedId={selectedId}
               isClosed={(key) => backupClosed.has(key)}
               onToggle={toggleBackupGroup}
