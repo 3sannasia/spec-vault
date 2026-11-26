@@ -287,4 +287,54 @@ describe('Vault', () => {
     expect(await vault.save({ spec: s, content: 'hello', files: {}, skipped: [], at: at(2) })).toBeNull();
     expect((await log(dir)).length).toBe(before);
   });
+  describe('history for replay', () => {
+    async function seeded() {
+      const { dir, vault } = await fresh();
+      const a = spec(1);
+      const b = spec(2);
+      await vault.save({ spec: a, content: 'a1', files: { 'ref/x.md': 'x1' }, at: at(1) });
+      await vault.save({ spec: b, content: 'b1', at: at(2) });
+      await vault.save({ spec: a, content: 'a2', at: at(3) });
+      return { dir, vault, a, b };
+    }
+
+    it('changesSince(null) lists every version oldest first', async () => {
+      const { vault, a, b } = await seeded();
+      const changes = await vault.changesSince(null);
+      expect(changes.map((c) => [c.meta.id, c.content])).toEqual([
+        [a.id, 'a1'],
+        [b.id, 'b1'],
+        [a.id, 'a2'],
+      ]);
+      expect(changes[0].files).toEqual({ 'ref/x.md': 'x1' });
+      expect(changes[1].files).toEqual({});
+      expect(changes[2].files).toEqual({});
+      expect(changes[0].at).toBe(at(1).toISOString());
+      expect(changes[0].meta.files).toEqual(['ref/x.md']);
+      expect(changes[2].oid).toBe(await vault.headOid());
+    });
+
+    it('changesSince(oid) lists only later versions', async () => {
+      const { vault, a, b } = await seeded();
+      const all = await vault.changesSince(null);
+      const later = await vault.changesSince(all[0].oid);
+      expect(later.map((c) => c.meta.id)).toEqual([b.id, a.id]);
+      expect(await vault.changesSince(await vault.headOid())).toEqual([]);
+    });
+
+    it('a source-removed commit yields meta.sourceRemoved true with the same content', async () => {
+      const { vault, a } = await seeded();
+      await vault.setSourceRemoved(a.id, true, at(4));
+      const changes = await vault.changesSince(null);
+      const last = changes[changes.length - 1];
+      expect(last.meta.sourceRemoved).toBe(true);
+      expect(last.content).toBe('a2');
+    });
+
+    it('unknown oid throws', async () => {
+      const { vault } = await seeded();
+      const oid = 'a'.repeat(40);
+      await expect(vault.changesSince(oid)).rejects.toThrow(`vault history does not contain ${oid}`);
+    });
+  });
 });

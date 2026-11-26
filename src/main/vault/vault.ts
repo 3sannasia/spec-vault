@@ -37,6 +37,15 @@ function normalizeMeta(m: StoredSpec): StoredSpec {
   return { ...m, files: m.files ?? [], skipped: m.skipped ?? [], alsoUsedBy: m.alsoUsedBy ?? [] };
 }
 
+/** One version of one spec as of a vault commit, for replaying history into the library. */
+export interface VaultChange {
+  oid: string;
+  at: string;
+  meta: StoredSpec;
+  content: string;
+  files: Record<string, string>;
+}
+
 export class Vault {
   private tail: Promise<unknown> = Promise.resolve();
   /** Spec ids whose meta.json could not be read by the last listSpecs(). */
@@ -299,6 +308,41 @@ export class Vault {
         filepath: `specs/${id}/spec.${EXT[meta.format]}`,
       });
       return new TextDecoder().decode(blob);
+    });
+  }
+
+  headOid(): Promise<string> {
+    return this.enqueue(() => git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }));
+  }
+
+  /** Every version commit after oid (oldest first); null means all history. */
+  changesSince(oid: string | null): Promise<VaultChange[]> {
+    return this.enqueue(async () => {
+      const dir = this.dir;
+      const newestFirst = await git.log({ fs, dir, ref: 'refs/heads/main' });
+      let commits = newestFirst;
+      if (oid !== null) {
+        const at = newestFirst.findIndex((c) => c.oid === oid);
+        if (at < 0) throw new Error(`vault history does not contain ${oid}`);
+        commits = newestFirst.slice(0, at);
+      }
+      const dec = new TextDecoder();
+      const changes: VaultChange[] = [];
+      for (const c of commits.reverse()) {
+        const id = /^spec: (\S+)$/m.exec(c.commit.message)?.[1];
+        if (!id) continue;
+        const read = async (filepath: string) =>
+          dec.decode((await git.readBlob({ fs, dir, oid: c.oid, filepath })).blob);
+        const meta = normalizeMeta(JSON.parse(await read(`specs/${id}/meta.json`)) as StoredSpec);
+        const content = await read(`specs/${id}/spec.${EXT[meta.format]}`);
+        const prefix = `specs/${id}/files/`;
+        const files: Record<string, string> = {};
+        for (const f of await git.listFiles({ fs, dir, ref: c.oid })) {
+          if (f.startsWith(prefix)) files[f.slice(prefix.length)] = await read(f);
+        }
+        changes.push({ oid: c.oid, at: new Date(c.commit.committer.timestamp * 1000).toISOString(), meta, content, files });
+      }
+      return changes;
     });
   }
 }
