@@ -3,6 +3,7 @@ import type { SpecSummary } from '../../shared/types';
 import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
 import { TYPE_LABELS } from '../lib/typeLabels';
+import { useLockConfirm } from './LockConfirm';
 import { StatusSwitch } from './StatusSwitch';
 
 interface Props {
@@ -21,9 +22,8 @@ function matches(spec: SpecSummary, query: string): boolean {
 export function Home({ specs, onOpen }: Props) {
   const now = useNow();
   const [query, setQuery] = useState('');
-  const toggleLock = useCallback((s: SpecSummary) => {
-    window.specVault.setLocked(s.id, s.syncStatus !== 'local').catch(() => undefined);
-  }, []);
+  const confirmLock = useLockConfirm();
+  const toggleLock = useCallback((s: SpecSummary) => confirmLock.request(s), [confirmLock.request]);
   if (specs.length === 0) {
     return (
       <p className="empty">
@@ -37,6 +37,7 @@ export function Home({ specs, onOpen }: Props) {
   const sorted = [...shown].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   return (
     <>
+      {confirmLock.dialog}
       <div className="search">
         <input
           type="search"

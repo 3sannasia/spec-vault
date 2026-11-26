@@ -3,15 +3,31 @@ import type { GithubState, SpecSummary } from '../../shared/types';
 import type { Route } from '../App';
 import { buildTree, type FolderNode } from '../lib/sidebarTree';
 import { TYPE_LABELS } from '../lib/typeLabels';
+import { BackupView } from './BackupView';
+import { useLockConfirm } from './LockConfirm';
+import { Chevron, FolderIcon } from './SidebarIcons';
 import { SidebarResizer } from './SidebarResizer';
 import { SpecRow } from './SpecRow';
 import { SyncFooter } from './SyncFooter';
-import { SyncSettings } from './SyncSettings';
 import { TOOL_BRANDS, ToolBadge } from './ToolBadge';
 
 export { TYPE_LABELS };
 
 const NEUTRAL = { color: '#7a776d', line: '#cfcabd', tint: '#ebe9e2' };
+
+/** Connected, or at least connecting is over: the Backup view has no "Connect GitHub" line. */
+const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
+
+/** The Backup tile's dot and the status words in its accessible name. */
+function backupStatus(kind: GithubState['kind'] | undefined): { dot: 'wait' | 'clay' | 'red' | null; words: string | null } {
+  if (kind === 'uploading' || kind === 'waiting' || kind === 'pushing') return { dot: 'wait', words: 'backing up' };
+  if (kind === 'error' || kind === 'paused') return { dot: 'red', words: 'needs attention' };
+  if (kind === undefined || kind === 'idle') return { dot: null, words: null };
+  return { dot: 'clay', words: 'not connected' };
+}
+
+/** Backed up starts collapsed in the Backup view; open/closed there lasts for the session only. */
+const BACKUP_CLOSED_BY_DEFAULT = ['b:backed'];
 
 interface Props {
   specs: SpecSummary[];
@@ -26,44 +42,6 @@ interface Props {
   width: number;
   onWidthChange: (px: number) => void;
   onWidthCommit: (px: number) => void;
-}
-
-function Chevron({ open, size }: { open: boolean; size: number }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className="chev"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      style={{ transform: `rotate(${open ? 90 : 0}deg)` }}
-    >
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  );
-}
-
-function FolderIcon({ size, stroke, fill }: { size: number; stroke: string; fill?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill={fill ?? 'none'}
-      stroke={stroke}
-      strokeWidth={2}
-      strokeLinejoin="round"
-      style={{ flex: 'none' }}
-    >
-      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </svg>
-  );
 }
 
 function TrashIcon() {
@@ -99,8 +77,10 @@ export function Sidebar({
 }: Props) {
   const selectedId = route.page === 'spec' ? route.id : null;
   // Which view the scroll area shows lasts for the session only.
-  const [syncOpen, setSyncOpen] = useState(false);
+  const [view, setView] = useState<'folders' | 'backup'>('folders');
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [backupClosed, setBackupClosed] = useState<ReadonlySet<string>>(new Set(BACKUP_CLOSED_BY_DEFAULT));
+  const confirmLock = useLockConfirm();
 
   useEffect(() => {
     let alive = true;
@@ -124,21 +104,19 @@ export function Sidebar({
     void window.specVault.setFolderOpen(key, opening);
   };
 
-  const toggleLock = useCallback((s: SpecSummary) => {
-    void window.specVault.setLocked(s.id, s.syncStatus !== 'local');
+  const toggleBackupGroup = useCallback((key: string) => {
+    setBackupClosed((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   }, []);
 
+  const toggleLock = useCallback((s: SpecSummary) => confirmLock.request(s), [confirmLock.request]);
+
   const tree = buildTree(specs);
-  const kind = github?.kind;
-  const attention = kind === 'error' || kind === 'paused';
-  const tileLabel =
-    kind === 'uploading' || kind === 'waiting' || kind === 'pushing'
-      ? 'Backing up…'
-      : kind === 'idle'
-        ? 'Backed up'
-        : attention
-          ? 'Needs attention'
-          : 'Not backed up';
+  const status = backupStatus(github?.kind);
+  const backupLabel = status.words ? `Backup, ${status.words}` : 'Backup';
 
   const openSpec = useCallback((id: string) => onNavigate({ page: 'spec', id }), [onNavigate]);
 
@@ -217,36 +195,34 @@ export function Sidebar({
         <div className="nav-row">
           <button
             type="button"
-            className={`nav-home${route.page === 'home' ? ' sel' : ''}`}
+            className="tile-recent"
             aria-current={route.page === 'home' ? 'page' : undefined}
-            onClick={() => {
-              setSyncOpen(false);
-              onNavigate({ page: 'home' });
-            }}
+            onClick={() => onNavigate({ page: 'home' })}
           >
-            Home
+            Recent
           </button>
-          <button
-            type="button"
-            className={`nav-home nav-sync${syncOpen ? ' sel' : ''}`}
-            aria-pressed={syncOpen}
-            onClick={() => setSyncOpen((v) => !v)}
-          >
-            {attention && <span className="attention-dot" aria-hidden="true" />}
-            {tileLabel}
-          </button>
+          <div role="group" aria-label="Sidebar view" className="view-switch">
+            <button type="button" aria-pressed={view === 'folders'} onClick={() => setView('folders')}>
+              Folders
+            </button>
+            <button type="button" aria-pressed={view === 'backup'} aria-label={backupLabel} onClick={() => setView('backup')}>
+              <span>Backup</span>
+              {status.dot && <span className={`backup-dot dot-${status.dot}`} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         {/* Only the folder tree scrolls; the sync footer and Add folder stay pinned at the bottom. */}
         <div className="side-scroll" data-testid="side-scroll">
-          {syncOpen ? (
-            <SyncSettings
+          {view === 'backup' ? (
+            <BackupView
               specs={specs}
-              github={github}
+              connected={github !== null && CONNECTED.has(github.kind)}
               selectedId={selectedId}
+              isClosed={(key) => backupClosed.has(key)}
+              onToggle={toggleBackupGroup}
               onOpen={openSpec}
               onToggleLock={toggleLock}
               onConnect={onConnect}
-              onBack={() => setSyncOpen(false)}
             />
           ) : (
             <ul className="folders">{tree.map(renderFolder)}</ul>
@@ -259,6 +235,7 @@ export function Sidebar({
           </button>
         </div>
       </nav>
+      {confirmLock.dialog}
       <SidebarResizer width={width} onChange={onWidthChange} onCommit={onWidthCommit} />
     </div>
   );

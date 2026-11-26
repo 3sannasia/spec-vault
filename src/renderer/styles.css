@@ -161,110 +161,180 @@ button:focus-visible {
   border-radius: 50%;
   background: var(--accent);
 }
-.nav-home {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: none;
-  border-radius: 6px;
-  padding: 6px 8px;
-  cursor: pointer;
-  font-weight: 500;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
 .nav-row {
   display: flex;
   gap: 6px;
   margin-bottom: 6px;
 }
-.nav-row .nav-home {
+.tile-recent {
   flex: 1 1 0;
   min-width: 0;
-  width: auto;
-  margin-bottom: 0;
   display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  font-size: 12px;
+  text-align: center;
+  color: var(--text);
+}
+.tile-recent:hover {
+  background: var(--hover);
+}
+.tile-recent[aria-current='page'] {
+  color: #6e2f18;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+  background: none;
+}
+.view-switch {
+  flex: 2 1 0;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--hover);
+  border-radius: 8px;
+}
+.view-switch button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 6px;
-  white-space: nowrap;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #5f5c54;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
 }
-.nav-sync {
-  justify-content: flex-start;
+.view-switch button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(43, 42, 39, 0.12);
 }
-.attention-dot {
+.backup-dot {
   flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #c8321c;
 }
-.sync-settings {
+.dot-wait {
+  background: #9b968a;
+}
+.dot-clay {
+  background: var(--accent);
+}
+.dot-red {
+  background: #a2321a;
+}
+.backup-view {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-.sync-back {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  font-size: 12px;
-  color: #5f5c54;
-  padding: 4px 6px;
-  border-radius: 6px;
-}
-.sync-back:hover {
-  background: var(--hover);
-}
-.sync-settings-title {
-  margin: 0;
-  padding: 0 8px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.sync-section {
+.backup-offline {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 6px;
-}
-.sync-section-title {
-  margin: 0;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #7a776d;
-}
-.sync-push {
-  align-self: flex-start;
-  margin-left: 8px;
-}
-.sync-summary,
-.sync-line-row {
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
   padding: 0 8px;
   font-size: 13px;
   color: #5f5c54;
 }
-.sync-line-row {
+.backup-head {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+}
+.backup-head .folder-row.top {
+  width: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.backup-head .folder-name {
+  flex: 0 1 auto;
+}
+.group-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.head-push,
+.spec-push {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #b5562f;
+  cursor: pointer;
+  padding: 0;
+  height: 28px;
+}
+.head-push {
+  margin-left: 4px;
+  width: 28px;
+}
+.spec-push {
+  margin-left: -5px;
+  width: 18px;
+}
+.head-push:hover,
+.spec-push:hover {
+  background: rgba(0, 0, 0, 0.06);
+}
+.spec-note {
+  list-style: none;
+  padding: 0 0 4px 6px;
+  font-size: 11px;
+  color: var(--accent-ink);
+}
+.status-switch-tight {
+  width: 22px;
+  margin-left: 3px;
+}
+.lock-confirm {
+  max-width: 300px;
+  padding: 18px 18px 14px;
+  gap: 10px;
+  border-radius: 12px;
+}
+.lock-confirm .modal-title {
+  font-size: 19px;
+}
+.lock-confirm-spec {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #5f5c54;
+}
+.lock-confirm-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.lock-confirm .modal-foot {
   margin-top: 6px;
+  gap: 8px;
 }
-.nav-home:hover {
-  background: var(--hover);
-}
-.nav-home.sel {
-  background: var(--accent-soft);
-  color: #6e2f18;
+.lock-confirm .btn.pill {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 13px;
 }
 .folders,
 .spec-list {

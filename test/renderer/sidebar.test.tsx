@@ -106,6 +106,8 @@ describe('Sidebar', () => {
     expect(onNavigate).toHaveBeenCalledWith({ page: 'spec', id: 'review' });
     onNavigate.mockClear();
     fireEvent.click(within(row).getByRole('button', { name: /Click to/ }));
+    expect(api.setLocked).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', true);
     expect(onNavigate).not.toHaveBeenCalled();
   });
@@ -157,12 +159,14 @@ describe('Sidebar', () => {
   it('clicking a check mark calls setLocked(id, true)', async () => {
     await mount([spec('review', { syncStatus: 'ok' })]);
     fireEvent.click(screen.getByRole('button', { name: 'On GitHub. Click to lock it to this Mac' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', true);
   });
 
   it('clicking a lock calls setLocked(id, false)', async () => {
     await mount([spec('review', { syncStatus: 'local' })]);
     fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', false);
   });
 
@@ -179,8 +183,10 @@ describe('Sidebar', () => {
     });
     expect(screen.queryByRole('button', { name: /lock it to this Mac/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Not backed up. Click to keep it on this Mac only' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', true);
     fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     expect(api.setLocked).toHaveBeenCalledWith('kept', false);
     expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeTruthy();
     expect(screen.getByText('Not backed up yet')).toBeTruthy();

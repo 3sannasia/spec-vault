@@ -53,14 +53,14 @@ export function StatusSwitch({
 }: {
   spec: SpecSummary;
   onToggle: (spec: SpecSummary) => void;
-  /** sm is 28 px (sidebar); lg is a 44 px hit area (Home). */
-  size?: 'sm' | 'lg';
+  /** sm is 28 px (sidebar); tight is 22 px (a row with an upload icon beside it); lg is a 44 px hit area (Home). */
+  size?: 'sm' | 'tight' | 'lg';
 }) {
   const status = spec.syncStatus;
   return (
     <button
       type="button"
-      className={`status-switch status-${status}${size === 'lg' ? ' status-switch-lg' : ''}`}
+      className={`status-switch status-${status}${size === 'lg' ? ' status-switch-lg' : size === 'tight' ? ' status-switch-tight' : ''}`}
       aria-label={LABELS[status]}
       title={LABELS[status]}
       onClick={() => onToggle(spec)}

@@ -5,6 +5,7 @@ import { clockTime, monthDay } from '../lib/groupByDay';
 import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
 import { HistoryPanel } from './HistoryPanel';
+import { useLockConfirm } from './LockConfirm';
 import { TYPE_LABELS } from '../lib/typeLabels';
 
 const REMOVED_NOTE = 'The original file was removed. Its history is kept here.';
@@ -136,9 +137,7 @@ export function Viewer({ spec, onOpened }: Props) {
   };
 
   const locked = spec.syncStatus === 'local';
-  const setLocked = (value: boolean) => {
-    window.specVault.setLocked(spec.id, value).catch(() => undefined);
-  };
+  const confirmLock = useLockConfirm();
   const openOnGitHub = () => {
     window.specVault.openOnGitHub(spec.id).catch(() => undefined);
   };
@@ -156,6 +155,7 @@ export function Viewer({ spec, onOpened }: Props) {
 
   return (
     <div className="viewer">
+      {confirmLock.dialog}
       <div className="page-wrap">
         <article className="page">
           {viewingOlder && shownVersion && (
@@ -202,7 +202,7 @@ export function Viewer({ spec, onOpened }: Props) {
           )}
           <div className="lock-row">
             <label className="toggle">
-              <input type="checkbox" checked={locked} onChange={(e) => setLocked(e.currentTarget.checked)} />
+              <input type="checkbox" checked={locked} onChange={(e) => confirmLock.request(spec, e.currentTarget.checked)} />
               Always local
             </label>
             <p className="hint">

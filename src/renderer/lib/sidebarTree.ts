@@ -54,3 +54,43 @@ export function buildTree(specs: SpecSummary[]): FolderNode[] {
   if (removed.length > 0) tree.push({ key: 'removed', label: 'No longer in use', tool: null, children: [], specs: removed });
   return tree;
 }
+
+export interface BackupToolNode {
+  /** Session-only open/closed state is kept under this key. */
+  key: string;
+  label: string;
+  tool: ToolName | null;
+  specs: SpecSummary[];
+}
+
+export interface BackupGroup {
+  key: 'locked' | 'needs' | 'backed';
+  label: string;
+  tools: BackupToolNode[];
+  count: number;
+}
+
+const GROUPS: { key: BackupGroup['key']; label: string; test: (s: SpecSummary) => boolean }[] = [
+  { key: 'locked', label: 'Locked to this Mac', test: (s) => s.syncStatus === 'local' },
+  { key: 'needs', label: 'Needs backing up', test: (s) => s.syncStatus === 'pending' || s.syncStatus === 'error' },
+  { key: 'backed', label: 'Backed up', test: (s) => s.syncStatus === 'ok' },
+];
+
+/** The Backup view: Locked, Needs backing up, Backed up (empty ones left out), each split into tool folders then Projects. */
+export function buildBackupGroups(specs: SpecSummary[]): BackupGroup[] {
+  const live = specs.filter((s) => !s.sourceRemoved);
+  const out: BackupGroup[] = [];
+  for (const g of GROUPS) {
+    const members = live.filter(g.test);
+    if (members.length === 0) continue;
+    const tools: BackupToolNode[] = [];
+    for (const tool of TOOL_ORDER) {
+      const items = members.filter((s) => s.scope === 'user' && s.tool === tool).sort(byName);
+      if (items.length > 0) tools.push({ key: `bt:${g.key}/${tool}`, label: tool, tool, specs: items });
+    }
+    const projects = members.filter((s) => s.scope === 'project').sort(byName);
+    if (projects.length > 0) tools.push({ key: `bt:${g.key}/Projects`, label: 'Projects', tool: null, specs: projects });
+    out.push({ key: g.key, label: g.label, tools, count: members.length });
+  }
+  return out;
+}

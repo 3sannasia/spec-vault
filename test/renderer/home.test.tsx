@@ -120,6 +120,8 @@ describe('Home', () => {
     const ok = { ...spec('o', 'Pushed', '2026-11-05T10:00:00.000Z'), syncStatus: 'ok' as const };
     render(<Home specs={[ok]} onOpen={onOpen} />);
     fireEvent.click(screen.getByRole('button', { name: /Click to lock it to this Mac/ }));
+    expect(setLocked).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(setLocked).toHaveBeenCalledWith('o', true);
     expect(onOpen).not.toHaveBeenCalled();
   });
@@ -131,6 +133,7 @@ describe('Home', () => {
     window.specVault = { setLocked } as never;
     render(<Home specs={[lockedSpec]} onOpen={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Click to push it/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     expect(setLocked).toHaveBeenCalledWith('l', false);
     await Promise.resolve();
   });

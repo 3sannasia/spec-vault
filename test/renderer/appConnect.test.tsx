@@ -110,8 +110,9 @@ describe('App connect wiring', () => {
     await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 2, locked: 0, lastPushAt: null });
     expect(screen.queryByText(/Pushing \d+ change/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Waiting to push' })).toBeNull();
-    // the sync tile and the footer
-    expect(screen.getAllByText('Backing up…')).toHaveLength(2);
+    // the footer says it; the Backup tile carries it in its name
+    expect(screen.getAllByText('Backing up…')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Backup, backing up' })).toBeTruthy();
   });
 
   it('See details shows the paused panel', async () => {

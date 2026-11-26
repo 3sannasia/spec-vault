@@ -216,6 +216,11 @@ describe('Viewer', () => {
     await act(async () => {
       fireEvent.click(box);
     });
+    expect(api.setLocked).not.toHaveBeenCalled();
+    expect(box.checked).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    });
     expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
     unmount();
     await mount(spec({ syncStatus: 'local' }));
@@ -226,6 +231,10 @@ describe('Viewer', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Always local' }));
     });
+    expect(screen.getByRole('dialog', { name: 'Back up to GitHub?' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
+    });
     expect(api.setLocked).toHaveBeenCalledWith('abc123', false);
   });
 
@@ -235,6 +244,9 @@ describe('Viewer', () => {
     expect(box.checked).toBe(false);
     await act(async () => {
       fireEvent.click(box);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     });
     expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
     unmount();

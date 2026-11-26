@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTree } from '../../src/renderer/lib/sidebarTree';
+import { buildBackupGroups, buildTree } from '../../src/renderer/lib/sidebarTree';
 import type { SpecSummary } from '../../src/shared/types';
 
 function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
@@ -75,5 +75,39 @@ describe('buildTree', () => {
     const tree = buildTree([spec('only', { tool: 'Cursor', type: 'hooks' })]);
     expect(tree.map((f) => f.key)).toEqual(['tool:Cursor']);
     expect(tree[0].children.map((c) => c.key)).toEqual(['type:Cursor/hooks']);
+  });
+});
+
+describe('buildBackupGroups', () => {
+  it('orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
+    const groups = buildBackupGroups([
+      spec('ok1', { syncStatus: 'ok' }),
+      spec('p', { syncStatus: 'pending' }),
+      spec('e', { syncStatus: 'error' }),
+      spec('l', { syncStatus: 'local' }),
+      spec('n', { syncStatus: 'none' }),
+      spec('gone', { syncStatus: 'ok', sourceRemoved: true }),
+    ]);
+    expect(groups.map((g) => g.key)).toEqual(['locked', 'needs', 'backed']);
+    expect(groups[1].tools[0].specs.map((s) => s.id)).toEqual(['e', 'p']);
+    expect(buildBackupGroups([spec('ok1', { syncStatus: 'ok' })]).map((g) => g.key)).toEqual(['backed']);
+    expect(buildBackupGroups([])).toEqual([]);
+  });
+
+  it('splits each group into tool folders in tool order, then Projects', () => {
+    const groups = buildBackupGroups([
+      spec('proj', { syncStatus: 'ok', scope: 'project', rootPath: '/w/p' }),
+      spec('dev', { syncStatus: 'ok', tool: 'Devin' }),
+      spec('cc', { syncStatus: 'ok' }),
+      spec('cx', { syncStatus: 'ok', tool: 'Codex' }),
+    ]);
+    expect(groups[0].tools.map((t) => t.label)).toEqual(['Claude Code', 'Codex', 'Devin', 'Projects']);
+    expect(groups[0].tools.map((t) => t.key)).toEqual([
+      'bt:backed/Claude Code',
+      'bt:backed/Codex',
+      'bt:backed/Devin',
+      'bt:backed/Projects',
+    ]);
+    expect(groups[0].tools[3].tool).toBeNull();
   });
 });
