@@ -4,7 +4,7 @@ import git from 'isomorphic-git';
 import type { Library } from '../library/library';
 import type { Settings } from '../settings';
 import type { RepoInfo } from './account';
-import { fetchRemote } from './remote';
+import { fetchRemote, pushRemote } from './remote';
 
 export type RepoCheck =
   | { kind: 'empty' }
@@ -45,7 +45,7 @@ export async function checkRepo(repo: RepoInfo, deps: ConnectDeps): Promise<Repo
   };
 }
 
-/** Records the connection. For takeover, leaves the library at the fetched head plus a marker commit for this Mac. */
+/** Records the connection. For takeover, commits and pushes the marker rewritten for this Mac; a failed push saves nothing. */
 export async function adopt(repo: RepoInfo, check: RepoCheck, deps: ConnectDeps): Promise<void> {
   if (check.kind === 'refused') return;
   const { library, settings } = deps;
@@ -72,6 +72,9 @@ export async function adopt(repo: RepoInfo, check: RepoCheck, deps: ConnectDeps)
     });
     return;
   }
+  // Push the rewritten marker now: the push cycle resets to the fetched head, so a local-only commit would be lost.
   await library.continueOn(settings.macId, os.hostname());
-  await settings.setGithub({ ...base, lastPushedVaultOid: null, lastPushedRemoteOid: remoteOid, lastPushAt: null });
+  await pushRemote(library.directory, repo.cloneUrl, deps.token);
+  const pushed = await library.head();
+  await settings.setGithub({ ...base, lastPushedVaultOid: null, lastPushedRemoteOid: pushed, lastPushAt: null });
 }

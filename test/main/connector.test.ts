@@ -5,7 +5,7 @@ import git from 'isomorphic-git';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adopt, checkRepo, REFUSAL_COPY } from '../../src/main/github/connector';
 import type { RepoInfo } from '../../src/main/github/account';
-import { pushRemote } from '../../src/main/github/remote';
+import { fetchRemote, pushRemote } from '../../src/main/github/remote';
 import { Library, LIBRARY_MARKER, type LibraryMarker } from '../../src/main/library/library';
 import { Settings } from '../../src/main/settings';
 import { startGitServer, type GitServer } from '../helpers/gitServer';
@@ -114,8 +114,38 @@ describe('connector', () => {
     expect(m.macId).toBe(d.settings.macId);
     expect(m.macName).toBe(os.hostname());
     expect(Object.keys(m.paths)).toEqual(['a', 'b']);
-    expect(g.lastPushedRemoteOid).not.toBe(await d.library.head());
-    expect(await git.resolveRef({ fs, dir: d.library.directory, ref: 'refs/remotes/origin/main' })).toBe(g.lastPushedRemoteOid);
+    // the rewritten marker is pushed: the remote now shows this Mac's marker
+    const fresh = await makeTmpDir();
+    await git.init({ fs, dir: fresh, defaultBranch: 'main' });
+    const lib2 = await Library.open(fresh, { userRootPath: '/u' });
+    const remoteHead = await fetchRemote(fresh, repo.cloneUrl, TOKEN);
+    expect(remoteHead).not.toBeNull();
+    await lib2.resetTo(remoteHead);
+    const rm = (await lib2.readMarker()) as LibraryMarker;
+    expect(rm.macId).toBe(d.settings.macId);
+    expect(rm.macName).toBe(os.hostname());
+    expect(g.lastPushedRemoteOid).toBe(remoteHead);
+    expect(g.lastPushedRemoteOid).toBe(await d.library.head());
+  });
+
+  it('a failed takeover push leaves settings.github unset', async () => {
+    const d = await deps();
+    const dir = await makeTmpDir();
+    const own = await startGitServer(dir);
+    const name = 'x.git';
+    await git.init({ fs, dir: path.join(dir, name), bare: true, defaultBranch: 'main' });
+    const src = await makeTmpDir();
+    await git.init({ fs, dir: src, defaultBranch: 'main' });
+    await writeAt(src, LIBRARY_MARKER, marker('other-mac'));
+    await git.add({ fs, dir: src, filepath: LIBRARY_MARKER });
+    await git.commit({ fs, dir: src, message: 'c', author: AUTHOR });
+    await pushRemote(src, own.urlFor(name), TOKEN);
+    const repo: RepoInfo = { fullName: 'me/x', private: true, cloneUrl: own.urlFor(name), htmlUrl: 'https://github.com/me/x' };
+    const check = await checkRepo(repo, d);
+    expect(check.kind).toBe('takeover');
+    await own.close();
+    await expect(adopt(repo, check, d)).rejects.toThrow();
+    expect(d.settings.github).toBeNull();
   });
 
   it('empty adopt saves settings with null oids; refused never saves', async () => {
