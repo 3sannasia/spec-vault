@@ -157,6 +157,13 @@ async function boot(): Promise<void> {
   showWindow();
 }
 
+// `npm start` runs the stock Electron app, which carries Electron's icon. Packaged builds get ours
+// from forge.config.mts, so this only matters in development.
+function setDevDockIcon(): void {
+  if (app.isPackaged || process.platform !== 'darwin') return;
+  app.dock?.setIcon(path.join(app.getAppPath(), 'assets/icon/icon.png'));
+}
+
 if (!app.requestSingleInstanceLock()) {
   // Another Spec Vault is running (and syncing the same vault); let it handle things.
   app.quit();
@@ -167,7 +174,10 @@ if (!app.requestSingleInstanceLock()) {
 
   app
     .whenReady()
-    .then(boot)
+    .then(() => {
+      setDevDockIcon();
+      return boot();
+    })
     .catch((e: unknown) => {
       dialog.showErrorBox("Spec Vault couldn't start", e instanceof Error ? e.message : String(e));
       app.exit(1);

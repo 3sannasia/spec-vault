@@ -77,7 +77,7 @@ Background process: a separate helper process was rejected for v1 as too much in
 
 The mockup is the visual reference for the viewer: https://claude.ai/artifact/8pEv7BL5mzruyhPZDQb9Kc. It does not yet show the splash screen or the home page, and it still shows a Restore button and an MCP group. Follow this document where they differ.
 
-**1. Splash screen.** When the app opens, "Spec Vault" is written out in black, fancy cursive text, animated as if by a pen, centered on the app's cream background (owner's decision; this stands in for a logo until one exists). The animation is short, about 1.5 seconds (builder's call), and plays while the startup scan runs. The home page appears as soon as both are done. The splash is not drawn out any longer. If the system's "Reduce motion" setting is on, the text appears without the animation.
+**1. Splash screen.** When the app opens, "Spec Vault" is written out in black, fancy cursive text, animated as if by a pen, centered on the app's cream background (owner's decision). It was first chosen to stand in for a logo; the app now has an icon (below), and the splash stays as it is until the owner decides otherwise. The animation is short, about 1.5 seconds (builder's call), and plays while the startup scan runs. The home page appears as soon as both are done. The splash is not drawn out any longer. If the system's "Reduce motion" setting is on, the text appears without the animation.
 
 **2. Home page.** The first screen after the splash. It lists every spec, with:
 - the spec's name, its type (slash workflow, instruction, subagent, hooks) and its source tool,
@@ -89,6 +89,8 @@ The list is sorted by last updated, newest first, so recent changes are at the t
 **Search (owner's request, 2026-11-24).** A search box sits at the top of the home page. As the user types, the list narrows to specs whose name, source tool or type label contains the text, ignoring case; the order stays newest first. When nothing matches, the page says so ("No specs match …"). Clearing the box shows every spec again. The box is hidden while there are no specs at all, so the "No specs found yet" message shows on its own. Search covers names and labels only, not the text inside specs (builder's call; full-text search is a possible later step).
 
 **3. Viewer.** The document-style viewer from the mockup: a sidebar of specs grouped by type, a read-only page showing the current spec with a Copy button, and a version history panel grouped by day. Selecting an older version shows it read-only, with "Highlight changes" and Copy. "Highlight changes" is on by default, so an older version opens with its differences from the current version already marked (owner's decision, 2026-11-24); the user can turn it off, and it is on again after "Back to current". Copy always copies the plain text of the shown version, without highlight marks. v1 has no Restore button and no "Lives at" line.
+
+**App icon (owner's decision, 2026-11-26).** The Mac app icon, shown in the Dock, Finder, Launchpad and the DMG, is concept A1, "Tilted drop": a cream rounded square holding a coral folder, with a white page tilted slightly as it drops into the folder, to suggest specs being filed away for safekeeping. It is minimal and flat, in the spirit of Claude's and Obsidian's logos, with coral on cream. The source is `assets/icon/icon.svg`. The coral (`#d26b47`) is a little deeper than the interface accent so the icon is not mistaken for Claude's own (builder's call). The icon body fills the standard macOS 824-pixel area of a 1024-pixel canvas, flat, without a drawn shadow (builder's call). The in-app sidebar keeps its coral dot next to the name for now.
 
 **Unread dot.** A spec gets the orange dot when a new version is saved after the user last opened that spec. The dot shows both on the spec's home page row and on its sidebar entry. Opening the spec clears the dot. Each spec is marked unread by itself, like an email inbox, not by app launch, so a dot stays until the user actually looks at that spec. A spec found for the first time on the first scan starts read, so a new user doesn't see every spec with a dot. A spec found later, such as a new skill, starts unread. The read state is stored locally, outside the vault's git history. (The owner confirmed these rules.)
 
@@ -139,6 +141,7 @@ Research done during design, kept so it is not repeated. The local vault is the 
 
 - Decided: the owner chose React instead of Preact.
 - Verify the Cursor commands path (`.cursor/commands`) on a real install.
-- Logo: none exists yet. The splash uses the animated cursive "Spec Vault" text until one does. The builder picks a cursive font whose license allows bundling it in the app (for example an open-license script font from Google Fonts).
+- Decided: the app icon is concept A1, "Tilted drop" (owner's decision, 2026-11-26; see Screens → App icon).
+- Open: whether the splash screen and the sidebar should use the new icon instead of the cursive text and the coral dot. Until decided they stay as they are. The splash font must have a license that allows bundling it (an open-license script font from Google Fonts).
 - Decided: the license is MIT (owner's decision, 2026-11-24).
 - Apple Developer membership: owner has none; v1 ships unsigned for testers (decided). Revisit before any public launch.
