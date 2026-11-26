@@ -21,7 +21,7 @@ describe('Settings', () => {
     await s.addFolder('/fake/a');
     expect(s.addedFolders).toEqual(['/fake/a', '/fake/b']);
     expect((await Settings.load(f)).addedFolders).toEqual(['/fake/a', '/fake/b']);
-    expect(JSON.parse(await readFile(f, 'utf8'))).toEqual({ addedFolders: ['/fake/a', '/fake/b'] });
+    expect(JSON.parse(await readFile(f, 'utf8')).addedFolders).toEqual(['/fake/a', '/fake/b']);
   });
 
   it('a corrupt or wrong-shaped file loads as empty', async () => {
@@ -52,5 +52,107 @@ describe('Settings', () => {
     await Promise.all([s.addFolder('/fake/a'), s.addFolder('/fake/a')]);
     expect(s.addedFolders).toEqual(['/fake/a']);
     expect((await Settings.load(f)).addedFolders).toEqual(['/fake/a']);
+  });
+
+  it('macId persists across loads', async () => {
+    const f = await file();
+    const a = await Settings.load(f);
+    expect(a.macId).toMatch(/^[0-9a-f-]{36}$/);
+    expect((await Settings.load(f)).macId).toBe(a.macId);
+  });
+
+  it('setLocked adds and removes once', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setLocked('a', true);
+    await s.setLocked('a', true);
+    await s.setLocked('b', true);
+    expect(s.lockedSpecs).toEqual(['a', 'b']);
+    await s.setLocked('a', false);
+    await s.setLocked('a', false);
+    expect(s.lockedSpecs).toEqual(['b']);
+    expect((await Settings.load(f)).lockedSpecs).toEqual(['b']);
+  });
+
+  it('closedFolders is null until first set', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.closedFolders).toBeNull();
+    await s.setFolderOpen('removed', true);
+    expect(s.closedFolders).toEqual([]);
+  });
+
+  it('setFolderOpen records closed keys', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setFolderOpen('projects', false);
+    await s.setFolderOpen('projects', false);
+    await s.setFolderOpen('tool:Claude', false);
+    expect(s.closedFolders).toEqual(['projects', 'tool:Claude']);
+    await s.setFolderOpen('projects', true);
+    expect(s.closedFolders).toEqual(['tool:Claude']);
+    expect((await Settings.load(f)).closedFolders).toEqual(['tool:Claude']);
+  });
+
+  it('github round-trips and clears', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.github).toBeNull();
+    const g = {
+      repo: 'o/r',
+      cloneUrl: 'https://github.com/o/r.git',
+      htmlUrl: 'https://github.com/o/r',
+      auth: 'app' as const,
+      lastPushedVaultOid: null,
+      lastPushedRemoteOid: null,
+      lastPushAt: null,
+    };
+    await s.setGithub(g);
+    expect((await Settings.load(f)).github).toEqual(g);
+    await s.updateGithub({ lastPushAt: 'now', lastPushedVaultOid: 'abc' });
+    expect((await Settings.load(f)).github).toEqual({ ...g, lastPushAt: 'now', lastPushedVaultOid: 'abc' });
+    await s.updateGithub({ auth: 'token' });
+    expect(s.github?.auth).toBe('token');
+    await s.setGithub(null);
+    expect(s.github).toBeNull();
+    expect((await Settings.load(f)).github).toBeNull();
+    await s.updateGithub({ auth: 'app' });
+    expect(s.github).toBeNull();
+  });
+
+  it('sidebarWidth defaults to 260 and clamps to 200-420', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.sidebarWidth).toBe(260);
+    await s.setSidebarWidth(100);
+    expect(s.sidebarWidth).toBe(200);
+    await s.setSidebarWidth(999);
+    expect(s.sidebarWidth).toBe(420);
+    await s.setSidebarWidth(300.6);
+    expect(s.sidebarWidth).toBe(301);
+    expect((await Settings.load(f)).sidebarWidth).toBe(301);
+  });
+
+  it('v1 settings file loads with defaults', async () => {
+    const f = await file();
+    await writeFile(f, '{"addedFolders":["/p"]}');
+    const s = await Settings.load(f);
+    expect(s.addedFolders).toEqual(['/p']);
+    expect(s.lockedSpecs).toEqual([]);
+    expect(s.closedFolders).toBeNull();
+    expect(s.github).toBeNull();
+    expect(s.sidebarWidth).toBe(260);
+    expect(s.macId).toBeTruthy();
+  });
+
+  it('wrong-typed fields fall back to defaults', async () => {
+    const f = await file();
+    await writeFile(f, JSON.stringify({ lockedSpecs: 5, closedFolders: 'x', github: { repo: 1 }, sidebarWidth: 'wide', macId: 7 }));
+    const s = await Settings.load(f);
+    expect(s.lockedSpecs).toEqual([]);
+    expect(s.closedFolders).toBeNull();
+    expect(s.github).toBeNull();
+    expect(s.sidebarWidth).toBe(260);
+    expect(typeof s.macId).toBe('string');
   });
 });

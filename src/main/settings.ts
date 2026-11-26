@@ -1,18 +1,86 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+export interface GithubSettings {
+  repo: string;
+  cloneUrl: string;
+  htmlUrl: string;
+  auth: 'app' | 'token';
+  lastPushedVaultOid: string | null;
+  lastPushedRemoteOid: string | null;
+  lastPushAt: string | null;
+}
+
 interface SettingsData {
   addedFolders: string[];
+  macId: string;
+  lockedSpecs: string[];
+  closedFolders: string[] | null;
+  github: GithubSettings | null;
+  sidebarWidth: number;
+}
+
+const DEFAULT_WIDTH = 260;
+const MIN_WIDTH = 200;
+const MAX_WIDTH = 420;
+
+function strings(v: unknown): string[] | null {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null;
+}
+
+function nullableString(v: unknown): string | null {
+  return typeof v === 'string' ? v : null;
+}
+
+function parseGithub(v: unknown): GithubSettings | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const g = v as Record<string, unknown>;
+  if (typeof g.repo !== 'string' || typeof g.cloneUrl !== 'string' || typeof g.htmlUrl !== 'string') return null;
+  if (g.auth !== 'app' && g.auth !== 'token') return null;
+  return {
+    repo: g.repo,
+    cloneUrl: g.cloneUrl,
+    htmlUrl: g.htmlUrl,
+    auth: g.auth,
+    lastPushedVaultOid: nullableString(g.lastPushedVaultOid),
+    lastPushedRemoteOid: nullableString(g.lastPushedRemoteOid),
+    lastPushAt: nullableString(g.lastPushAt),
+  };
+}
+
+function clampWidth(px: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)));
+}
+
+function defaults(): SettingsData {
+  return {
+    addedFolders: [],
+    macId: randomUUID(),
+    lockedSpecs: [],
+    closedFolders: null,
+    github: null,
+    sidebarWidth: DEFAULT_WIDTH,
+  };
 }
 
 function parse(raw: string): SettingsData {
+  const base = defaults();
   try {
     const data: unknown = JSON.parse(raw);
-    const folders = (data as { addedFolders?: unknown } | null)?.addedFolders;
-    if (!Array.isArray(folders)) return { addedFolders: [] };
-    return { addedFolders: folders.filter((f): f is string => typeof f === 'string') };
+    if (typeof data !== 'object' || data === null) return base;
+    const d = data as Record<string, unknown>;
+    const width = d.sidebarWidth;
+    return {
+      addedFolders: strings(d.addedFolders) ?? [],
+      macId: typeof d.macId === 'string' && d.macId !== '' ? d.macId : base.macId,
+      lockedSpecs: strings(d.lockedSpecs) ?? [],
+      closedFolders: strings(d.closedFolders),
+      github: parseGithub(d.github),
+      sidebarWidth: typeof width === 'number' && Number.isFinite(width) ? clampWidth(width) : DEFAULT_WIDTH,
+    };
   } catch {
-    return { addedFolders: [] };
+    return base;
   }
 }
 
@@ -27,24 +95,97 @@ export class Settings {
   ) {}
 
   static async load(file: string): Promise<Settings> {
-    let raw = '';
+    let raw: string | null = null;
     try {
       raw = await readFile(file, 'utf8');
     } catch {
-      return new Settings(file, { addedFolders: [] });
+      raw = null;
     }
-    return new Settings(file, parse(raw));
+    const data = raw === null ? defaults() : parse(raw);
+    const settings = new Settings(file, data);
+    let hasId = false;
+    try {
+      hasId = raw !== null && typeof (JSON.parse(raw) as { macId?: unknown } | null)?.macId === 'string';
+    } catch {
+      hasId = false;
+    }
+    if (!hasId) {
+      // Save the new Mac ID so it stays the same next time. If the save fails, keep it for this run.
+      await settings.write(data).catch(() => undefined);
+    }
+    return settings;
+  }
+
+  get macId(): string {
+    return this.data.macId;
   }
 
   get addedFolders(): string[] {
     return [...this.data.addedFolders];
   }
 
+  get lockedSpecs(): string[] {
+    return [...this.data.lockedSpecs];
+  }
+
+  /** `null` means the open/closed state was never set; the caller applies its default. */
+  get closedFolders(): string[] | null {
+    return this.data.closedFolders === null ? null : [...this.data.closedFolders];
+  }
+
+  get github(): GithubSettings | null {
+    return this.data.github ? { ...this.data.github } : null;
+  }
+
+  get sidebarWidth(): number {
+    return this.data.sidebarWidth;
+  }
+
   /** Adds a folder (once) and saves. The folder is kept only once the file is written. */
   addFolder(folder: string): Promise<void> {
+    return this.change((d) =>
+      d.addedFolders.includes(folder) ? null : { ...d, addedFolders: [...d.addedFolders, folder] },
+    );
+  }
+
+  setLocked(id: string, locked: boolean): Promise<void> {
+    return this.change((d) => {
+      if (d.lockedSpecs.includes(id) === locked) return null;
+      const lockedSpecs = locked ? [...d.lockedSpecs, id] : d.lockedSpecs.filter((x) => x !== id);
+      return { ...d, lockedSpecs };
+    });
+  }
+
+  setFolderOpen(key: string, open: boolean): Promise<void> {
+    return this.change((d) => {
+      const closed = d.closedFolders ?? [];
+      if (d.closedFolders !== null && closed.includes(key) === !open) return null;
+      const next = open ? closed.filter((x) => x !== key) : closed.includes(key) ? closed : [...closed, key];
+      return { ...d, closedFolders: next };
+    });
+  }
+
+  setGithub(g: GithubSettings | null): Promise<void> {
+    return this.change((d) => ({ ...d, github: g ? { ...g } : null }));
+  }
+
+  /** Changes some GitHub fields. Does nothing when GitHub is not set up. */
+  updateGithub(p: Partial<GithubSettings>): Promise<void> {
+    return this.change((d) => (d.github ? { ...d, github: { ...d.github, ...p } } : null));
+  }
+
+  setSidebarWidth(px: number): Promise<void> {
+    return this.change((d) => {
+      const sidebarWidth = clampWidth(px);
+      return sidebarWidth === d.sidebarWidth ? null : { ...d, sidebarWidth };
+    });
+  }
+
+  /** Queues a change. `fn` returns the new data, or null for no change. Memory updates only after the write. */
+  private change(fn: (d: SettingsData) => SettingsData | null): Promise<void> {
     const run = this.queue.then(async () => {
-      if (this.data.addedFolders.includes(folder)) return;
-      const next: SettingsData = { addedFolders: [...this.data.addedFolders, folder] };
+      const next = fn(this.data);
+      if (next === null) return;
       await this.write(next);
       this.data = next;
     });
