@@ -384,6 +384,14 @@ button:focus-visible {
 .sync-footer.centered .footer-actions {
   justify-content: center;
 }
+.sync-line.backed-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sync-line.backed-up strong {
+  color: var(--text);
+}
 .sync-footer.tone-ok {
   border-color: #cfdcc0;
   background: #eef4e6;

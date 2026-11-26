@@ -58,10 +58,35 @@ describe('SyncFooter error messages', () => {
 });
 
 describe('SyncFooter layout', () => {
-  it('centers only the disconnected state', () => {
+  it('centers the disconnected and backed-up states only', () => {
     const { container, rerender } = renderFooter({ kind: 'disconnected', deviceSignIn: false });
     expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
     rerender(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
+    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
+    rerender(<SyncFooter state={{ kind: 'pushing', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
     expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(false);
+  });
+});
+
+describe('SyncFooter backed-up layout', () => {
+  it('centers "Backed up to GitHub" with the check after it, the time below, and GitHub settings', () => {
+    const onSettings = vi.fn();
+    const { container } = render(
+      <SyncFooter
+        state={{ kind: 'idle', repo: 'me/library', lastPushAt: new Date(NOW - 5_000).toISOString() }}
+        onConnect={() => {}}
+        onSettings={onSettings}
+      />,
+    );
+    const footer = container.querySelector('.sync-footer')!;
+    expect(footer.classList.contains('centered')).toBe(true);
+    const title = screen.getByText('Backed up to GitHub');
+    const check = footer.querySelector('svg')!;
+    // the check mark comes after the title text
+    expect(title.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText('Just now')).toBeTruthy();
+    expect(screen.queryByText(/me\/library/)).toBeNull();
+    screen.getByRole('button', { name: 'GitHub settings' }).click();
+    expect(onSettings).toHaveBeenCalled();
   });
 });

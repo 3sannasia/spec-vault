@@ -49,15 +49,36 @@ const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 
 
 export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   const ticking = state?.kind === 'waiting' || (state?.kind === 'error' && state.retryAt !== null);
+  const idle = state?.kind === 'idle';
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!ticking) return;
+    if (!ticking && !idle) return;
     setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    // Countdowns tick every second; the idle "last backup" time only needs a slow refresh.
+    const t = setInterval(() => setNow(Date.now()), ticking ? 1000 : 30_000);
     return () => clearInterval(t);
-  }, [ticking]);
+  }, [ticking, idle]);
 
   if (!state) return null;
+
+  if (state.kind === 'idle') {
+    return (
+      <div className="sync-footer tone-ok centered">
+        <span className="sync-line backed-up">
+          <strong>Backed up to GitHub</strong>
+          <ToneIcon tone="ok" />
+        </span>
+        {state.lastPushAt && <span className="sync-sub">{relativeTime(state.lastPushAt, new Date(now))}</span>}
+        {onSettings && (
+          <span className="footer-actions">
+            <button type="button" className="footer-link footer-settings" onClick={onSettings}>
+              GitHub settings
+            </button>
+          </span>
+        )}
+      </div>
+    );
+  }
 
   let tone: Tone = 'idle';
   let title = '';

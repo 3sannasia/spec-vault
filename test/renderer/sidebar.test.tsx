@@ -254,10 +254,10 @@ describe('SyncFooter', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('shows backed up with time and repo', () => {
+  it('shows backed up with the time of the last backup', () => {
     render(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: '2026-11-25T11:58:00.000Z' }} onConnect={() => {}} />);
     expect(screen.getByText('Backed up to GitHub')).toBeTruthy();
-    expect(screen.getByText('2 minutes ago · me/lib')).toBeTruthy();
+    expect(screen.getByText('2 minutes ago')).toBeTruthy();
   });
 
   it('counts down a waiting batch', () => {
