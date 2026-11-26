@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import git from 'isomorphic-git';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Vault, VaultConflictError } from '../../src/main/vault/vault';
@@ -253,5 +254,37 @@ describe('Vault', () => {
     expect(listed.files).toEqual([]);
     expect(listed.skipped).toEqual([]);
     expect(listed.alsoUsedBy).toEqual([]);
+  });
+
+  it('hashes like v1 when there are no files and nothing skipped', async () => {
+    const { vault } = await fresh();
+    const plain = { ...spec(6), skill: false };
+    await vault.save({ spec: plain, content: 'hello', at: at(1) });
+    const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+    expect((await vault.listSpecs())[0].contentHash).toBe(sha('hello'));
+    // a skill with no supporting files hashes the same way
+    await vault.save({ spec: spec(7), content: 'hello', files: {}, skipped: [], at: at(2) });
+    const skill = (await vault.listSpecs()).find((m) => m.id === spec(7).id)!;
+    expect(skill.contentHash).toBe(sha('hello'));
+    // one file changes the hash
+    await vault.save({ spec: spec(8), content: 'hello', files: { 'a.md': '1' }, at: at(3) });
+    const withFile = (await vault.listSpecs()).find((m) => m.id === spec(8).id)!;
+    expect(withFile.contentHash).not.toBe(sha('hello'));
+  });
+
+  it('a v1 record causes no new commit on re-save', async () => {
+    const { dir, vault } = await fresh();
+    const s = { ...spec(9), skill: false };
+    await vault.save({ spec: s, content: 'hello', at: at(1) });
+    const metaPath = path.join(dir, 'specs', s.id, 'meta.json');
+    const meta = JSON.parse(await readFile(metaPath, 'utf8'));
+    delete meta.files;
+    delete meta.skipped;
+    await writeFile(metaPath, JSON.stringify(meta));
+    await git.add({ fs, dir, filepath: `specs/${s.id}/meta.json` });
+    await git.commit({ fs, dir, message: 'v1 meta', author: { name: 'x', email: 'x@x' } });
+    const before = (await log(dir)).length;
+    expect(await vault.save({ spec: s, content: 'hello', files: {}, skipped: [], at: at(2) })).toBeNull();
+    expect((await log(dir)).length).toBe(before);
   });
 });

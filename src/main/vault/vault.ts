@@ -21,11 +21,14 @@ const EXT: Record<SpecFormat, string> = { markdown: 'md', toml: 'toml', json: 'j
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
-/** Hash of everything a version holds: content, then each file in sorted order, then the skipped list. */
+/**
+ * Hash of everything a version holds: content, then each file in sorted order, then the skipped
+ * list. With no files and nothing skipped it is exactly v1's sha256(content), so v1 specs stay unchanged.
+ */
 function hashVersion(content: string, files: Record<string, string>, skipped: SkippedFile[]): string {
   const h = createHash('sha256').update(content);
   for (const p of Object.keys(files).sort()) h.update(`\0${p}\0${files[p]}`);
-  h.update(`\0skipped\0${JSON.stringify(skipped)}`);
+  if (skipped.length > 0) h.update(`\0skipped\0${JSON.stringify(skipped)}`);
   return h.digest('hex');
 }
 
