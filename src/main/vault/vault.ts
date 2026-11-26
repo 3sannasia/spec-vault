@@ -326,23 +326,43 @@ export class Vault {
         if (at < 0) throw new Error(`vault history does not contain ${oid}`);
         commits = newestFirst.slice(0, at);
       }
-      const dec = new TextDecoder();
       const changes: VaultChange[] = [];
       for (const c of commits.reverse()) {
         const id = /^spec: (\S+)$/m.exec(c.commit.message)?.[1];
         if (!id) continue;
-        const read = async (filepath: string) =>
-          dec.decode((await git.readBlob({ fs, dir, oid: c.oid, filepath })).blob);
-        const meta = normalizeMeta(JSON.parse(await read(`specs/${id}/meta.json`)) as StoredSpec);
-        const content = await read(`specs/${id}/spec.${EXT[meta.format]}`);
-        const prefix = `specs/${id}/files/`;
-        const files: Record<string, string> = {};
-        for (const f of await git.listFiles({ fs, dir, ref: c.oid })) {
-          if (f.startsWith(prefix)) files[f.slice(prefix.length)] = await read(f);
-        }
-        changes.push({ oid: c.oid, at: new Date(c.commit.committer.timestamp * 1000).toISOString(), meta, content, files });
+        const listed = await git.listFiles({ fs, dir, ref: c.oid });
+        const at = new Date(c.commit.committer.timestamp * 1000).toISOString();
+        changes.push({ ...(await this.versionAt(c.oid, id, listed)), at });
       }
       return changes;
     });
+  }
+
+  /** Every stored spec's version as of oid (default: the head), with at = meta.updatedAt. */
+  currentVersions(oid?: string): Promise<VaultChange[]> {
+    return this.enqueue(async () => {
+      const ref = oid ?? (await git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }));
+      const listed = await git.listFiles({ fs, dir: this.dir, ref });
+      const ids = listed.map((f) => /^specs\/([^/]+)\/meta\.json$/.exec(f)?.[1]).filter((x): x is string => !!x);
+      const out: VaultChange[] = [];
+      for (const id of ids.sort()) {
+        const v = await this.versionAt(ref, id, listed);
+        out.push({ ...v, at: v.meta.updatedAt });
+      }
+      return out;
+    });
+  }
+
+  /** One spec's stored version at commit oid; `listed` is that commit's file list. */
+  private async versionAt(oid: string, id: string, listed: string[]): Promise<Omit<VaultChange, 'at'>> {
+    const dir = this.dir;
+    const dec = new TextDecoder();
+    const read = async (filepath: string) => dec.decode((await git.readBlob({ fs, dir, oid, filepath })).blob);
+    const meta = normalizeMeta(JSON.parse(await read(`specs/${id}/meta.json`)) as StoredSpec);
+    const content = await read(`specs/${id}/spec.${EXT[meta.format]}`);
+    const prefix = `specs/${id}/files/`;
+    const files: Record<string, string> = {};
+    for (const f of listed) if (f.startsWith(prefix)) files[f.slice(prefix.length)] = await read(f);
+    return { oid, meta, content, files };
   }
 }

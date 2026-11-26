@@ -331,6 +331,28 @@ describe('Vault', () => {
       expect(last.content).toBe('a2');
     });
 
+    it('currentVersions lists each stored spec as of the head (or a given oid)', async () => {
+      const { vault, a, b } = await seeded();
+      const head = await vault.headOid();
+      const cur = await vault.currentVersions();
+      const byId = Object.fromEntries(cur.map((c) => [c.meta.id, c]));
+      expect(Object.keys(byId).sort()).toEqual([a.id, b.id].sort());
+      expect(byId[a.id].content).toBe('a2');
+      expect(byId[a.id].files).toEqual({});
+      expect(byId[a.id].oid).toBe(head);
+      expect(byId[a.id].at).toBe(byId[a.id].meta.updatedAt);
+      expect(byId[b.id].content).toBe('b1');
+      const first = (await vault.changesSince(null))[0].oid;
+      const old = await vault.currentVersions(first);
+      expect(old.map((c) => [c.meta.id, c.content, c.files])).toEqual([[a.id, 'a1', { 'ref/x.md': 'x1' }]]);
+      expect(old[0].oid).toBe(first);
+    });
+
+    it('currentVersions is empty for a new vault', async () => {
+      const { vault } = await fresh();
+      expect(await vault.currentVersions()).toEqual([]);
+    });
+
     it('unknown oid throws', async () => {
       const { vault } = await seeded();
       const oid = 'a'.repeat(40);
