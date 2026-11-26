@@ -1,5 +1,18 @@
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const handlers = new Map<string, (...a: unknown[]) => unknown>();
+const openExternal = vi.fn(async (_u: string) => undefined);
+vi.mock('electron', () => ({
+  app: { getVersion: () => '0', getLoginItemSettings: () => ({ openAtLogin: false }), setLoginItemSettings: () => undefined },
+  BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null },
+  clipboard: { writeText: () => undefined },
+  dialog: {},
+  Menu: { getApplicationMenu: () => null },
+  shell: { openExternal: (u: string) => openExternal(u) },
+  ipcMain: { handle: (ch: string, fn: (...a: unknown[]) => unknown) => handlers.set(ch, fn) },
+}));
+import { registerIpc } from '../../src/main/ipc';
 import { toSummaries } from '../../src/main/summaries';
 import { ReadState } from '../../src/main/state/readState';
 import type { StoredSpec } from '../../src/shared/types';
@@ -68,5 +81,124 @@ describe('toSummaries', () => {
     toSummaries(input, rs);
     expect(input.map((s) => s.id)).toEqual(['a', 'b']);
     expect('unread' in input[0]).toBe(false);
+  });
+});
+
+const call = async (m: string, ...a: unknown[]) => handlers.get(`spec-vault:${m}`)!({}, ...a);
+const ID = '0123456789abcdef';
+
+async function setup(opts: { sync?: boolean; htmlUrl?: string } = {}) {
+  handlers.clear();
+  openExternal.mockClear();
+  const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
+  const calls: string[] = [];
+  const settings = {
+    closedFolders: null as string[] | null,
+    sidebarWidth: 280,
+    github: opts.htmlUrl ? { htmlUrl: opts.htmlUrl } : null,
+    setFolderOpen: vi.fn(async (k: string, o: boolean) => void calls.push(`folder:${k}:${o}`)),
+    setSidebarWidth: vi.fn(async () => undefined),
+    setLocked: vi.fn(async () => undefined),
+  };
+  const s = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
+  const vault = { listSpecs: async () => [s] };
+  const sync = {
+    on: vi.fn(),
+    state: () => ({ kind: 'idle', repo: 'me/lib', lastPushAt: null }),
+    syncStatusFor: () => new Map([[ID, 'ok']]),
+    githubUrlFor: () => 'https://github.com/me/lib/blob/main/x.md',
+    useToken: vi.fn(async () => undefined),
+    setLocked: vi.fn(async () => undefined),
+  };
+  registerIpc({
+    vault: vault as never, readState: rs, engine: null, settings: settings as never,
+    githubSync: opts.sync === false ? null : (sync as never), ready: Promise.resolve({ vaultError: null }),
+  });
+  return { settings, sync };
+}
+
+describe('GitHub IPC', () => {
+  beforeEach(() => handlers.clear());
+
+  it('openOnGitHub refuses other URLs', async () => {
+    await setup({ htmlUrl: 'https://github.com/me/lib' });
+    await expect(call('openOnGitHub', ID)).resolves.toBeUndefined();
+    expect(openExternal).toHaveBeenCalledWith('https://github.com/me/lib/blob/main/x.md');
+    openExternal.mockClear();
+    handlers.clear();
+    await setup({ htmlUrl: 'https://github.com/other/lib' });
+    await expect(call('openOnGitHub', ID)).rejects.toThrow();
+    await expect(call('openOnGitHub', 'bad')).rejects.toThrow();
+    expect(openExternal).not.toHaveBeenCalled();
+  });
+
+  it('openExternalGithub allows only the three pages', async () => {
+    await setup();
+    await call('openExternalGithub', 'new-repo');
+    await call('openExternalGithub', 'device');
+    await call('openExternalGithub', 'install');
+    expect(openExternal.mock.calls.map((c) => c[0]).slice(0, 2)).toEqual(['https://github.com/new', 'https://github.com/login/device']);
+    expect(openExternal.mock.calls[2]![0]).toContain('/installations/new');
+    await expect(call('openExternalGithub', 'evil')).rejects.toThrow();
+    expect(openExternal).toHaveBeenCalledTimes(3);
+  });
+
+  it('setFolderOpen rejects bad keys', async () => {
+    const { settings } = await setup();
+    for (const k of ['tool:Claude Code', 'type:workflow', 'project:/a/b', 'projects', 'removed']) {
+      await call('setFolderOpen', k, true);
+    }
+    expect(settings.setFolderOpen).toHaveBeenCalledTimes(5);
+    for (const k of ['bad', 'projectsX', 5, 'tool:' + 'x'.repeat(300)]) {
+      await expect(call('setFolderOpen', k, true)).rejects.toThrow();
+    }
+    await expect(call('setFolderOpen', 'removed', 'yes')).rejects.toThrow();
+    expect(settings.setFolderOpen).toHaveBeenCalledTimes(5);
+  });
+
+  it('closed folders default to removed; sidebar width rejects non-finite numbers', async () => {
+    const { settings } = await setup();
+    expect(await call('getClosedFolders')).toEqual(['removed']);
+    settings.closedFolders = ['tool:x'];
+    expect(await call('getClosedFolders')).toEqual(['tool:x']);
+    expect(await call('getSidebarWidth')).toBe(280);
+    await expect(call('setSidebarWidth', NaN)).rejects.toThrow();
+    await expect(call('setSidebarWidth', Infinity)).rejects.toThrow();
+    await call('setSidebarWidth', 300);
+    expect(settings.setSidebarWidth).toHaveBeenCalledWith(300);
+  });
+
+  it('listSpecs includes syncStatus and githubUrl', async () => {
+    await setup();
+    const out = (await call('listSpecs')) as { syncStatus: string; githubUrl: string }[];
+    expect(out[0]!.syncStatus).toBe('ok');
+    expect(out[0]!.githubUrl).toBe('https://github.com/me/lib/blob/main/x.md');
+  });
+
+  it('useToken rejects malformed tokens', async () => {
+    const { sync } = await setup();
+    await expect(call('useToken', 'a b', 'https://github.com/me/lib')).rejects.toThrow();
+    await expect(call('useToken', 'x'.repeat(256), 'https://github.com/me/lib')).rejects.toThrow();
+    await expect(call('useToken', '', 'https://github.com/me/lib')).rejects.toThrow();
+    await expect(call('useToken', 'ghp_ok', 5)).rejects.toThrow();
+    expect(sync.useToken).not.toHaveBeenCalled();
+    await call('useToken', 'ghp_ok', 'https://github.com/me/lib');
+    expect(sync.useToken).toHaveBeenCalledWith('ghp_ok', 'https://github.com/me/lib');
+  });
+
+  it('without GitHub sync: state is disconnected, calls reject, setLocked uses settings', async () => {
+    const { settings } = await setup({ sync: false });
+    expect(await call('getGithubState')).toEqual({ kind: 'disconnected', deviceSignIn: false });
+    await expect(call('pushNow')).rejects.toThrow();
+    await call('setLocked', ID, true);
+    expect(settings.setLocked).toHaveBeenCalledWith(ID, true);
+  });
+
+  it('setLocked goes through GithubSync when present', async () => {
+    const { sync, settings } = await setup();
+    await call('setLocked', ID, true);
+    expect(sync.setLocked).toHaveBeenCalledWith(ID, true);
+    expect(settings.setLocked).not.toHaveBeenCalled();
+    await expect(call('setLocked', ID, 'x')).rejects.toThrow();
   });
 });

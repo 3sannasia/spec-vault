@@ -184,7 +184,7 @@ async function boot(): Promise<void> {
     ready = Promise.resolve({ vaultError });
   }
 
-  registerIpc({ vault, readState, engine, settings, ready });
+  registerIpc({ vault, readState, engine, settings, githubSync, ready });
   buildMenu();
   booted = true;
   showWindow();

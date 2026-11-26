@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import type { SpecVaultApi, SyncStatus } from '../shared/types';
+import type { GithubState, SpecVaultApi, SyncStatus } from '../shared/types';
 
 const invoke = (method: string, ...args: unknown[]) => ipcRenderer.invoke(`spec-vault:${method}`, ...args);
 
@@ -27,6 +27,24 @@ const api: SpecVaultApi = {
   openReleasePage: (url) => invoke('openReleasePage', url),
   onSpecsChanged: (cb) => subscribe('spec-vault:specs-changed', () => cb()),
   onStatus: (cb) => subscribe<[SyncStatus]>('spec-vault:status', (s) => cb(s)),
+  getGithubState: () => invoke('getGithubState'),
+  onGithubState: (cb) => subscribe<[GithubState]>('spec-vault:github-state', (s) => cb(s)),
+  beginDeviceSignIn: () => invoke('beginDeviceSignIn'),
+  useToken: (token, repoUrl) => invoke('useToken', token, repoUrl),
+  installDone: () => invoke('installDone'),
+  chooseRepo: (fullName) => invoke('chooseRepo', fullName),
+  confirmTakeover: () => invoke('confirmTakeover'),
+  cancelConnect: () => invoke('cancelConnect'),
+  disconnectGithub: () => invoke('disconnectGithub'),
+  pushNow: () => invoke('pushNow'),
+  useMacVersion: () => invoke('useMacVersion'),
+  setLocked: (id, locked) => invoke('setLocked', id, locked),
+  getClosedFolders: () => invoke('getClosedFolders'),
+  setFolderOpen: (key, open) => invoke('setFolderOpen', key, open),
+  getSidebarWidth: () => invoke('getSidebarWidth'),
+  setSidebarWidth: (px) => invoke('setSidebarWidth', px),
+  openOnGitHub: (id) => invoke('openOnGitHub', id),
+  openExternalGithub: (kind) => invoke('openExternalGithub', kind),
 };
 
 contextBridge.exposeInMainWorld('specVault', api);

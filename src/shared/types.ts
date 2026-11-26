@@ -138,6 +138,27 @@ export interface SpecVaultApi {
   openReleasePage(url: string): Promise<void>;
   onSpecsChanged(cb: () => void): () => void;
   onStatus(cb: (s: SyncStatus) => void): () => void;
+  getGithubState(): Promise<GithubState>;
+  onGithubState(cb: (s: GithubState) => void): () => void;
+  beginDeviceSignIn(): Promise<void>;
+  useToken(token: string, repoUrl: string): Promise<void>;
+  installDone(): Promise<void>;
+  chooseRepo(fullName: string): Promise<void>;
+  confirmTakeover(): Promise<void>;
+  cancelConnect(): Promise<void>;
+  disconnectGithub(): Promise<void>;
+  pushNow(): Promise<void>;
+  useMacVersion(): Promise<void>;
+  setLocked(id: string, locked: boolean): Promise<void>;
+  /** Defaults applied (the Removed folder starts closed). */
+  getClosedFolders(): Promise<string[]>;
+  setFolderOpen(key: string, open: boolean): Promise<void>;
+  getSidebarWidth(): Promise<number>;
+  setSidebarWidth(px: number): Promise<void>;
+  /** Only opens a file page inside the connected repo. */
+  openOnGitHub(id: string): Promise<void>;
+  /** Only opens github.com/new, the device sign-in page or the app install page. */
+  openExternalGithub(kind: 'new-repo' | 'device' | 'install'): Promise<void>;
 }
 
 declare global {

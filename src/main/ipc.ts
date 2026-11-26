@@ -1,6 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
-import type { AddFolderResult, SpecSummary, SyncStatus, UpdateInfo, VersionInfo } from '../shared/types';
+import type { AddFolderResult, GithubState, SpecSummary, SyncStatus, UpdateInfo, VersionInfo } from '../shared/types';
+import { installUrl } from './github/config';
+import type { GithubSync } from './github/githubSync';
 import type { Settings } from './settings';
 import type { ReadState } from './state/readState';
 import { toSummaries } from './summaries';
@@ -17,12 +19,16 @@ export interface IpcDeps {
   /** null when the vault could not be opened; the engine is never started then */
   engine: SyncEngine | null;
   settings: Settings;
+  /** null when GitHub backup could not be set up */
+  githubSync: GithubSync | null;
   ready: Promise<{ vaultError: string | null }>;
 }
 
 export const OPEN_AT_LOGIN_MENU_ID = 'open-at-login';
 
 const ID_RE = /^[0-9a-f]{16}$/;
+const FOLDER_KEY_RE = /^(tool:|type:|project:|projects$|removed$)/;
+const DEFAULT_CLOSED_FOLDERS = ['removed'];
 const OID_RE = /^[0-9a-f]{40}$/;
 
 function assertId(v: unknown): asserts v is string {
@@ -38,6 +44,13 @@ export async function openReleasePage(url: unknown): Promise<void> {
   await shell.openExternal(url);
 }
 
+function assertFolderKey(v: unknown): asserts v is string {
+  if (typeof v !== 'string' || v.length > 300 || !FOLDER_KEY_RE.test(v)) throw new Error('Invalid folder');
+}
+function assertBool(v: unknown): asserts v is boolean {
+  if (typeof v !== 'boolean') throw new Error('Invalid value');
+}
+
 function broadcast(channel: string, ...args: unknown[]): void {
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send(channel, ...args);
@@ -50,13 +63,22 @@ function handle(method: string, fn: (...args: unknown[]) => unknown): void {
 
 /** Registers the `spec-vault:<method>` channels behind window.specVault. */
 export function registerIpc(deps: IpcDeps): void {
-  const { vault, readState, engine, settings, ready } = deps;
+  const { vault, readState, engine, settings, githubSync, ready } = deps;
+  const needSync = (): GithubSync => {
+    if (!githubSync) throw new Error('GitHub backup is not available');
+    return githubSync;
+  };
 
   handle('whenReady', () => ready);
 
   handle('listSpecs', async (): Promise<SpecSummary[]> => {
     if (!vault) return [];
-    return toSummaries(await vault.listSpecs(), readState);
+    const specs = await vault.listSpecs();
+    if (!githubSync) return toSummaries(specs, readState);
+    return toSummaries(specs, readState, {
+      statuses: githubSync.syncStatusFor(specs),
+      githubUrl: (m) => githubSync.githubUrlFor(m),
+    });
   });
 
   handle('listVersions', async (id): Promise<VersionInfo[]> => {
@@ -122,6 +144,69 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('openReleasePage', (url) => openReleasePage(url));
 
+  handle('getGithubState', (): GithubState =>
+    githubSync ? githubSync.state() : { kind: 'disconnected', deviceSignIn: false });
+  handle('beginDeviceSignIn', () => needSync().beginDeviceSignIn());
+  handle('useToken', (token, repoUrl) => {
+    if (typeof token !== 'string' || token.length === 0 || token.length > 255 || /\s/.test(token)) {
+      throw new Error('That token does not look right');
+    }
+    if (typeof repoUrl !== 'string' || repoUrl.length > 500) throw new Error('Invalid repository link');
+    return needSync().useToken(token, repoUrl);
+  });
+  handle('installDone', () => needSync().installDone());
+  handle('chooseRepo', (fullName) => {
+    if (typeof fullName !== 'string' || fullName.length > 300) throw new Error('Invalid repository');
+    return needSync().chooseRepo(fullName);
+  });
+  handle('confirmTakeover', () => needSync().confirmTakeover());
+  handle('cancelConnect', () => needSync().cancelConnect());
+  handle('disconnectGithub', () => needSync().disconnect());
+  handle('pushNow', () => needSync().pushNow());
+  handle('useMacVersion', () => needSync().useMacVersion());
+
+  handle('setLocked', async (id, locked): Promise<void> => {
+    assertId(id);
+    assertBool(locked);
+    if (githubSync) await githubSync.setLocked(id, locked);
+    else await settings.setLocked(id, locked);
+  });
+
+  handle('getClosedFolders', (): string[] => settings.closedFolders ?? [...DEFAULT_CLOSED_FOLDERS]);
+  handle('setFolderOpen', async (key, open): Promise<void> => {
+    assertFolderKey(key);
+    assertBool(open);
+    await settings.setFolderOpen(key, open);
+  });
+  handle('getSidebarWidth', (): number => settings.sidebarWidth);
+  handle('setSidebarWidth', async (px): Promise<void> => {
+    if (typeof px !== 'number' || !Number.isFinite(px)) throw new Error('Invalid width');
+    await settings.setSidebarWidth(px);
+  });
+
+  handle('openOnGitHub', async (id): Promise<void> => {
+    assertId(id);
+    const htmlUrl = settings.github?.htmlUrl;
+    if (!vault || !githubSync || !htmlUrl) throw new Error('Not connected to GitHub');
+    const spec = (await vault.listSpecs()).find((s) => s.id === id);
+    const url = spec ? githubSync.githubUrlFor(spec) : null;
+    if (!url || !url.startsWith(`${htmlUrl}/blob/main/`)) throw new Error('Not a page in the connected repository');
+    await shell.openExternal(url);
+  });
+
+  handle('openExternalGithub', async (kind): Promise<void> => {
+    const pages: Record<string, string> = {
+      'new-repo': 'https://github.com/new',
+      device: 'https://github.com/login/device',
+      install: installUrl(),
+    };
+    const url = typeof kind === 'string' && Object.hasOwn(pages, kind) ? pages[kind] : undefined;
+    if (!url) throw new Error('Not an allowed page');
+    await shell.openExternal(url);
+  });
+
+  githubSync?.on('statuses', () => broadcast('spec-vault:specs-changed'));
+  githubSync?.on('state', (s: GithubState) => broadcast('spec-vault:github-state', s));
   engine?.on('specs-changed', () => broadcast('spec-vault:specs-changed'));
   engine?.on('status', (s: SyncStatus) => broadcast('spec-vault:status', s));
 }
