@@ -237,13 +237,13 @@ describe('SyncFooter', () => {
     const err: GithubState = {
       kind: 'error',
       repo: 'me/lib',
-      message: 'offline',
+      message: "Can't reach GitHub. Retrying in 30s.",
       signInAgain: false,
       retryAt: new Date(NOW + 30_000).toISOString(),
       lastPushAt: null,
     };
     const { unmount } = render(<SyncFooter state={err} onConnect={() => {}} />);
-    expect(screen.getByText('Can’t reach GitHub · retrying in 30s')).toBeTruthy();
+    expect(screen.getByText("Can't reach GitHub. Retrying in 30s.")).toBeTruthy();
     unmount();
     render(
       <SyncFooter

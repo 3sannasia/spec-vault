@@ -39,6 +39,12 @@ function ToneIcon({ tone }: { tone: Tone }) {
 
 const seconds = (iso: string, now: number) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
 
+/** The error's own message, with any "Retrying in Ns." kept counting down live. */
+function liveMessage(message: string, retryAt: string | null, now: number): string {
+  if (!retryAt) return message;
+  return message.replace(/Retrying in \d+s\./, `Retrying in ${seconds(retryAt, now)}s.`);
+}
+
 const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
 
 export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
@@ -99,11 +105,7 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
       break;
     case 'error':
       tone = 'error';
-      title = state.signInAgain
-        ? 'Sign in to GitHub again'
-        : state.retryAt
-          ? `Can’t reach GitHub · retrying in ${seconds(state.retryAt, now)}s`
-          : 'Can’t reach GitHub';
+      title = state.signInAgain ? 'Sign in to GitHub again' : liveMessage(state.message, state.retryAt, now);
       sub = state.repo;
       if (state.signInAgain) button = connectButton('Sign in again');
       break;

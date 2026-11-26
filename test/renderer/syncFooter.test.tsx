@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SyncFooter } from '../../src/renderer/components/SyncFooter';
+import type { GithubState } from '../../src/shared/types';
+
+const NOW = Date.parse('2026-11-25T12:00:00.000Z');
+const later = (s: number) => new Date(NOW + s * 1000).toISOString();
+
+function error(message: string, retryAt: string | null, signInAgain = false): GithubState {
+  return { kind: 'error', repo: 'me/library', lastPushAt: null, message, signInAgain, retryAt };
+}
+
+function renderFooter(state: GithubState) {
+  return render(<SyncFooter state={state} onConnect={() => {}} />);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe('SyncFooter error messages', () => {
+  it('shows a refused push as branch protection, not as being offline', () => {
+    renderFooter(error("GitHub refused the push. Check the repo's branch protection settings.", null));
+    expect(screen.getByText("GitHub refused the push. Check the repo's branch protection settings.")).toBeTruthy();
+    expect(screen.queryByText(/Can.t reach GitHub/)).toBeNull();
+  });
+
+  it('shows a failed status check with its own message and a live countdown', () => {
+    renderFooter(error("Spec Vault couldn't check what needs backing up. Retrying in 30s.", later(30)));
+    expect(screen.getByText("Spec Vault couldn't check what needs backing up. Retrying in 30s.")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByText("Spec Vault couldn't check what needs backing up. Retrying in 25s.")).toBeTruthy();
+    expect(screen.queryByText(/Can.t reach GitHub/)).toBeNull();
+  });
+
+  it('keeps the network message with a live countdown', () => {
+    renderFooter(error("Can't reach GitHub. Retrying in 60s.", later(60)));
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByText("Can't reach GitHub. Retrying in 50s.")).toBeTruthy();
+  });
+
+  it('still asks to sign in again for an expired sign-in', () => {
+    renderFooter(error('Sign in to GitHub again to keep backing up.', null, true));
+    expect(screen.getByText('Sign in to GitHub again')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeTruthy();
+  });
+});
