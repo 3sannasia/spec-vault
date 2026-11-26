@@ -16,10 +16,10 @@ Rollback stays manual (owner's decision): the developer copies an old version an
 ## Goals
 
 - **GitHub sync.** The developer connects one private GitHub repo they created. From then on, spec changes are pushed automatically in batches, about a minute after a change, with each spec's sync state visible in the UI.
-- **Control over what leaves the Mac.** While a batch is waiting, the developer can untick specs to keep them out of that push. A spec can also be flagged **Always local** so it is never pushed. The flag is searchable.
+- **Control over what leaves the Mac.** Any spec can be **locked** (Always local), so it is never pushed. Locking is also how a spec is left out of a waiting push: there is one lock, not a separate per-push exclusion (owner's decision, 2026-11-25). Clicking a spec's status icon in the sidebar switches it between locked and pushed. Locked specs are searchable.
 - **Open on GitHub.** When viewing a spec that is on GitHub, a button opens it there.
 - **Global specs for four tools, found on startup:** Claude Code, Codex, Cursor and Devin, with no configuration.
-- **Clean grouping:** the sidebar groups specs by tool, then by type. Specs that no longer exist in their tool go to a "No longer in use" section. Each project folder the developer added gets its own group.
+- **Clean grouping:** the sidebar groups specs by tool, then by type, as folders that open and close like Obsidian's. Specs that no longer exist in their tool go to a "No longer in use" section. Each project folder the developer added gets its own group.
 - **Whole skill folders.** A skill's supporting files (scripts, templates, checklists next to `SKILL.md`) are kept in the vault and pushed to GitHub, not only `SKILL.md`.
 
 ## Non-goals (v2)
@@ -38,8 +38,8 @@ Rollback stays manual (owner's decision): the developer copies an old version an
 Failures even if they technically work:
 
 - The app modifies, moves or deletes a file in any tool's folder.
-- A spec flagged **Always local**, or unticked from a batch, ends up in a commit that is pushed to GitHub.
-- A version recorded while offline or while GitHub was unreachable never reaches GitHub once it is reachable again (unless the developer excluded it).
+- A locked (Always local) spec ends up in a commit that is pushed to GitHub.
+- A version recorded while offline or while GitHub was unreachable never reaches GitHub once it is reachable again (unless the developer locked that spec).
 - Sync stops or fails and the UI still looks healthy.
 - Spec Vault pushes to a repo that already has commits it did not make, overwriting someone's work.
 - Connecting GitHub requires more than a few minutes or any technical knowledge beyond creating a repo.
@@ -96,29 +96,35 @@ On every start, and continuously while running (as in v1), Spec Vault looks in t
 
 ### Sidebar grouping
 
-Owner's decisions: group by tool, then type; deleted specs in their own section; each added project folder its own group.
+Owner's decisions: group by tool, then type; deleted specs in their own section; each added project folder its own group; tool groups and type subgroups open and close like folders in Obsidian, so a developer skimming the sidebar can see which specs sit in which folder (2026-11-25).
 
 ```
 Spec Vault
   Home
-  CLAUDE CODE
-    Slash workflows   release-notes, review
-    Instructions      CLAUDE.md
-  CODEX
-    ...
-  CURSOR
-    ...
-  DEVIN
-    Slash workflows   ...
-    Instructions      ...
-  PROJECTS
-    my-app            (each added folder; inside, by tool then type)
-    spec-vault-site
-  NO LONGER IN USE    (specs whose source file is gone; history stays viewable)
-  [ GitHub: ✓ Up to date ]   [ Add folder ]
+  ▾ CLAUDE CODE                         3
+  │ ▾ 📁 Slash workflows                2
+  │ │   release-notes                   ✓
+  │ │   review  •                       ↻   (• unread, ↻ waiting to push)
+  │ ▾ 📁 Instructions                   1
+  │ │   CLAUDE.md                       🔒  (locked: Always local)
+  ▾ CODEX                               2
+  │   ...
+  ▸ CURSOR                              1   (closed)
+  ▾ DEVIN                               2
+  │   ...
+  ▾ PROJECTS                            5
+  │ ▾ 📁 my-app                         3   (each added folder; inside, its specs)
+  │ ▸ 📁 docs-site                      2
+  ▸ NO LONGER IN USE                    1   (specs whose source file is gone; history stays viewable)
+  [ ✓ Backed up to GitHub · 2 min ago ]
+  [ Add folder ]
 ```
 
-Empty tools and empty types are hidden. A spec whose file comes back returns to its normal group. The home page stays as in v1 (all specs, newest first, with search) and shows the same sync status icons as the sidebar.
+- **Folders:** each tool, Projects and No longer in use is a top-level folder; each type (and each project) inside it is a subfolder. Clicking a folder row opens or closes it; a chevron shows which. Every folder row shows how many specs it holds, so a closed folder still says what's inside.
+- **Indent guides:** a thin vertical line runs down the left of each open folder's contents, so nesting is clear at a glance.
+- **Open or closed is remembered** between launches (builder's call). On first launch every folder is open except No longer in use.
+- **Status icon on each spec** (the lock switch described under GitHub sync): check mark, loading symbol, ✗ or lock, at the right of the row.
+- Empty tools and empty types are hidden. A spec whose file comes back returns to its normal folder. The home page stays as in v1 (all specs, newest first, with search) and shows the same status icons, which work as the same switch.
 
 ### GitHub sync
 
@@ -154,24 +160,38 @@ Names follow the source files. If two specs would land on the same path (two add
 
 **History.** Each vault version of an included spec becomes its own commit in the library, including versions recorded before connecting (see step 6), with the original time and a message like "Updated review (Claude Code)". GitHub history therefore matches the local history, including versions recorded offline (builder's call, serving the owner's requirement that offline history is not lost).
 
-**Batches and timing** (owner's decision: push automatically unless excluded):
+**Batches and timing** (owner's decision: push automatically unless locked):
 - The first change after a push starts a batch. About 60 seconds later the batch is committed and pushed. Changes during the countdown join the batch.
-- While a spec is in a waiting batch, it shows a **loading symbol**. Clicking loading symbols selects them (several at once); a selected spec is excluded from this push. Excluded versions are not pushed; the next time that spec changes, its then-current version is pushed as usual.
+- While a spec is in a waiting batch, it shows a **loading symbol**. Clicking it locks the spec, which takes it out of the batch (see Locking below).
 - After a successful push, each pushed spec shows a **check mark**.
 - Before each push the app checks the repo is still private. If it has been made public, syncing pauses with a plain message until it is private again or another repo is connected (owner's decision, 2026-11-25).
 - If GitHub can't be reached (offline, expired sign-in, repo removed), the specs show an **✗** and the sidebar footer says why in plain words. Commits wait in the library and are pushed when GitHub is reachable again, retrying with backoff. An expired or revoked sign-in asks the developer to sign in again.
 - Before each push, Spec Vault fetches the repo. Commits made elsewhere that touch no file Spec Vault manages (for example the developer adding a file on github.com) are kept, and the library builds on top of them. If an outside commit changed a file Spec Vault manages, it pauses and shows that file with one choice, "Use my Mac's version", which adds a new commit on top so nothing on GitHub is lost; the developer can also disconnect. It never force-pushes (builder's call).
 
-**Always local** (owner's decision):
-- Any spec can be flagged Always local from the viewer. Its versions never enter the library.
-- Flagged specs show a "Local only" tag in the sidebar, home page and viewer, and searching "local" (or the tag text) finds them. The home page search added after v1 matches this tag.
-- Flagging a spec that is already on GitHub removes it from the library in a new commit. Its earlier versions remain in the repo's history on GitHub; the app says so when the flag is set.
-- Unflagging pushes the current version in the next batch.
-- Flagging a spec while commits are still waiting to be pushed (for example while offline) removes that spec's waiting versions before the next push, so they never reach GitHub (builder's call, required by the anti-goals).
+**Locking a spec (Always local)** (owner's decision, 2026-11-25: one lock, which also replaces a separate per-push "leave out" choice):
+- **The status icon is the switch.** Each spec in the sidebar shows one status icon: a loading symbol (waiting to push), a check mark (on GitHub), an ✗ (couldn't push) or a lock (locked). Clicking a loading symbol, check mark or ✗ locks the spec; clicking a lock unlocks it. Several specs can be switched one after another while a batch counts down. The home page rows' icons work the same way, and the viewer has the same switch as an "Always local" checkbox (builder's call, for consistency).
+- A locked spec's versions never enter the library, and a waiting version is taken out of the batch.
+- Locked specs show the lock icon and a "Local only" tag in the sidebar, home page and viewer, and searching "local" (or the tag text) finds them. The home page search added after v1 matches this tag.
+- Locking a spec that is already on GitHub removes it from the library in a new commit. Its earlier versions remain in the repo's history on GitHub; the app says so when it is locked.
+- Unlocking a spec adds its current version to the next batch.
+- Locking a spec while commits are still waiting to be pushed (for example while offline) removes that spec's waiting versions before the next push, so they never reach GitHub (builder's call, required by the anti-goals).
 
 **Open on GitHub.** The viewer shows "Open on GitHub" for a spec that has been pushed. It opens the spec's file in the repo in the default browser. Hidden for Always-local specs and when no repo is connected.
 
 **Disconnecting** stops pushes and forgets the sign-in. The local vault and library stay; reconnecting to the same repo resumes.
+
+### Visual design
+
+The mockup for v2 is the Spec Vault v2 Mockups canvas (https://claude.ai/artifact/14ndTegy2MnqFxGLgJ24Dz, private to the owner until shared). It was reviewed and agreed by the owner on 2026-11-25. Where it and this document differ, this document wins. Its screens:
+
+1. **Home, synced:** the folder sidebar, the home list with status icons, "Also used by Devin" and "Local only" tags, and the sync footer.
+2. **Home, batch waiting to push:** a banner above the list ("Pushing 2 changes to GitHub in 42s · 1 locked", with **Push now**); clicking any status icon locks or unlocks that spec.
+3. **Viewer:** Copy, **Open on GitHub**, an "On GitHub · up to date" chip, the **Always local** checkbox (which hides Open on GitHub and explains that earlier versions stay in the repo's history), a "Files in this skill" list showing skipped binary files, and a check mark on each pushed version in the history panel.
+4. **Connect GitHub:** a four-step dialog (create a private repo, sign in with a code, give access to the repo, choose it) with "Use a token instead".
+5. **Continue this library on this Mac?:** the takeover dialog, showing where the library was last pushed from, when, and how many specs and versions it holds.
+6. **Sync paused:** the GitHub edit and the Mac's version side by side, with **Use my Mac's version** and Disconnect GitHub; the sidebar shows ✗ on affected specs and "Sync paused" in its footer.
+
+Look and feel follow v1: cream background (#f0eee6), paper panels (#fdfcf8), Newsreader serif for titles, system sans for everything else, clay accent (#d97757) for the unread dot and primary buttons (#b5562f, which keeps white text readable). Status colors: green check (#3f6b2a), clay loading symbol (#b5562f), red ✗ (#a2321a), grey lock (#4a4740). Every status icon is a real button with a label that says what clicking it does (for example "Waiting to push. Click to lock it to this Mac"), at least 28 px in the sidebar and 44 px on the home page.
 
 ### Safety and read-only
 
@@ -180,7 +200,7 @@ Names follow the source files. If two specs would land on the same path (two add
 
 ## Left to the builder
 
-- The visual design of the sync icons, the selection interaction for excluding specs (it must allow several at once), the sync status line and the connect flow, following v1's look.
+- Fine visual details beyond the Visual design section.
 - The generated library README's exact content and format.
 - Retry and backoff timing, and how sign-in refresh is handled.
 - Name sanitizing for library paths and the collision suffix.
