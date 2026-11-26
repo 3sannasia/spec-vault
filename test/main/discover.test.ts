@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeTmpDir, writeAt } from '../helpers/tmp';
-import { discover } from '../../src/main/sources/discover';
+import { discover, matchSpec } from '../../src/main/sources/discover';
 import { isRelevantPath } from '../../src/main/sources/toolPaths';
 import type { Root } from '../../src/shared/types';
 
@@ -135,6 +135,38 @@ describe('discover Devin and shared files', () => {
     const b = specs.find((s) => s.name === 'b')!;
     expect(a).toMatchObject({ tool: 'Devin', alsoUsedBy: [], libraryRel: 'skills/a/SKILL.md' });
     expect(b).toMatchObject({ tool: 'Codex', alsoUsedBy: ['Devin'], libraryRel: 'skills/b/SKILL.md' });
+  });
+});
+
+describe('library path collisions', () => {
+  const projectRoot = (p: string): Root => ({ path: p, scope: 'project', userAdded: true });
+
+  it('keeps only the earlier rule when two files share a library path', async () => {
+    const dir = await makeTmpDir();
+    await writeAt(dir, '.devin/global_rules.md', 'a');
+    await writeAt(dir, '.windsurf/global_rules.md', 'b');
+    const { specs } = await discover([projectRoot(dir)]);
+    expect(specs).toHaveLength(1);
+    expect(specs[0].sourcePath).toBe(path.join(dir, '.devin/global_rules.md'));
+  });
+
+  it('matchSpec returns null for the losing file only while the winner exists', async () => {
+    const dir = await makeTmpDir();
+    const lose = await writeAt(dir, '.windsurf/global_rules.md', 'b');
+    const win = await writeAt(dir, '.devin/global_rules.md', 'a');
+    const roots = [projectRoot(dir)];
+    expect(await matchSpec(roots, lose)).toBeNull();
+    expect(await matchSpec(roots, win)).not.toBeNull();
+    await fs.rm(win);
+    expect(await matchSpec(roots, lose)).toMatchObject({ libraryRel: 'global_rules.md' });
+  });
+
+  it('stores .devin/hooks.v1.json and .devin/config.json as two specs', async () => {
+    const dir = await makeTmpDir();
+    await writeAt(dir, '.devin/hooks.v1.json', '{}');
+    await writeAt(dir, '.devin/config.json', '{"hooks":{}}');
+    const { specs } = await discover([projectRoot(dir)]);
+    expect(specs.map((s) => s.libraryRel).sort()).toEqual(['config-hooks.json', 'hooks.json']);
   });
 });
 

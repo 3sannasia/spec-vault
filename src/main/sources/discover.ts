@@ -46,6 +46,8 @@ function foundSpec(root: Root, rule: SourceRule, sourcePath: string, resolvedPat
 export async function discover(roots: Root[]): Promise<{ specs: FoundSpec[]; unreachable: string[] }> {
   const specs = new Map<string, FoundSpec>();
   const unreachable: string[] = [];
+  /** earlier rules win when two files in one root map to the same library path */
+  const taken = new Set<string>();
 
   for (const root of roots) {
     try {
@@ -62,7 +64,11 @@ export async function discover(roots: Root[]): Promise<{ specs: FoundSpec[]; unr
           const resolvedPath = await fs.realpath(sourcePath);
           if (specs.has(resolvedPath)) continue;
           if (!(await fs.stat(resolvedPath)).isFile()) continue;
-          specs.set(resolvedPath, foundSpec(root, rule, sourcePath, resolvedPath));
+          const found = foundSpec(root, rule, sourcePath, resolvedPath);
+          const key = `${root.path}\0${found.tool}\0${found.libraryRel}`;
+          if (taken.has(key)) continue;
+          taken.add(key);
+          specs.set(resolvedPath, found);
         } catch {
           // ENOENT, EACCES, ELOOP: skip this file
         }
@@ -70,6 +76,23 @@ export async function discover(roots: Root[]): Promise<{ specs: FoundSpec[]; unr
     }
   }
   return { specs: [...specs.values()], unreachable };
+}
+
+/** True when an earlier rule (same root and tool) has an existing file with the same library path. */
+async function loses(root: Root, rule: SourceRule, found: FoundSpec): Promise<boolean> {
+  for (const earlier of rulesFor(root)) {
+    if (earlier === rule) return false;
+    if (earlier.tool !== rule.tool) continue;
+    for (const candidate of await expand(root.path, earlier.pattern)) {
+      if (libraryRelFor(earlier, root, candidate) !== found.libraryRel) continue;
+      try {
+        if ((await fs.stat(candidate)).isFile()) return true;
+      } catch {
+        // missing: not a winner
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -83,7 +106,9 @@ export async function matchSpec(roots: Root[], absPath: string): Promise<FoundSp
     try {
       const resolvedPath = await fs.realpath(absPath);
       if (!(await fs.stat(resolvedPath)).isFile()) return null;
-      return foundSpec(root, rule, absPath, resolvedPath);
+      const found = foundSpec(root, rule, absPath, resolvedPath);
+      if (await loses(root, rule, found)) return null;
+      return found;
     } catch {
       return null;
     }

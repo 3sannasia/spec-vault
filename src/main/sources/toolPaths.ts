@@ -49,7 +49,7 @@ export const RULES: SourceRule[] = [
   { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.windsurfrules', scope: 'project', library: '.windsurfrules' },
   { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.windsurf/global_rules.md', scope: 'project', library: 'global_rules.md' },
   { tool: 'Devin', type: 'hooks', format: 'json', pattern: '.devin/hooks.v1.json', scope: 'project', library: 'hooks.json' },
-  { tool: 'Devin', type: 'hooks', format: 'json', pattern: '.devin/config.json', scope: 'project', library: 'hooks.json', hooksOnly: true },
+  { tool: 'Devin', type: 'hooks', format: 'json', pattern: '.devin/config.json', scope: 'project', library: 'config-hooks.json', hooksOnly: true },
 ];
 
 /** The user-level root: SPEC_VAULT_HOME (dev/test override) or the real home. */

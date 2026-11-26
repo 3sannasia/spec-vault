@@ -24,7 +24,7 @@ const ROWS: Row[] = [
   ['.windsurf/global_rules.md', 'project', 'Devin', 'instruction', 'global_rules.md', []],
   ['.devin/global_rules.md', 'project', 'Devin', 'instruction', 'global_rules.md', []],
   ['.devin/hooks.v1.json', 'project', 'Devin', 'hooks', 'hooks.json', [], false],
-  ['.devin/config.json', 'project', 'Devin', 'hooks', 'hooks.json', [], true],
+  ['.devin/config.json', 'project', 'Devin', 'hooks', 'config-hooks.json', [], true],
   ['.agents/skills/deploy/SKILL.md', 'both', 'Codex', 'workflow', 'skills/deploy/SKILL.md', ['Devin']],
   ['.claude/CLAUDE.md', 'user', 'Claude Code', 'instruction', 'CLAUDE.md', ['Devin']],
   ['CLAUDE.md', 'project', 'Claude Code', 'instruction', 'CLAUDE.md', ['Devin']],
