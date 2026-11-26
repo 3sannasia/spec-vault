@@ -169,9 +169,13 @@ export class SyncEngine extends EventEmitter {
     if (this.watcher) await this.watcher.unwatch(rootPath);
     await this.enqueue(async () => {
       const changed: string[] = [];
+      // A spec's resolved path has every link followed, so compare it with the folders' real paths too.
+      const realRoots = await Promise.all(
+        this.roots.map(async (r) => ({ ...r, path: await fs.realpath(r.path).catch(() => r.path) })),
+      );
       for (const s of await this.vault.listSpecs()) {
         if (s.rootPath !== rootPath || s.sourceRemoved) continue;
-        const again = await matchSpec(this.roots, s.resolvedPath);
+        const again = (await matchSpec(this.roots, s.resolvedPath)) ?? (await matchSpec(realRoots, s.resolvedPath));
         if (again && again.id === s.id) continue;
         await this.vault.setSourceRemoved(s.id, true, this.now());
         changed.push(s.id);
