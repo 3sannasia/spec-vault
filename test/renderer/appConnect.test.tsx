@@ -110,7 +110,8 @@ describe('App connect wiring', () => {
     await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 2, locked: 0, lastPushAt: null });
     expect(screen.queryByText(/Pushing \d+ change/)).toBeNull();
     expect(screen.queryByRole('region', { name: 'Waiting to push' })).toBeNull();
-    expect(screen.getByText('Backing up…')).toBeTruthy();
+    // the sync tile and the footer
+    expect(screen.getAllByText('Backing up…')).toHaveLength(2);
   });
 
   it('See details shows the paused panel', async () => {
