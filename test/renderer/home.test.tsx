@@ -22,6 +22,8 @@ function spec(id: string, name: string, updatedAt: string, unread = false): Spec
     unread,
     alsoUsedBy: [],
     libraryRel: 'x.md',
+    files: [],
+    skipped: [],
   };
 }
 

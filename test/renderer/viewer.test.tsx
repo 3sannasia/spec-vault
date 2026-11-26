@@ -24,6 +24,8 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     unread: true,
     alsoUsedBy: [],
     libraryRel: 'reviewer.md',
+    files: [],
+    skipped: [],
     ...over,
   };
 }

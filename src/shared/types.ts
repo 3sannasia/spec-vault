@@ -2,6 +2,12 @@ export type ToolName = 'Claude Code' | 'Codex' | 'Cursor' | 'Devin';
 export type SpecType = 'workflow' | 'instruction' | 'subagent' | 'hooks';
 export type SpecFormat = 'markdown' | 'toml' | 'json';
 
+export interface SkippedFile {
+  /** POSIX path relative to the skill folder */
+  path: string;
+  reason: 'binary' | 'too-large';
+}
+
 export interface Root {
   path: string;
   scope: 'user' | 'project';
@@ -25,6 +31,8 @@ export interface FoundSpec {
   alsoUsedBy: ToolName[];
   /** library path below the tool slug, `*` filled in, e.g. skills/review/SKILL.md */
   libraryRel: string;
+  /** a skill folder: SKILL.md plus supporting files */
+  skill: boolean;
 }
 
 export interface StoredSpec {
@@ -45,6 +53,10 @@ export interface StoredSpec {
   alsoUsedBy: ToolName[];
   /** missing in v1 vaults: derive with libraryRelForStored */
   libraryRel: string;
+  /** supporting files kept for a skill, sorted relative paths; missing in v1 vaults: [] */
+  files: string[];
+  /** supporting files not kept; missing in v1 vaults: [] */
+  skipped: SkippedFile[];
 }
 
 export interface VersionInfo {

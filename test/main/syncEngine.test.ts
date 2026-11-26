@@ -110,6 +110,21 @@ describe('SyncEngine', () => {
     expect(ctx.readState.isUnread(after.id, after.contentHash)).toBe(true);
   });
 
+  it("editing a skill's supporting file saves a new version", async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const script = await writeAt(ctx.home, '.claude/skills/alpha/scripts/check.sh', 'echo 1\n');
+    await startWatching(ctx);
+    const before = (await byName(ctx.vault, 'alpha'))!;
+    expect(before.files).toEqual(['scripts/check.sh']);
+    expect(await versionCount(ctx.vault, before.id)).toBe(1);
+
+    await writeFile(script, 'echo 2\n');
+    await waitFor(async () => (await versionCount(ctx.vault, before.id)) === 2);
+    await sleep(300);
+    expect(await versionCount(ctx.vault, before.id)).toBe(2);
+  });
+
   it('a burst of writes makes one version', async () => {
     const ctx = await setup();
     const file = await writeAt(ctx.home, skill('alpha'), '# alpha\n');

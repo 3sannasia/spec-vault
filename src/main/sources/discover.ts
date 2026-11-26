@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FoundSpec, Root } from '../../shared/types';
-import { libraryRelFor, ruleFor, rulesFor, segmentMatches, specName, type SourceRule } from './toolPaths';
+import { libraryRelFor, ruleFor, rulesFor, segmentMatches, skillFileFor, specName, type SourceRule } from './toolPaths';
 
 /** Expand a rule pattern below root into existing file paths, walking only pattern segments. */
 async function expand(root: string, pattern: string): Promise<string[]> {
@@ -40,6 +40,7 @@ function foundSpec(root: Root, rule: SourceRule, sourcePath: string, resolvedPat
     hooksOnly: rule.hooksOnly === true,
     alsoUsedBy: rule.alsoUsedBy ?? [],
     libraryRel: libraryRelFor(rule, root, sourcePath),
+    skill: rule.skill === true,
   };
 }
 
@@ -101,12 +102,20 @@ async function loses(root: Root, rule: SourceRule, found: FoundSpec): Promise<bo
  */
 export async function matchSpec(roots: Root[], absPath: string): Promise<FoundSpec | null> {
   for (const root of roots) {
-    const rule = ruleFor(root, absPath);
-    if (!rule) continue;
+    let target = absPath;
+    let rule = ruleFor(root, target);
+    if (!rule) {
+      // A supporting file inside a skill folder belongs to that skill's SKILL.md.
+      const skillMd = skillFileFor(root, absPath);
+      if (!skillMd) continue;
+      target = skillMd;
+      rule = ruleFor(root, target);
+      if (!rule) continue;
+    }
     try {
-      const resolvedPath = await fs.realpath(absPath);
+      const resolvedPath = await fs.realpath(target);
       if (!(await fs.stat(resolvedPath)).isFile()) return null;
-      const found = foundSpec(root, rule, absPath, resolvedPath);
+      const found = foundSpec(root, rule, target, resolvedPath);
       if (await loses(root, rule, found)) continue;
       return found;
     } catch {

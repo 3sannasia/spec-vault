@@ -79,14 +79,31 @@ function relSegments(root: Root, absPath: string): string[] | null {
   return rel.split(path.sep);
 }
 
-/** True when absPath matches a rule or is an ancestor directory of a rule's pattern. */
+/** True when absPath matches a rule, is an ancestor directory of a rule's pattern, or is inside a skill folder. */
 export function isRelevantPath(root: Root, absPath: string): boolean {
   const segs = relSegments(root, absPath);
   if (!segs) return false;
   return rulesFor(root).some((rule) => {
     const pat = rule.pattern.split('/');
+    if (rule.skill && segs.length > pat.length) {
+      return pat.slice(0, -1).every((p, i) => segmentMatches(p, segs[i]));
+    }
     return segs.length <= pat.length && segs.every((s, i) => segmentMatches(pat[i], s));
   });
+}
+
+/** For a path strictly inside a skill folder (not its SKILL.md): the absolute path of that skill's SKILL.md. */
+export function skillFileFor(root: Root, absPath: string): string | null {
+  const segs = relSegments(root, absPath);
+  if (!segs) return null;
+  for (const rule of rulesFor(root)) {
+    if (!rule.skill) continue;
+    const pat = rule.pattern.split('/');
+    if (segs.length < pat.length) continue;
+    if (!pat.slice(0, -1).every((p, i) => segmentMatches(p, segs[i]))) continue;
+    return path.join(root.path, ...segs.slice(0, pat.length - 1), pat[pat.length - 1]);
+  }
+  return null;
 }
 
 /** The first rule (in RULES order) whose full pattern matches absPath below root, or null. */

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeTmpDir, writeAt } from '../helpers/tmp';
+import { mkdir, symlink, writeFile } from 'node:fs/promises';
 import { extract } from '../../src/main/sources/extract';
 import type { FoundSpec } from '../../src/shared/types';
 
@@ -17,6 +18,7 @@ const spec = (p: string, hooksOnly: boolean): FoundSpec => ({
   hooksOnly,
   alsoUsedBy: [],
   libraryRel: 'x',
+  skill: false,
 });
 
 describe('extract', () => {
@@ -31,6 +33,8 @@ describe('extract', () => {
     expect(r).toEqual({
       kind: 'ok',
       content: '{\n  "hooks": {\n    "PostToolUse": []\n  }\n}\n',
+      files: {},
+      skipped: [],
     });
   });
 
@@ -62,7 +66,7 @@ describe('extract', () => {
   it('markdown is kept as-is with LF line endings', async () => {
     const dir = await makeTmpDir();
     const p = await writeAt(dir, 'a.md', 'a\r\nb');
-    expect(await extract(spec(p, false))).toEqual({ kind: 'ok', content: 'a\nb' });
+    expect(await extract(spec(p, false))).toEqual({ kind: 'ok', content: 'a\nb', files: {}, skipped: [] });
   });
 
   it('other read errors are unreadable', async () => {
@@ -70,5 +74,55 @@ describe('extract', () => {
     const p = path.join(dir, 'dir.md');
     await fs.mkdir(p);
     expect((await extract(spec(p, false))).kind).toBe('unreadable');
+  });
+});
+
+const skillSpec = (p: string): FoundSpec => ({ ...spec(p, false), type: 'workflow', skill: true });
+
+describe('skill folder files', () => {
+  it('keeps text files, skips binary and large ones', async () => {
+    const dir = await makeTmpDir();
+    const p = await writeAt(dir, 'skills/s/SKILL.md', '# s\r\n');
+    await writeAt(dir, 'skills/s/scripts/check.sh', 'echo hi\r\n');
+    await writeAt(dir, 'skills/s/templates/a.md', 'A');
+    await writeFile(path.join(dir, 'skills/s/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]));
+    await writeFile(path.join(dir, 'skills/s/big.txt'), 'a'.repeat(1_048_577));
+    const r = await extract(skillSpec(p));
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    expect(r.content).toBe('# s\n');
+    expect(Object.keys(r.files).sort()).toEqual(['scripts/check.sh', 'templates/a.md']);
+    expect(r.files['scripts/check.sh']).toBe('echo hi\n');
+    expect(r.skipped).toEqual([
+      { path: 'big.txt', reason: 'too-large' },
+      { path: 'logo.png', reason: 'binary' },
+    ]);
+  });
+
+  it('non-skills have no files', async () => {
+    const dir = await makeTmpDir();
+    const p = await writeAt(dir, 'agents/a.md', 'x');
+    await writeAt(dir, 'agents/b.md', 'y');
+    expect(await extract(spec(p, false))).toEqual({ kind: 'ok', content: 'x', files: {}, skipped: [] });
+  });
+});
+
+describe('skill folder edge cases', () => {
+  it('does not follow symlink loops and handles deep folders', async () => {
+    const dir = await makeTmpDir();
+    const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
+    await symlink('.', path.join(dir, 'skills/s/loop'));
+    let rel = 'skills/s';
+    for (let i = 0; i < 40; i++) rel += `/d${i}`;
+    await writeAt(dir, `${rel}/deep.txt`, 'deep');
+    const start = Date.now();
+    const r = await extract(skillSpec(p));
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    const keys = Object.keys(r.files);
+    expect(keys).toHaveLength(1);
+    expect(keys[0].endsWith('/deep.txt')).toBe(true);
+    expect(keys.some((k) => k.startsWith('loop'))).toBe(false);
   });
 });

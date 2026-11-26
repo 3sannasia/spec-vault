@@ -20,6 +20,8 @@ function spec(id: string, name: string): SpecSummary {
     unread: false,
     alsoUsedBy: [],
     libraryRel: 'x.toml',
+    files: [],
+    skipped: [],
   };
 }
 

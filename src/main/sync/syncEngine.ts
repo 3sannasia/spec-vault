@@ -96,7 +96,7 @@ export class SyncEngine extends EventEmitter {
     this.watcher = chokidar.watch(watched, {
       ignoreInitial: true,
       followSymlinks: true,
-      depth: 4,
+      depth: 20,
       ignored: (p: string) => this.isIgnored(p),
     });
     this.watcher.on('add', (p: string) => this.schedule(p));
@@ -248,6 +248,11 @@ export class SyncEngine extends EventEmitter {
         if (!spec.sourcePath.startsWith(prefix)) continue;
         if (await this.processSpec(spec, byId.get(spec.id))) changed.push(spec.id);
       }
+      // A folder inside a skill folder: the skill itself changed.
+      const inner = await matchSpec(this.roots, p);
+      if (inner && !changed.includes(inner.id) && (await this.processSpec(inner, byId.get(inner.id)))) {
+        changed.push(inner.id);
+      }
       this.emitChanged(changed);
       return;
     }
@@ -335,7 +340,7 @@ export class SyncEngine extends EventEmitter {
     }
 
     const at = this.now();
-    const oid = await this.vault.save({ spec, content: result.content, at });
+    const oid = await this.vault.save({ spec, content: result.content, files: result.files, skipped: result.skipped, at });
     if (oid) {
       this.lastSavedAt = at.toISOString();
       this.saveError = null;
