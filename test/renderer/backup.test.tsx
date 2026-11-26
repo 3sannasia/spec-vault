@@ -235,6 +235,13 @@ describe('Backup view groups', () => {
     expect(api.setLocked).toHaveBeenCalledWith('lk', false);
   });
 
+  it('before the GitHub state is known, does not claim "Not backed up yet"', async () => {
+    await open([spec('a', { syncStatus: 'none' })], null);
+    const view = within(screen.getByTestId('side-scroll'));
+    expect(view.queryByText('Not backed up yet')).toBeNull();
+    expect(view.queryByRole('button', { name: 'Connect GitHub' })).toBeNull();
+  });
+
   it('when disconnected shows one line with Connect GitHub and no old controls', async () => {
     const onConnect = vi.fn();
     await mount([spec('a', { syncStatus: 'none' })], disconnected, { onConnect });
