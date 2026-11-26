@@ -121,7 +121,8 @@ Spec Vault
 ```
 
 - **Folders:** each tool, Projects and No longer in use is a top-level folder; each type (and each project) inside it is a subfolder. Clicking a folder row opens or closes it; a chevron shows which. Every folder row shows how many specs it holds, so a closed folder still says what's inside.
-- **Indent guides:** a thin vertical line runs down the left of each open folder's contents, so nesting is clear at a glance.
+- **Tool colors and logos** (owner's decision, 2026-11-25): each tool folder shows that tool's logo next to its name, and uses the tool's main brand color for its indent guide lines and its subfolder icons, so a developer can tell the tools apart at a glance. Projects and No longer in use use a neutral grey folder icon. Logos and colors come from each company's official brand assets and must follow their brand guidelines; the mockup uses colored placeholder badges (CC, Cx, Cu, Dv) and approximate colors.
+- **Indentation:** every level is clearly indented further right than the one above it: subfolders sit under their tool's name, and specs sit under their subfolder's name, each with its own guide line in the tool's color, so nesting is clear at a glance.
 - **Open or closed is remembered** between launches (builder's call). On first launch every folder is open except No longer in use.
 - **Status icon on each spec** (the lock switch described under GitHub sync): check mark, loading symbol, ✗ or lock, at the right of the row.
 - Empty tools and empty types are hidden. A spec whose file comes back returns to its normal folder. The home page stays as in v1 (all specs, newest first, with search) and shows the same status icons, which work as the same switch.
@@ -191,7 +192,7 @@ The mockup for v2 is the Spec Vault v2 Mockups canvas (https://claude.ai/artifac
 5. **Continue this library on this Mac?:** the takeover dialog, showing where the library was last pushed from, when, and how many specs and versions it holds.
 6. **Sync paused:** the GitHub edit and the Mac's version side by side, with **Use my Mac's version** and Disconnect GitHub; the sidebar shows ✗ on affected specs and "Sync paused" in its footer.
 
-Look and feel follow v1: cream background (#f0eee6), paper panels (#fdfcf8), Newsreader serif for titles, system sans for everything else, clay accent (#d97757) for the unread dot and primary buttons (#b5562f, which keeps white text readable). Status colors: green check (#3f6b2a), clay loading symbol (#b5562f), red ✗ (#a2321a), grey lock (#4a4740). Every status icon is a real button with a label that says what clicking it does (for example "Waiting to push. Click to lock it to this Mac"), at least 28 px in the sidebar and 44 px on the home page.
+Look and feel follow v1, plus each tool's brand color and logo in the sidebar (see Sidebar grouping): cream background (#f0eee6), paper panels (#fdfcf8), Newsreader serif for titles, system sans for everything else, clay accent (#d97757) for the unread dot and primary buttons (#b5562f, which keeps white text readable). Status colors: green check (#3f6b2a), clay loading symbol (#b5562f), red ✗ (#a2321a), grey lock (#4a4740). Every status icon is a real button with a label that says what clicking it does (for example "Waiting to push. Click to lock it to this Mac"), at least 28 px in the sidebar and 44 px on the home page.
 
 ### Safety and read-only
 
@@ -210,6 +211,7 @@ Look and feel follow v1: cream background (#f0eee6), paper panels (#fdfcf8), New
 ## Open items
 
 - **Owner:** register the Spec Vault GitHub App before release (permissions: repository Contents read and write, Metadata read; device flow enabled; "Expire user authorization tokens" off). Until then the token fallback is the only sign-in.
+- **Owner:** confirm Spec Vault may show the Claude Code, Codex, Cursor and Devin logos (each company's brand guidelines), and get the official logo files and colors. If a logo can't be used, that tool keeps a colored badge with its name.
 - Verify every Devin and legacy Windsurf path on a real install; Devin's docs are mid-transition from Windsurf.
 - Verify the Cursor commands path, still open from v1.
 - Confirm the exact Octokit calls for listing an installation's repos with a user token (`GET /user/installations/{installation_id}/repositories`) when planning.
