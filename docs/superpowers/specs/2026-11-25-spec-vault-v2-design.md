@@ -123,7 +123,7 @@ Spec Vault
 - **Folders:** each tool, Projects and No longer in use is a top-level folder; each type (and each project) inside it is a subfolder. Clicking a folder row opens or closes it; a chevron shows which. Every folder row shows how many specs it holds, so a closed folder still says what's inside.
 - **Tool colors and logos** (owner's decision, 2026-11-25): each tool folder shows that tool's logo next to its name, and uses the tool's main brand color for its indent guide lines and its subfolder icons, so a developer can tell the tools apart at a glance. Projects and No longer in use use a neutral grey folder icon. Logos and colors come from each company's official brand assets and must follow their brand guidelines; the mockup uses colored placeholder badges (CC, Cx, Cu, Dv) and approximate colors.
 - **Indentation:** every level is clearly indented further right than the one above it: subfolders sit under their tool's name, and specs sit under their subfolder's name, each with its own guide line in the tool's color, so nesting is clear at a glance.
-- **Open or closed is remembered** between launches (builder's call). On first launch every folder is open except No longer in use.
+- **Folders stay as the user left them** (owner's decision, 2026-11-25): each folder opens or closes exactly as the user last set it, and that is remembered across launches. On first launch every folder is open except No longer in use.
 - **Status icon on each spec** (the lock switch described under GitHub sync): check mark, loading symbol, ✗ or lock, at the right of the row.
 - Empty tools and empty types are hidden. A spec whose file comes back returns to its normal folder. The home page stays as in v1 (all specs, newest first, with search) and shows the same status icons, which work as the same switch.
 
@@ -183,7 +183,7 @@ Names follow the source files. If two specs would land on the same path (two add
 
 ### Visual design
 
-The mockup for v2 is the Spec Vault v2 Mockups canvas (https://claude.ai/artifact/14ndTegy2MnqFxGLgJ24Dz, private to the owner until shared). It was reviewed and agreed by the owner on 2026-11-25. Where it and this document differ, this document wins. Its screens:
+The agreed mockup for v2 is committed in [`docs/design/v2/`](../../design/v2/README.md) (owner's decision, 2026-11-25): one source file per screen, plus a README with the rules for building from it. It was exported from the Spec Vault v2 Mockups canvas (https://claude.ai/artifact/14ndTegy2MnqFxGLgJ24Dz, private to the owner until shared), which the owner reviewed and agreed on 2026-11-25. The files are a visual reference only: where they and this document differ, this document wins, and their sample data and canvas-specific markup are not part of the design. Its screens:
 
 1. **Home, synced:** the folder sidebar, the home list with status icons, "Also used by Devin" and "Local only" tags, and the sync footer.
 2. **Home, batch waiting to push:** a banner above the list ("Pushing 2 changes to GitHub in 42s · 1 locked", with **Push now**); clicking any status icon locks or unlocks that spec.
