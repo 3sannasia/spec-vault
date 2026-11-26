@@ -168,5 +168,35 @@ describe('library path collisions', () => {
     const { specs } = await discover([projectRoot(dir)]);
     expect(specs.map((s) => s.libraryRel).sort()).toEqual(['config-hooks.json', 'hooks.json']);
   });
-});
 
+  it.each([
+    ['skills/x/SKILL.md', '.devin/skills/x/SKILL.md', '.windsurf/skills/x/SKILL.md'],
+    ['workflows/w.md', '.devin/workflows/w.md', '.windsurf/workflows/w.md'],
+  ])('%s: .devin wins over .windsurf', async (lib, winRel, loseRel) => {
+    const dir = await makeTmpDir();
+    const lose = await writeAt(dir, loseRel, 'b');
+    const win = await writeAt(dir, winRel, 'a');
+    const roots = [projectRoot(dir)];
+    const { specs } = await discover(roots);
+    expect(specs.map((s) => s.sourcePath)).toEqual([win]);
+    expect(specs[0].libraryRel).toBe(lib);
+    expect(await matchSpec(roots, lose)).toBeNull();
+    expect(await matchSpec(roots, win)).not.toBeNull();
+  });
+
+  it('matchSpec tries later roots when the file loses in an earlier one, like discover', async () => {
+    const dir = await makeTmpDir();
+    const inner = path.join(dir, '.claude');
+    // In root `inner`, CLAUDE.md loses to .claude/CLAUDE.md; in root `dir` the same file wins.
+    await writeAt(inner, '.claude/CLAUDE.md', 'a');
+    const file = await writeAt(inner, 'CLAUDE.md', 'b');
+    const roots = [projectRoot(inner), projectRoot(dir)];
+    const { specs } = await discover(roots);
+    const fromDiscover = specs.find((s) => s.sourcePath === file)!;
+    expect(fromDiscover.rootPath).toBe(dir);
+    const matched = await matchSpec(roots, file);
+    expect(matched).not.toBeNull();
+    expect(matched!.rootPath).toBe(dir);
+    expect(matched!.id).toBe(fromDiscover.id);
+  });
+});

@@ -107,7 +107,7 @@ export async function matchSpec(roots: Root[], absPath: string): Promise<FoundSp
       const resolvedPath = await fs.realpath(absPath);
       if (!(await fs.stat(resolvedPath)).isFile()) return null;
       const found = foundSpec(root, rule, absPath, resolvedPath);
-      if (await loses(root, rule, found)) return null;
+      if (await loses(root, rule, found)) continue;
       return found;
     } catch {
       return null;
