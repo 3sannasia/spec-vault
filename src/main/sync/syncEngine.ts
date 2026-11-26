@@ -19,7 +19,6 @@ export interface SyncEngineOptions {
   now?: () => Date;
 }
 
-const unreachableProblem = (p: string) => `Can't reach ${p}. Versions saved so far are kept.`;
 const watcherProblem = (message: string) =>
   `Spec Vault stopped watching for changes: ${message}. Restart the app to resume.`;
 const saveProblem = (message: string) => `Spec Vault couldn't save versions: ${message}`;
@@ -80,13 +79,13 @@ export class SyncEngine extends EventEmitter {
   }
 
   status(): SyncStatus {
-    const problems = [...this.unreachable].map(unreachableProblem);
+    const problems: string[] = [];
     if (this.watcherError !== null) problems.push(watcherProblem(this.watcherError));
     const saveErrors = new Set(this.specErrors.values());
     if (this.saveError !== null) saveErrors.add(this.saveError);
     for (const message of saveErrors) problems.push(saveProblem(message));
     if (this.unreadableCount > 0) problems.push(unreadableProblem(this.unreadableCount));
-    return { state: this.state, problems, lastSavedAt: this.lastSavedAt };
+    return { state: this.state, problems, unreachable: [...this.unreachable].sort(), lastSavedAt: this.lastSavedAt };
   }
 
   async start(): Promise<void> {

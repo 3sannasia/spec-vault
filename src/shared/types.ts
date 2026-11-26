@@ -69,6 +69,8 @@ export interface SyncStatus {
   state: 'starting' | 'watching' | 'error';
   /** plain sentences shown in the UI banner */
   problems: string[];
+  /** added folders that can't be reached right now; the banner offers to remove each */
+  unreachable: string[];
   lastSavedAt: string | null;
 }
 

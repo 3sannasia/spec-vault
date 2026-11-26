@@ -259,8 +259,8 @@ describe('SyncEngine', () => {
     const specs = await vault.listSpecs();
     expect(specs).toHaveLength(2);
     for (const s of specs) expect(s.sourceRemoved).toBe(false);
-    expect(engine.status().problems).toHaveLength(1);
-    expect(engine.status().problems[0]).toBe(`Can't reach ${added}. Versions saved so far are kept.`);
+    expect(engine.status().problems).toEqual([]);
+    expect(engine.status().unreachable).toEqual([added]);
   });
 
   it('addRoot scans a new folder and then watches it', async () => {

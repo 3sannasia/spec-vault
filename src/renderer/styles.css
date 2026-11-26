@@ -471,6 +471,30 @@ button:focus-visible {
   padding: 10px 16px;
   font-size: 13px;
 }
+.banner-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.banner-row > span {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.banner-btn {
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-ink);
+  background: var(--paper);
+  border: 1px solid #ecc3b1;
+  border-radius: 14px;
+  padding: 4px 12px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.banner-btn:hover {
+  background: #fff;
+}
 .notice {
   display: flex;
   align-items: center;

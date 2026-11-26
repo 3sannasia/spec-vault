@@ -174,7 +174,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('getStatus', async (): Promise<SyncStatus> => {
     if (engine) return engine.status();
     const { vaultError } = await ready;
-    return { state: 'error', problems: vaultError ? [vaultError] : [], lastSavedAt: null };
+    return { state: 'error', problems: vaultError ? [vaultError] : [], unreachable: [], lastSavedAt: null };
   });
 
   handle('getOpenAtLogin', (): boolean => app.getLoginItemSettings().openAtLogin);
