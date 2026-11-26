@@ -52,7 +52,7 @@ describe('Home', () => {
     expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Newest', 'Middle', 'Oldest']);
   });
 
-  it('shows the unread spec name in bold with hidden text and no dot', () => {
+  it('[SB-13] shows the unread spec name in bold with hidden text and no dot', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
     expect(screen.queryByRole('img')).toBeNull();
     const hidden = screen.getAllByText(/changed since you last opened it/);
@@ -109,7 +109,7 @@ describe('Home', () => {
     expect(screen.getByText(/^No specs found yet\./)).toBeTruthy();
   });
 
-  it('searching "local" finds locked specs', () => {
+  it('[LOCK-09] searching "local" finds locked specs', () => {
     render(<Home specs={[...specs, lockedSpec]} onOpen={() => {}} />);
     const box = screen.getByRole('searchbox', { name: 'Search specs' });
     fireEvent.change(box, { target: { value: 'local' } });
@@ -119,7 +119,7 @@ describe('Home', () => {
     expect(screen.getByText('Local only')).toBeTruthy();
   });
 
-  it('home status switch locks a spec without opening it', async () => {
+  it('[SB-23][LOCK-02] home status switch locks a spec without opening it', async () => {
     const setLocked = vi.fn(async () => undefined);
     window.specVault = { setLocked, ...github } as never;
     const onOpen = vi.fn();
@@ -132,7 +132,7 @@ describe('Home', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
-  it('home status switch unlocks a locked spec and survives a rejection', async () => {
+  it('[SB-23] home status switch unlocks a locked spec and survives a rejection', async () => {
     const setLocked = vi.fn(async () => {
       throw new Error('nope');
     });

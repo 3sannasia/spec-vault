@@ -29,7 +29,7 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
 }
 
 describe('buildTree', () => {
-  it('groups by tool then type', () => {
+  it('[SB-01] groups by tool then type', () => {
     const tree = buildTree([
       spec('b', { tool: 'Codex', type: 'instruction' }),
       spec('z-review', { type: 'workflow' }),
@@ -47,7 +47,7 @@ describe('buildTree', () => {
     expect(cc.children[0].specs.map((s) => s.id)).toEqual(['a-review', 'z-review']);
   });
 
-  it('puts project specs under their project folder and removed specs last', () => {
+  it('[SB-01] puts project specs under their project folder and removed specs last', () => {
     const tree = buildTree([
       spec('u'),
       spec('p2', { scope: 'project', rootPath: '/work/my-app', name: 'b' }),
@@ -70,7 +70,7 @@ describe('buildTree', () => {
     expect(tree[0].children).toHaveLength(1);
   });
 
-  it('hides empty folders', () => {
+  it('[SB-04] hides empty folders', () => {
     expect(buildTree([])).toEqual([]);
     const tree = buildTree([spec('only', { tool: 'Cursor', type: 'hooks' })]);
     expect(tree.map((f) => f.key)).toEqual(['tool:Cursor']);
@@ -79,7 +79,7 @@ describe('buildTree', () => {
 });
 
 describe('buildBackupGroups', () => {
-  it('orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
+  it('[SB-16] orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
     const groups = buildBackupGroups([
       spec('ok1', { syncStatus: 'ok' }),
       spec('p', { syncStatus: 'pending' }),
@@ -94,7 +94,7 @@ describe('buildBackupGroups', () => {
     expect(buildBackupGroups([])).toEqual([]);
   });
 
-  it('splits each group into tool folders in tool order, then Projects', () => {
+  it('[SB-16] splits each group into tool folders in tool order, then Projects', () => {
     const groups = buildBackupGroups([
       spec('proj', { syncStatus: 'ok', scope: 'project', rootPath: '/w/p' }),
       spec('dev', { syncStatus: 'ok', tool: 'Devin' }),

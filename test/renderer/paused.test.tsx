@@ -32,7 +32,7 @@ const conflict: Paused = {
 };
 
 describe('SyncPausedPanel', () => {
-  it('conflict panel calls useMacVersion', async () => {
+  it('[BATCH-11] conflict panel calls useMacVersion', async () => {
     render(<SyncPausedPanel state={conflict} />);
     expect(screen.getByText('Someone changed review.md directly on GitHub.')).toBeTruthy();
     expect(screen.getByText('GH TEXT')).toBeTruthy();
@@ -41,14 +41,14 @@ describe('SyncPausedPanel', () => {
     expect(api.useMacVersion).toHaveBeenCalled();
   });
 
-  it('Disconnect GitHub calls disconnectGithub and shows a rejection', async () => {
+  it('[SET-03] Disconnect GitHub calls disconnectGithub and shows a rejection', async () => {
     api.disconnectGithub.mockRejectedValue(new Error('nope'));
     render(<SyncPausedPanel state={conflict} />);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Disconnect GitHub' })));
     expect(screen.getByRole('alert').textContent).toBe('nope');
   });
 
-  it('without a conflict it shows the message and only Disconnect', () => {
+  it('[SET-03] without a conflict it shows the message and only Disconnect', () => {
     render(<SyncPausedPanel state={{ ...conflict, reason: 'public', conflict: null, message: 'This repo is now public.' }} />);
     expect(screen.getByText('This repo is now public.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: "Use my Mac's version" })).toBeNull();

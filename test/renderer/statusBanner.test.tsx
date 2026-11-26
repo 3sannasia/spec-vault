@@ -14,7 +14,7 @@ const status = (problems: string[], unreachable: string[] = []): SyncStatus => (
 afterEach(cleanup);
 
 describe('StatusBanner', () => {
-  it('dismisses a message with its close button', () => {
+  it('[SB-12] dismisses a message with its close button', () => {
     render(<StatusBanner status={status(['Spec Vault couldn’t save versions: disk full'])} vaultError={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Spec Vault couldn’t save versions: disk full' }));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -29,7 +29,7 @@ describe('StatusBanner', () => {
     expect(removeFolder).not.toHaveBeenCalled();
   });
 
-  it('shows a dismissed message again only when it is new', () => {
+  it('[SB-12] shows a dismissed message again only when it is new', () => {
     const { rerender } = render(<StatusBanner status={status(['A failed.'])} vaultError={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss: A failed.' }));
     rerender(<StatusBanner status={status(['A failed.'])} vaultError={null} />);
@@ -39,7 +39,7 @@ describe('StatusBanner', () => {
     expect(screen.getByRole('alert').textContent).not.toContain('A failed.');
   });
 
-  it('shows a message again after it went away and came back', () => {
+  it('[SB-12] shows a message again after it went away and came back', () => {
     const { rerender } = render(<StatusBanner status={status(['A failed.'])} vaultError={null} />);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss: A failed.' }));
     rerender(<StatusBanner status={status([])} vaultError={null} />);
@@ -49,7 +49,7 @@ describe('StatusBanner', () => {
 });
 
 describe('StatusBanner layout', () => {
-  it('puts the close button first and a labelled "Remove folder" button with an icon after the message', () => {
+  it('[SB-11] puts the close button first and a labelled "Remove folder" button with an icon after the message', () => {
     window.specVault = { removeFolder: vi.fn(async () => ({ removed: true })) } as unknown as typeof window.specVault;
     render(<StatusBanner status={status([], ['/Users/me/Gone'])} vaultError={null} />);
     const row = screen.getByRole('alert').querySelector('.banner-row')!;

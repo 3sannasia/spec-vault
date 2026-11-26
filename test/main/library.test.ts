@@ -71,7 +71,7 @@ describe('Library', () => {
     expect(await again.head()).toBeNull();
   });
 
-  it('apply writes one commit per change with the change time', async () => {
+  it('[LIB-04] apply writes one commit per change with the change time', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     const one = await lib.apply(change({}, 'v1\n', 1), marker);
@@ -108,7 +108,7 @@ describe('Library', () => {
     expect(existsSync(path.join(dir, 'codex/skills/deploy/notes.md'))).toBe(false);
   });
 
-  it('apply moves a spec to no-longer-in-use when its source is removed', async () => {
+  it('[LIB-03] apply moves a spec to no-longer-in-use when its source is removed', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     await lib.apply(skill({}, 'skill\n', 1, { 'a.txt': 'a\n' }), marker);
@@ -127,7 +127,7 @@ describe('Library', () => {
     expect((await lib.readMarker())?.paths['deploy0000000000']).toBe('no-longer-in-use/codex/skills/deploy');
   });
 
-  it('gives two specs that land on the same path a suffix', async () => {
+  it('[LIB-02] gives two specs that land on the same path a suffix', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     const a = change({ id: 'a000000000000000', rootPath: '/one/my-app', sourcePath: '/one/my-app/CLAUDE.md', libraryRel: 'CLAUDE.md', name: 'CLAUDE.md', type: 'instruction' }, 'a\n', 1);
@@ -139,7 +139,7 @@ describe('Library', () => {
     expect((await lib.readMarker())?.projectNames).toEqual({ '/one/my-app': 'my-app', '/two/my-app': 'my-app-2' });
   });
 
-  it('reconcile removes a locked spec and keeps history', async () => {
+  it('[LOCK-06] reconcile removes a locked spec and keeps history', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     const review = change({}, 'v1\n', 1);
@@ -278,7 +278,7 @@ describe('Library', () => {
     expect(await lib.apply(change({}, 'v1\n', 1), fresh2)).not.toBeNull();
     expect(await log(dir)).toHaveLength(1);
   });
-  it('refuses to write through a symlinked folder inside the library', async () => {
+  it('[BATCH-09] refuses to write through a symlinked folder inside the library', async () => {
     const { dir, lib } = await fresh();
     const outside = await makeTmpDir();
     const marker = newMarker();

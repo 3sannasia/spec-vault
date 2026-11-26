@@ -106,7 +106,7 @@ describe('App', () => {
     expect(banner.textContent).toContain('Cannot read /fake/x.');
   });
 
-  it('offers to remove an added folder it cannot reach', async () => {
+  it('[SB-11] offers to remove an added folder it cannot reach', async () => {
     api.removeFolder = vi.fn(async () => ({ removed: true }));
     await boot();
     await act(async () => {
@@ -151,6 +151,33 @@ describe('App', () => {
     });
     expect(screen.queryByRole('heading', { name: 'Reviewer' })).toBeNull();
     expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
+  });
+
+  it('[SB-06] the sidebar opens at the saved width and saves a new width', async () => {
+    api.getSidebarWidth = vi.fn(async () => 330);
+    await boot();
+    const wrap = document.querySelector('.side-wrap') as HTMLElement;
+    expect(wrap.style.width).toBe('330px');
+    const sep = screen.getByRole('separator');
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(api.setSidebarWidth).toHaveBeenCalledWith(346);
+    expect(wrap.style.width).toBe('346px');
+  });
+
+  it('[SB-13] opening an unread spec makes its name regular again', async () => {
+    list = [{ ...spec('a', 'Reviewer'), unread: true }];
+    api.markOpened = vi.fn(async () => {
+      list = [spec('a', 'Reviewer')];
+    });
+    await boot();
+    const sideName = () => screen.getAllByText('Reviewer').find((el) => el.closest('nav'))!;
+    expect(sideName().style.fontWeight).toBe('700');
+    await act(async () => {
+      fireEvent.click(sideName());
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.markOpened).toHaveBeenCalledWith('a');
+    expect(sideName().style.fontWeight).toBe('');
   });
 
   async function clickAddFolder() {

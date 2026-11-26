@@ -83,7 +83,7 @@ describe('GithubApi', () => {
       expect(() => api.parseRepoUrl(bad)).toThrow();
   });
 
-  it('the token never appears in thrown errors', async () => {
+  it('[SAFE-01] the token never appears in thrown errors', async () => {
     const token = 'ghu_SECRET123';
     const o = {
       request: async () => {

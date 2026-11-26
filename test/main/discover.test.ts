@@ -4,6 +4,7 @@ import path from 'node:path';
 import { makeTmpDir, writeAt } from '../helpers/tmp';
 import { discover, matchSpec } from '../../src/main/sources/discover';
 import { isRelevantPath } from '../../src/main/sources/toolPaths';
+import { extract } from '../../src/main/sources/extract';
 import type { Root } from '../../src/shared/types';
 
 const userRoot = (p: string): Root => ({ path: p, scope: 'user', userAdded: false });
@@ -198,5 +199,93 @@ describe('library path collisions', () => {
     expect(matched).not.toBeNull();
     expect(matched!.rootPath).toBe(dir);
     expect(matched!.id).toBe(fromDiscover.id);
+  });
+});
+
+describe('Devin discovery scenarios', () => {
+  const projectRoot = (p: string): Root => ({ path: p, scope: 'project', userAdded: true });
+  const pick = (specs: Awaited<ReturnType<typeof discover>>['specs'], abs: string) => specs.find((s) => s.sourcePath === abs);
+
+  it('[DISC-01] a global Devin skill appears under Devin as a slash workflow', async () => {
+    const home = await makeTmpDir();
+    const f = await writeAt(home, '.config/devin/skills/notes/SKILL.md', '# notes');
+    const { specs } = await discover([userRoot(home)]);
+    expect(pick(specs, f)).toMatchObject({ tool: 'Devin', type: 'workflow', name: 'notes' });
+  });
+
+  it('[DISC-02] global Devin rules appear under Devin as instructions', async () => {
+    const home = await makeTmpDir();
+    const g = await writeAt(home, '.devin/global_rules.md', 'g');
+    const s = await writeAt(home, '.devin/rules/style.md', 's');
+    const { specs } = await discover([userRoot(home)]);
+    expect(pick(specs, g)).toMatchObject({ tool: 'Devin', type: 'instruction' });
+    expect(pick(specs, s)).toMatchObject({ tool: 'Devin', type: 'instruction', name: 'style' });
+  });
+
+  it('[DISC-03] a global Windsurf workflow appears under Devin as a slash workflow', async () => {
+    const home = await makeTmpDir();
+    const f = await writeAt(home, '.codeium/windsurf/global_workflows/deploy.md', 'd');
+    const { specs } = await discover([userRoot(home)]);
+    expect(pick(specs, f)).toMatchObject({ tool: 'Devin', type: 'workflow', name: 'deploy' });
+  });
+
+  it('[DISC-04] the Devin config.json is one hooks spec holding only the hooks section', async () => {
+    const home = await makeTmpDir();
+    const f = await writeAt(home, '.config/devin/config.json', JSON.stringify({ model: 'x', theme: 'dark', hooks: { pre: [{ command: 'echo' }] } }));
+    const { specs } = await discover([userRoot(home)]);
+    const hooks = specs.filter((s) => s.tool === 'Devin' && s.type === 'hooks');
+    expect(hooks).toHaveLength(1);
+    expect(hooks[0].sourcePath).toBe(f);
+    const r = await extract(hooks[0]);
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    expect(JSON.parse(r.content)).toEqual({ hooks: { pre: [{ command: 'echo' }] } });
+  });
+
+  it('[DISC-05] Devin files in an added project folder appear in that project with their types', async () => {
+    const base = await makeTmpDir();
+    const proj = path.join(base, 'my-app');
+    const files = {
+      skill: await writeAt(proj, '.devin/skills/s/SKILL.md', 's'),
+      rule: await writeAt(proj, '.devin/rules/r.md', 'r'),
+      workflow: await writeAt(proj, '.devin/workflows/w.md', 'w'),
+      hooksV1: await writeAt(proj, '.devin/hooks.v1.json', '{"pre":[]}'),
+      config: await writeAt(proj, '.devin/config.json', '{"hooks":{},"model":"x"}'),
+    };
+    const { specs } = await discover([projectRoot(proj)]);
+    const want: Record<keyof typeof files, string> = { skill: 'workflow', rule: 'instruction', workflow: 'workflow', hooksV1: 'hooks', config: 'hooks' };
+    for (const [k, abs] of Object.entries(files)) {
+      expect(pick(specs, abs), k).toMatchObject({ tool: 'Devin', type: want[k as keyof typeof files], rootPath: proj });
+    }
+    expect(specs).toHaveLength(5);
+  });
+
+  it('[DISC-06] older Windsurf locations in a project are found as Devin specs', async () => {
+    const base = await makeTmpDir();
+    const proj = path.join(base, 'old-app');
+    const files = [
+      await writeAt(proj, '.windsurf/skills/s/SKILL.md', 's'),
+      await writeAt(proj, '.windsurf/rules/r.md', 'r'),
+      await writeAt(proj, '.windsurf/workflows/w.md', 'w'),
+      await writeAt(proj, '.windsurfrules', 'x'),
+      await writeAt(proj, '.windsurf/global_rules.md', 'g'),
+    ];
+    const { specs } = await discover([projectRoot(proj)]);
+    for (const abs of files) expect(pick(specs, abs), abs).toMatchObject({ tool: 'Devin', rootPath: proj });
+    expect(specs).toHaveLength(5);
+  });
+
+  it('[DISC-07] shared files appear once, under the owning tool, also used by Devin', async () => {
+    const home = await makeTmpDir();
+    const skill = await writeAt(home, '.agents/skills/deploy/SKILL.md', 'd');
+    const proj = path.join(await makeTmpDir(), 'my-app');
+    const claude = await writeAt(proj, 'CLAUDE.md', 'c');
+    const agents = await writeAt(proj, 'AGENTS.md', 'a');
+    const { specs } = await discover([userRoot(home), projectRoot(proj)]);
+    expect(specs).toHaveLength(3);
+    expect(pick(specs, skill)).toMatchObject({ tool: 'Codex', alsoUsedBy: ['Devin'] });
+    expect(pick(specs, claude)).toMatchObject({ tool: 'Claude Code', alsoUsedBy: ['Devin'] });
+    expect(pick(specs, agents)).toMatchObject({ tool: 'Codex', alsoUsedBy: ['Devin'] });
+    expect(specs.some((s) => s.tool === 'Devin')).toBe(false);
   });
 });

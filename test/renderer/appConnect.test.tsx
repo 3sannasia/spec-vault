@@ -88,7 +88,7 @@ describe('App connect wiring', () => {
     expect(api.beginDeviceSignIn).not.toHaveBeenCalled();
   });
 
-  it('shows the takeover dialog when asked to confirm, and closes when connected', async () => {
+  it('[CONN-07] shows the takeover dialog when asked to confirm, and closes when connected', async () => {
     await boot();
     fireEvent.click(screen.getByRole('button', { name: 'Connect GitHub' }));
     await setState({ kind: 'confirm-takeover', repo: 'you/lib', macName: 'Old Mac', lastPushAt: null, specCount: 2, versionCount: 5 });
@@ -105,7 +105,7 @@ describe('App connect wiring', () => {
     expect(screen.getByRole('alert').textContent).toBe('Token expired');
   });
 
-  it('shows no countdown banner above the pages while waiting', async () => {
+  it('[SB-20] shows no countdown banner above the pages while waiting', async () => {
     await boot();
     await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 2, locked: 0, lastPushAt: null });
     expect(screen.queryByText(/Pushing \d+ change/)).toBeNull();
@@ -131,7 +131,7 @@ describe('App connect wiring', () => {
     expect(screen.getByText('Now public.')).toBeTruthy();
   });
 
-  it('a conflict opens the panel by itself on Home and on a spec page; dismiss then See details reopens', async () => {
+  it('[BATCH-11] a conflict opens the panel by itself on Home and on a spec page; dismiss then See details reopens', async () => {
     await boot();
     await setState(conflictState);
     expect(screen.getByRole('button', { name: "Use my Mac's version" })).toBeTruthy();
@@ -150,7 +150,7 @@ describe('App connect wiring', () => {
   it.each<[string, GithubState]>([
     ['idle', { kind: 'idle', repo: 'you/lib', lastPushAt: null }],
     ['error', { kind: 'error', repo: 'you/lib', message: 'x', signInAgain: false, retryAt: null, lastPushAt: null }],
-  ])('GitHub settings offers Disconnect (after a confirm) from %s', async (_name, state) => {
+  ])('[SET-01] GitHub settings offers Disconnect (after a confirm) from %s', async (_name, state) => {
     await boot();
     await setState(state);
     expect(screen.queryByRole('button', { name: 'GitHub settings' })).toBeTruthy();
@@ -166,6 +166,14 @@ describe('App connect wiring', () => {
     });
     expect(api.disconnectGithub).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('[SET-01] GitHub settings names the connected repo', async () => {
+    await boot();
+    await setState({ kind: 'idle', repo: 'you/lib', lastPushAt: null });
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
+    const dlg = screen.getByRole('dialog', { name: 'GitHub backup' });
+    expect(dlg.textContent).toContain('Backing up to you/lib.');
   });
 
   it('no GitHub settings control while disconnected', async () => {

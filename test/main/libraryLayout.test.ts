@@ -90,7 +90,7 @@ describe('assignPath', () => {
       'no-longer-in-use/claude-code/commands/review.md',
     );
   });
-  it('treats names that differ only in case as the same (APFS)', () => {
+  it('[LIB-02] treats names that differ only in case as the same (APFS)', () => {
     const names: Record<string, string> = {};
     const a = basePath(meta({ id: 'a', rootPath: '/a/MyApp', sourcePath: '/a/MyApp/CLAUDE.md', libraryRel: 'CLAUDE.md' }), USER, names);
     const b = basePath(meta({ id: 'b', rootPath: '/b/myapp', sourcePath: '/b/myapp/CLAUDE.md', libraryRel: 'CLAUDE.md' }), USER, names);

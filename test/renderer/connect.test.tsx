@@ -25,7 +25,7 @@ afterEach(cleanup);
 const signingIn: GithubState = { kind: 'signing-in', userCode: 'WDJB-MJHT', verificationUri: 'https://github.com/login/device' };
 
 describe('ConnectDialog', () => {
-  it('device code shows and copies', async () => {
+  it('[CONN-01] device code shows and copies', async () => {
     render(<ConnectDialog state={signingIn} onClose={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'Back up your library to GitHub' })).toBeTruthy();
     expect(screen.getByText('WDJB-MJHT')).toBeTruthy();
@@ -55,7 +55,7 @@ describe('ConnectDialog', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('needs-install offers Give access and I\'ve done this', () => {
+  it('[CONN-03] needs-install offers Give access and I\'ve done this', () => {
     render(<ConnectDialog state={{ kind: 'needs-install', installUrl: 'x' }} onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Give access' }));
     expect(api.openExternalGithub).toHaveBeenCalledWith('install');
@@ -63,7 +63,7 @@ describe('ConnectDialog', () => {
     expect(api.installDone).toHaveBeenCalled();
   });
 
-  it('refusal message shows in the repo step and a repo can be chosen', () => {
+  it('[CONN-04][CONN-10] refusal message shows in the repo step and a repo can be chosen', () => {
     const state: GithubState = {
       kind: 'choose-repo',
       repos: [
@@ -79,7 +79,7 @@ describe('ConnectDialog', () => {
     expect(api.chooseRepo).toHaveBeenCalledWith('you/b');
   });
 
-  it('token form validates and calls useToken', async () => {
+  it('[CONN-02] token form validates and calls useToken', async () => {
     render(<ConnectDialog state={{ kind: 'disconnected', deviceSignIn: true }} onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Use a token instead' }));
     fireEvent.click(screen.getByRole('button', { name: 'Connect with token' }));
@@ -110,7 +110,7 @@ describe('ConnectDialog', () => {
     expect(screen.getByLabelText('Access token')).toBeTruthy();
   });
 
-  it('starts sign-in from the disconnected step', async () => {
+  it('[CONN-01] starts sign-in from the disconnected step', async () => {
     render(<ConnectDialog state={{ kind: 'disconnected', deviceSignIn: true }} onClose={() => {}} />);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Sign in to GitHub' })));
     expect(api.beginDeviceSignIn).toHaveBeenCalled();
@@ -127,7 +127,7 @@ describe('ContinueDialog', () => {
     versionCount: 312,
   } as const;
 
-  it('continue dialog confirms takeover', async () => {
+  it('[CONN-07] continue dialog confirms takeover', async () => {
     render(<ContinueDialog state={state} onClose={() => {}} />);
     expect(screen.getByRole('dialog', { name: 'Continue this library on this Mac?' })).toBeTruthy();
     expect(screen.getByText('Old MacBook')).toBeTruthy();
@@ -137,7 +137,7 @@ describe('ContinueDialog', () => {
     expect(api.confirmTakeover).toHaveBeenCalled();
   });
 
-  it('Choose another repo leaves the flow', async () => {
+  it('[CONN-07] Choose another repo leaves the flow', async () => {
     render(<ContinueDialog state={state} onClose={() => {}} />);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Choose another repo' })));
     expect(api.cancelConnect).toHaveBeenCalled();
@@ -148,5 +148,24 @@ describe('ContinueDialog', () => {
     render(<ContinueDialog state={state} onClose={() => {}} />);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Continue on this Mac' })));
     expect(screen.getByRole('alert').textContent).toBe('Download failed');
+  });
+});
+
+describe('ContinueDialog scenarios', () => {
+  it('[CONN-07] shows where and when the library was last pushed', () => {
+    const lastPushAt = '2026-11-21T18:02:00.000Z';
+    render(
+      <ContinueDialog
+        state={{ kind: 'confirm-takeover', repo: 'you/lib', macName: 'Old MacBook', lastPushAt, specCount: 4, versionCount: 9 }}
+        onClose={() => {}}
+      />,
+    );
+    const fact = (term: string) => screen.getByText(term).nextElementSibling!.textContent;
+    expect(fact('Last pushed from')).toBe('Old MacBook');
+    const expected = new Date(lastPushAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    expect(fact('Last push')).toBe(expected);
+    expect(fact('Last push')).toContain('Nov');
+    expect(fact('Specs in the library')).toBe('4');
+    expect(fact('Versions')).toBe('9');
   });
 });

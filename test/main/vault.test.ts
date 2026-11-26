@@ -287,6 +287,34 @@ describe('Vault', () => {
     expect(await vault.save({ spec: s, content: 'hello', files: {}, skipped: [], at: at(2) })).toBeNull();
     expect((await log(dir)).length).toBe(before);
   });
+  it('[DISC-13] a v1 skill gets its supporting files in its next version and earlier versions stay as they were', async () => {
+    const { dir, vault } = await fresh();
+    const s = spec(10);
+    const v1 = (await vault.save({ spec: s, content: '# skill', at: at(1) }))!;
+    const metaPath = path.join(dir, 'specs', s.id, 'meta.json');
+    const meta = JSON.parse(await readFile(metaPath, 'utf8'));
+    delete meta.files;
+    delete meta.skipped;
+    delete meta.alsoUsedBy;
+    delete meta.libraryRel;
+    await writeFile(metaPath, JSON.stringify(meta));
+    await git.add({ fs, dir, filepath: `specs/${s.id}/meta.json` });
+    const v1Head = await git.commit({ fs, dir, message: 'v1 meta', author: { name: 'x', email: 'x@x' } });
+    const oldTree = await filesAt(dir, v1Head);
+
+    const v2 = await vault.save({ spec: s, content: '# skill', files: { 'scripts/run.sh': 'echo hi' }, at: at(2) });
+    expect(v2).not.toBeNull();
+    const versions = await vault.listVersions(s.id); // newest first; the middle one is the v1-style record commit
+    expect(versions[0].oid).toBe(v2);
+    expect(versions.at(-1)!.oid).toBe(v1);
+    expect(await filesAt(dir, v2!)).toContain(`specs/${s.id}/files/scripts/run.sh`);
+    expect(await filesAt(dir, v1Head)).toEqual(oldTree);
+    expect(oldTree.some((f) => f.includes('/files/'))).toBe(false);
+    expect(await vault.readVersion(s.id, v1)).toBe('# skill');
+    const [cur] = await vault.currentVersions();
+    expect(cur.files).toEqual({ 'scripts/run.sh': 'echo hi' });
+  });
+
   describe('history for replay', () => {
     async function seeded() {
       const { dir, vault } = await fresh();

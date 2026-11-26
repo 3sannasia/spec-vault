@@ -75,7 +75,7 @@ async function setup(opts: { private?: boolean } = {}) {
     encrypt: async (s) => Buffer.from(s),
     decrypt: async (b) => b.toString(),
   });
-  const repo = { private: opts.private ?? true };
+  const repo = { private: opts.private ?? true, installed: true };
   const info = (): RepoInfo => ({
     fullName: `me/${name}`,
     private: repo.private,
@@ -88,7 +88,7 @@ async function setup(opts: { private?: boolean } = {}) {
       return info();
     },
     listReachableRepos: async () => [info()],
-    hasInstallation: async () => true,
+    hasInstallation: async () => repo.installed,
     parseRepoUrl: (u: string) => u.replace(/^https:\/\/github\.com\//, '').replace(/\.git$/, ''),
   });
   const sync = new GithubSync({
@@ -154,7 +154,7 @@ const touchesSpec = (r: Awaited<ReturnType<typeof remote>>, id: string) =>
   r.log.some((c) => c.commit.message.includes(`spec: ${id}`));
 
 describe('GithubSync', () => {
-  it('first change starts a 60s batch and pushes once', async () => {
+  it('[BATCH-01] first change starts a 60s batch and pushes once', async () => {
     const env = await setup();
     await env.connect();
     expect(env.sync.state()).toMatchObject({ kind: 'idle', repo: `me/${env.name}` });
@@ -193,7 +193,7 @@ describe('GithubSync', () => {
     expect(env.sync.githubUrlFor(meta)).toBe(`https://github.com/me/${env.name}/blob/main/${fileOf(A)}`);
   });
 
-  it('first connect pushes full history', async () => {
+  it('[CONN-02] first connect pushes full history', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.save(B, 'b1');
@@ -213,7 +213,7 @@ describe('GithubSync', () => {
     expect(await env.tokens.load()).toBe(GOOD);
   });
 
-  it('lock removes a pushed spec in a new commit and history keeps it', async () => {
+  it('[LOCK-06] lock removes a pushed spec in a new commit and history keeps it', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.save(B, 'b1');
@@ -232,7 +232,7 @@ describe('GithubSync', () => {
     expect(env.sync.githubUrlFor(metas.find((m) => m.id === A.id)!)).toBeNull();
   });
 
-  it('lock while offline drops waiting versions', async () => {
+  it('[LOCK-08][BATCH-05] lock while offline drops waiting versions', async () => {
     const env = await setup();
     await env.save(B, 'b1');
     await env.connect();
@@ -258,7 +258,7 @@ describe('GithubSync', () => {
     expect(env.settings.github?.lastPushedVaultOid).toBe(await env.vault.headOid());
   });
 
-  it('network failures retry on the 30s, 60s, 300s schedule', async () => {
+  it('[BATCH-05] network failures retry on the 30s, 60s, 300s schedule', async () => {
     const env = await setup();
     await env.connect();
     server.setDown(true);
@@ -278,7 +278,7 @@ describe('GithubSync', () => {
     expect(touchesSpec(await remote(env), A.id)).toBe(true);
   });
 
-  it('unlock adds the current version to the next batch', async () => {
+  it('[LOCK-07] unlock adds the current version to the next batch', async () => {
     const env = await setup();
     await env.settings.setLocked(A.id, true);
     await env.save(A, 'a1');
@@ -299,7 +299,7 @@ describe('GithubSync', () => {
     expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe('ok');
   });
 
-  it('rejected push refetches and retries', async () => {
+  it('[BATCH-07] rejected push refetches and retries', async () => {
     const env = await setup();
     await env.save(B, 'b1');
     await env.connect();
@@ -319,7 +319,7 @@ describe('GithubSync', () => {
     expect(await git.isDescendent({ fs, dir: r.dir, oid: r.head!, ancestor: outside, depth: -1 })).toBe(true);
   });
 
-  it('a second rejection stops with the branch protection message and no retry', async () => {
+  it('[BATCH-07] a second rejection stops with the branch protection message and no retry', async () => {
     const env = await setup();
     await env.connect();
     let busy = false;
@@ -344,7 +344,7 @@ describe('GithubSync', () => {
     expect(server.pushes()).toBe(pushes);
   });
 
-  it('a push declined by a branch protection hook stops with the protection message and no retry', async () => {
+  it('[BATCH-07] a push declined by a branch protection hook stops with the protection message and no retry', async () => {
     const env = await setup();
     await env.connect();
     const hook = path.join(root, `${env.name}.git`, 'hooks', 'pre-receive');
@@ -369,7 +369,7 @@ describe('GithubSync', () => {
     }
   });
 
-  it('edit on GitHub to a managed file pauses with conflict info', async () => {
+  it('[BATCH-11] edit on GitHub to a managed file pauses with conflict info', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.connect();
@@ -388,7 +388,7 @@ describe('GithubSync', () => {
     expect(await (await remote(env)).read(fileOf(A))).toBe('edited on github');
   });
 
-  it('useMacVersion adds a commit on top and resumes', async () => {
+  it('[BATCH-11] useMacVersion adds a commit on top and resumes', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.connect();
@@ -403,7 +403,7 @@ describe('GithubSync', () => {
     expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe('ok');
   });
 
-  it('repo made public pauses', async () => {
+  it('[BATCH-04] repo made public pauses', async () => {
     const env = await setup();
     await env.connect();
     env.repo.private = false;
@@ -423,7 +423,7 @@ describe('GithubSync', () => {
     expect(touchesSpec(await remote(env), A.id)).toBe(true);
   });
 
-  it('a symlink added on GitHub pauses as unsafe and nothing is written outside the library', async () => {
+  it('[BATCH-09] a symlink added on GitHub pauses as unsafe and nothing is written outside the library', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.connect();
@@ -453,7 +453,7 @@ describe('GithubSync', () => {
     expect(r.messages[0]).toBe('Add link'); // nothing pushed on top
   });
 
-  it("another Mac's marker pauses taken-over", async () => {
+  it("[CONN-08] another Mac's marker pauses taken-over", async () => {
     const env = await setup();
     await env.connect();
     const r0 = await remote(env);
@@ -470,7 +470,7 @@ describe('GithubSync', () => {
     expect(server.pushes()).toBe(pushes);
   });
 
-  it('auth failure keeps waiting versions', async () => {
+  it('[BATCH-06] auth failure keeps waiting versions', async () => {
     const env = await setup();
     await env.connect();
     validToken = 'ghp_newTOKEN456';
@@ -526,7 +526,7 @@ describe('GithubSync', () => {
     expect(await (await remote(env)).read(fileOf(A))).toBe('edited on github');
   });
 
-  it('reconnecting with no outside edits resumes and pushes normally', async () => {
+  it('[CONN-06][CONN-12] reconnecting with no outside edits resumes and pushes normally', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.connect();
@@ -540,7 +540,7 @@ describe('GithubSync', () => {
     expect(r.messages.filter((m) => m.startsWith('Added alpha'))).toHaveLength(1);
   });
 
-  it('takeover replays this Mac history on top', async () => {
+  it('[CONN-07] takeover replays this Mac history on top', async () => {
     const env = await setup();
     // Another Mac's library, already on GitHub.
     const otherDir = path.join(await makeTmpDir(), 'lib');
@@ -582,7 +582,7 @@ describe('GithubSync', () => {
     expect((JSON.parse(await r.read(LIBRARY_MARKER)) as LibraryMarker).macId).toBe(env.settings.macId);
   });
 
-  it('disconnect stops pushes and forgets the token', async () => {
+  it('[SET-02] disconnect stops pushes and forgets the token', async () => {
     const env = await setup();
     await env.save(B, 'b1');
     await env.connect();
@@ -630,7 +630,7 @@ describe('GithubSync', () => {
     expect(await status()).toEqual({ [A.id]: 'none', [B.id]: 'local' });
   });
 
-  it('removingFor: a locked spec still on GitHub is marked as being removed, others are not', async () => {
+  it('[LOCK-06] removingFor: a locked spec still on GitHub is marked as being removed, others are not', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.save(B, 'b1');
@@ -648,7 +648,7 @@ describe('GithubSync', () => {
     expect(await removing()).toEqual([]);
   });
 
-  it('a spec locked while disconnected shows local and stays out of the first upload', async () => {
+  it('[LOCK-05] a spec locked while disconnected shows local and stays out of the first upload', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.save(B, 'b1');
@@ -669,7 +669,7 @@ describe('GithubSync', () => {
     expect(r.log.some((c) => c.commit.message.includes(B.id) || c.commit.message.includes('beta'))).toBe(false);
   });
 
-  it('a failed refresh shows an error and schedules the batch after the retry', async () => {
+  it('[BATCH-08] a failed refresh shows an error and schedules the batch after the retry', async () => {
     const env = await setup();
     await env.connect();
     await env.save(A, 'a1');
@@ -687,7 +687,7 @@ describe('GithubSync', () => {
     expect(env.sync.state()).toMatchObject({ kind: 'waiting', count: 1 });
   });
 
-  it('device sign-in walks through choosing a repo', async () => {
+  it('[CONN-01][CONN-04][CONN-10] device sign-in walks through choosing a repo', async () => {
     const env = await setup();
     await env.sync.start();
     expect(env.sync.state().kind).toBe('disconnected');
@@ -733,5 +733,306 @@ describe('GithubSync', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await again.settled();
     expect(touchesSpec(await remote(env), A.id)).toBe(true);
+  });
+});
+
+describe('GithubSync scenarios', () => {
+  /** Pushes a commit to the remote built from the given tree entries on top of its head. */
+  async function outsideTree(env: Env, edit: (entries: Awaited<ReturnType<typeof git.readTree>>['tree']) => typeof entries, message: string) {
+    const dir = await makeTmpDir();
+    await git.init({ fs, dir, defaultBranch: 'main' });
+    const head = (await fetchRemote(dir, env.info().cloneUrl, GOOD))!;
+    const { tree } = await git.readTree({ fs, dir, oid: head });
+    const newTree = await git.writeTree({ fs, dir, tree: edit(tree) });
+    const when = { ...AUTHOR, timestamp: Math.floor(Date.now() / 1000), timezoneOffset: 0 };
+    const oid = await git.writeCommit({ fs, dir, commit: { message: `${message}\n`, tree: newTree, parent: [head], author: when, committer: when } });
+    await git.writeRef({ fs, dir, ref: 'refs/heads/main', value: oid, force: true });
+    await pushRemote(dir, env.info().cloneUrl, GOOD);
+    return oid;
+  }
+
+  it('[CONN-03] without the App installed, it waits on the install page and continues once access is given', async () => {
+    const env = await setup();
+    env.repo.installed = false;
+    await env.sync.start();
+    await env.sync.beginDeviceSignIn();
+    expect(env.sync.state()).toEqual({ kind: 'needs-install', installUrl: expect.stringContaining('github.com/apps/') });
+    await env.sync.installDone();
+    expect(env.sync.state().kind).toBe('needs-install');
+    env.repo.installed = true;
+    await env.sync.installDone();
+    expect(env.sync.state()).toEqual({ kind: 'choose-repo', repos: [{ fullName: `me/${env.name}`, private: true }], error: null });
+  });
+
+  it('[CONN-05] an empty private repo becomes this Mac\'s library with a marker holding this Mac\'s ID', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    const m = JSON.parse(await r.read(LIBRARY_MARKER)) as LibraryMarker;
+    expect(m.macId).toBe(env.settings.macId);
+    expect(m.macName).toBe('This Mac');
+    expect(env.settings.github?.repo).toBe(`me/${env.name}`);
+  });
+
+  it('[CONN-11] the first push holds one commit per version in date order and none for a locked spec', async () => {
+    const env = await setup();
+    const C = found('gamma');
+    await env.settings.setLocked(C.id, true);
+    await env.save(A, 'a1');
+    await env.save(C, 'c1');
+    await env.save(B, 'b1');
+    await env.save(A, 'a2');
+    await env.save(C, 'c2');
+    await env.save(B, 'b2');
+    await env.connect();
+    const r = await remote(env);
+    expect(r.messages).toEqual([
+      'Update library index',
+      'Updated beta (Claude Code)',
+      'Updated alpha (Claude Code)',
+      'Added beta (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    const times = r.log.slice(1).map((c) => c.commit.author.timestamp).reverse();
+    expect(times).toEqual([...times].sort((x, y) => x - y));
+    expect(new Set(times).size).toBe(4);
+    expect(touchesSpec(r, C.id)).toBe(false);
+    for (const c of r.log) expect(await r.files(c.oid)).not.toContain(fileOf(C));
+  });
+
+  it('[BATCH-03] back up now pushes a waiting batch at once', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    expect(env.sync.state().kind).toBe('waiting');
+    const pushes = server.pushes();
+    await env.sync.pushNow();
+    expect(server.pushes()).toBe(pushes + 1);
+    expect(env.sync.state().kind).toBe('idle');
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+  });
+
+  it('[BATCH-04] a repo made public is checked again every 5 minutes and syncing resumes once it is private', async () => {
+    const env = await setup();
+    await env.connect();
+    env.repo.private = false;
+    const pushes = server.pushes();
+    await env.save(A, 'a1');
+    await env.sync.pushNow();
+    expect(env.sync.state()).toMatchObject({ kind: 'paused', reason: 'public' });
+    await vi.advanceTimersByTimeAsync(300_000);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'paused', reason: 'public' });
+    expect(server.pushes()).toBe(pushes);
+    env.repo.private = true;
+    await vi.advanceTimersByTimeAsync(299_000);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'paused', reason: 'public' });
+    await vi.advanceTimersByTimeAsync(1_000);
+    await env.sync.settled();
+    expect(env.sync.state().kind).toBe('idle');
+    expect(server.pushes()).toBe(pushes + 1);
+    expect(touchesSpec(await remote(env), A.id)).toBe(true);
+  });
+
+  it('[BATCH-05] a GitHub request that hangs gives up after 60 seconds and is retried', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    let release = () => {};
+    const hung = new Promise<void>((r) => (release = r));
+    server.setHook(({ service }) => (service === 'git-upload-pack' ? hung : undefined));
+    const p = env.sync.pushNow();
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(env.sync.state().kind).toBe('pushing');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await p;
+    expect(env.sync.state()).toMatchObject({ kind: 'error', message: "Can't reach GitHub. Retrying in 30s." });
+    server.setHook(null);
+    release();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await env.sync.settled();
+    expect(env.sync.state().kind).toBe('idle');
+    expect(touchesSpec(await remote(env), A.id)).toBe(true);
+  });
+
+  it('[BATCH-08] while what is waiting can\'t be read, it retries on the 30 s, 1 min, 5 min schedule and never shows backed up', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    vi.spyOn(env.vault, 'listSpecs')
+      .mockRejectedValueOnce(new Error('vault busy'))
+      .mockRejectedValueOnce(new Error('vault busy'))
+      .mockRejectedValueOnce(new Error('vault busy'))
+      .mockRejectedValueOnce(new Error('vault busy'));
+    const seen: GithubState[] = [];
+    env.sync.on('state', (s: GithubState) => seen.push(s));
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await vi.advanceTimersByTimeAsync(0);
+    const msg = () => (env.sync.state() as { message?: string }).message;
+    expect(msg()).toBe("Spec Vault couldn't check what needs backing up. Retrying in 30s.");
+    await vi.advanceTimersByTimeAsync(30_000);
+    await env.sync.settled();
+    expect(msg()).toBe("Spec Vault couldn't check what needs backing up. Retrying in 60s.");
+    await vi.advanceTimersByTimeAsync(60_000);
+    await env.sync.settled();
+    expect(msg()).toBe("Spec Vault couldn't check what needs backing up. Retrying in 300s.");
+    await vi.advanceTimersByTimeAsync(300_000);
+    await env.sync.settled();
+    expect(msg()).toBe("Spec Vault couldn't check what needs backing up. Retrying in 300s.");
+    expect(seen.some((s) => s.kind === 'idle')).toBe(false);
+    await vi.advanceTimersByTimeAsync(300_000);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'waiting', count: 1 });
+  });
+
+  it('[BATCH-09] a submodule link on GitHub pauses syncing, is looked at again every 5 minutes, and syncing resumes once it is removed', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await outsideTree(env, (t) => [...t, { mode: '160000', path: 'linked', oid: 'b'.repeat(40), type: 'commit' }], 'Add submodule');
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    expect(env.sync.state()).toMatchObject({
+      kind: 'paused',
+      reason: 'unsafe',
+      message: "Your library repo on GitHub contains a link Spec Vault can't safely use (linked). Remove it on GitHub to keep syncing.",
+    });
+    expect(fs.existsSync(path.join(env.library.directory, 'linked'))).toBe(false);
+    await vi.advanceTimersByTimeAsync(300_000);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'paused', reason: 'unsafe' });
+    await outsideTree(env, (t) => t.filter((e) => e.path !== 'linked'), 'Remove submodule');
+    await vi.advanceTimersByTimeAsync(300_000);
+    await env.sync.settled();
+    expect(env.sync.state().kind).toBe('idle');
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a2');
+  });
+
+  it('[BATCH-10] a file added on GitHub that Spec Vault does not manage is kept and the push builds on it', async () => {
+    const env = await setup();
+    await env.save(B, 'b1');
+    await env.connect();
+    const outside = await outsideCommit(env, { 'NOTES.md': 'mine\n' }, 'Add notes');
+    await env.save(A, 'a1');
+    const pushes = server.pushes();
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    expect(server.pushes()).toBe(pushes + 1);
+    const r = await remote(env);
+    expect(await r.read('NOTES.md')).toBe('mine\n');
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await git.isDescendent({ fs, dir: r.dir, oid: r.head!, ancestor: outside, depth: -1 })).toBe(true);
+  });
+
+  it('[LOCK-05] locking a spec in a waiting batch takes it out of the batch and it never reaches GitHub', async () => {
+    const env = await setup();
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.save(A, 'secret');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'waiting', count: 1 });
+    await env.sync.setLocked(A.id, true);
+    expect(env.sync.state().kind).toBe('idle');
+    expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe('local');
+    await vi.advanceTimersByTimeAsync(60_000);
+    await env.sync.settled();
+    await env.sync.pushNow();
+    const r = await remote(env);
+    expect(touchesSpec(r, A.id)).toBe(false);
+    for (const c of r.log) expect(await r.files(c.oid)).not.toContain(fileOf(A));
+  });
+
+  it('[SET-02] disconnecting keeps the vault, the library and the record of what was pushed', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    const record = structuredClone(env.settings.github);
+    const libHead = await env.library.head();
+    const libFiles = fs.readdirSync(env.library.directory).sort();
+    const versions = await env.vault.listVersions(A.id);
+    await env.sync.disconnect();
+    expect(await env.tokens.load()).toBeNull();
+    expect(env.settings.github).toEqual(record);
+    const reloaded = await Settings.load(path.join(env.dir, 'settings.json'));
+    expect(reloaded.github).toEqual(record);
+    expect(await env.library.head()).toBe(libHead);
+    expect(fs.readdirSync(env.library.directory).sort()).toEqual(libFiles);
+    expect(await env.vault.listVersions(A.id)).toEqual(versions);
+  });
+
+  it('[SAFE-01] the sign-in token is never written to the vault, the library, settings or logs', async () => {
+    const logged: unknown[] = [];
+    for (const k of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      vi.spyOn(console, k).mockImplementation((...a: unknown[]) => void logged.push(...a));
+    }
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.save(A, 'a2');
+    server.setDown(true);
+    await env.sync.pushNow(); // a network failure
+    server.setDown(false);
+    validToken = 'ghp_otherTOKEN789';
+    await env.sync.pushNow(); // an auth failure
+    validToken = GOOD;
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const walk = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const p = path.join(dir, e.name);
+        return e.isDirectory() ? walk(p) : [p];
+      });
+    const files = walk(env.dir).filter((p) => p !== path.join(env.dir, 'token.bin'));
+    expect(files.some((p) => p.startsWith(env.library.directory))).toBe(true);
+    for (const p of files) expect(fs.readFileSync(p).includes(GOOD), p).toBe(false);
+    expect(JSON.stringify(env.states)).not.toContain(GOOD);
+    expect(logged.map((x) => (x instanceof Error ? `${x.message} ${x.stack}` : String(x))).join('\n')).not.toContain(GOOD);
+  });
+
+  it('[LIB-01] pushed specs sit at readable paths, with a README index and the marker', async () => {
+    const env = await setup();
+    const specs: [FoundSpec, string, Record<string, string>?][] = [
+      [found('review'), '---\ndescription: Reviews a PR\n---\n'],
+      [found('release-notes', { sourcePath: `${USER}/.claude/skills/release-notes/SKILL.md`, libraryRel: 'skills/release-notes/SKILL.md', skill: true }), '---\ndescription: Writes notes\n---\n', { 'scripts/run.sh': 'echo\n' }],
+      [found('Hooks (~)', { id: 'hooks00000000000', type: 'hooks', format: 'json', hooksOnly: true, sourcePath: `${USER}/.claude/settings.json`, libraryRel: 'hooks.json' }), '{\n  "hooks": {}\n}\n'],
+      [found('dev', { tool: 'Codex', type: 'subagent', format: 'toml', sourcePath: `${USER}/.codex/agents/dev.toml`, libraryRel: 'agents/dev.toml' }), 'name = "dev"\n'],
+      [found('style', { tool: 'Cursor', type: 'instruction', sourcePath: `${USER}/.cursor/rules/style.mdc`, libraryRel: 'rules/style.mdc' }), '---\ndescription: House style\n---\n'],
+      [found('triage', { tool: 'Devin', sourcePath: `${USER}/.devin/rules/triage.md`, libraryRel: 'rules/triage.md', type: 'instruction' }), 'triage\n'],
+      [found('CLAUDE.md (my-app)', { id: 'proj000000000000', type: 'instruction', rootPath: '/work/my-app', sourcePath: '/work/my-app/CLAUDE.md', libraryRel: 'CLAUDE.md' }), '# app\n'],
+    ];
+    let t = 0;
+    for (const [s, content, files] of specs) {
+      await env.vault.save({ spec: s, content, files, at: new Date(T0.getTime() - 50_000 + ++t * 1000) });
+    }
+    await env.connect();
+    const r = await remote(env);
+    expect((await r.files()).sort()).toEqual([
+      LIBRARY_MARKER,
+      'README.md',
+      'claude-code/commands/review.md',
+      'claude-code/hooks.json',
+      'claude-code/skills/release-notes/SKILL.md',
+      'claude-code/skills/release-notes/scripts/run.sh',
+      'codex/agents/dev.toml',
+      'cursor/rules/style.mdc',
+      'devin/rules/triage.md',
+      'projects/my-app/claude-code/CLAUDE.md',
+    ]);
+    const readme = await r.read('README.md');
+    for (const [s] of specs) expect(readme).toContain(`| ${s.name} | ${s.tool} |`);
+    expect(readme).toContain('| review | Claude Code | Slash workflows | Reviews a PR |');
+    expect(readme).toContain('| style | Cursor | Instructions | House style |');
+    expect(readme).toContain('| dev | Codex | Subagents |');
+    expect(readme).toContain('| Hooks (~) | Claude Code | Hooks |');
+    const m = JSON.parse(await r.read(LIBRARY_MARKER)) as LibraryMarker;
+    expect(m.macId).toBe(env.settings.macId);
+    expect(Object.keys(m.paths).sort()).toEqual(specs.map(([s]) => s.id).sort());
   });
 });

@@ -189,7 +189,7 @@ describe('Viewer', () => {
     expect(api.markOpened).toHaveBeenCalledTimes(2);
   });
 
-  it('shows Open on GitHub only when pushed and not locked', async () => {
+  it('[VIEW-01][VIEW-02] shows Open on GitHub only when pushed and not locked', async () => {
     const url = 'https://github.com/me/r/blob/main/x.md';
     const { unmount } = await mount(spec({ syncStatus: 'ok', githubUrl: url }));
     expect(screen.getByText('On GitHub · up to date')).toBeTruthy();
@@ -203,12 +203,12 @@ describe('Viewer', () => {
     expect(screen.queryByText('On GitHub · up to date')).toBeNull();
   });
 
-  it('hides Open on GitHub without a url', async () => {
+  it('[VIEW-01] hides Open on GitHub without a url', async () => {
     await mount(spec({ syncStatus: 'pending', githubUrl: null }));
     expect(screen.queryByRole('button', { name: 'Open on GitHub' })).toBeNull();
   });
 
-  it('Always local toggles setLocked and the hint text', async () => {
+  it('[LOCK-02] Always local toggles setLocked and the hint text', async () => {
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));
     expect(screen.getByText('Keep this spec on this Mac only. It will never be pushed to GitHub.')).toBeTruthy();
     const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
@@ -255,7 +255,33 @@ describe('Viewer', () => {
     expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it('skipped files are listed with their reason', async () => {
+  it('[LOCK-10] cancelling the dialog puts Always local back as it was', async () => {
+    const { unmount } = await mount(spec({ syncStatus: 'ok' }));
+    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(screen.getByRole('dialog', { name: 'Lock to this Mac?' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(box.checked).toBe(false);
+    unmount();
+    await mount(spec({ syncStatus: 'local' }));
+    const locked = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(locked);
+    });
+    expect(screen.getByRole('dialog', { name: 'Back up to GitHub?' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+    expect(locked.checked).toBe(true);
+    expect(api.setLocked).not.toHaveBeenCalled();
+  });
+
+  it('[VIEW-03] skipped files are listed with their reason', async () => {
     await mount(
       spec({
         files: ['scripts/run.sh'],
@@ -272,7 +298,7 @@ describe('Viewer', () => {
     expect(screen.getByText('Not saved: over 1 MB')).toBeTruthy();
   });
 
-  it('checks versions at or before the last push, unless locked', async () => {
+  it('[VIEW-04] checks versions at or before the last push, unless locked', async () => {
     const pushed = new Date(Date.now() - 30 * 60_000).toISOString();
     (api.getGithubState as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: 'idle', repo: 'me/r', lastPushAt: pushed });
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));

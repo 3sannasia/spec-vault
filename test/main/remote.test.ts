@@ -71,7 +71,7 @@ describe('remote transport', () => {
     expect(await git.resolveRef({ fs, dir, ref: 'refs/remotes/origin/main' })).toBe(oid);
   });
 
-  it('push never forces: a diverged remote raises PushRejectedError', async () => {
+  it('[BATCH-11] push never forces: a diverged remote raises PushRejectedError', async () => {
     const name = `div${n++}.git`;
     await bare(name);
     const url = server.urlFor(name);
@@ -97,7 +97,7 @@ describe('remote transport', () => {
     expect(err).not.toBeInstanceOf(PushRejectedError);
   });
 
-  it('bad credentials raise GithubAuthError without the token in the message', async () => {
+  it('[SAFE-01] bad credentials raise GithubAuthError without the token in the message', async () => {
     const name = `auth${n++}.git`;
     await bare(name);
     const dir = await newLib();

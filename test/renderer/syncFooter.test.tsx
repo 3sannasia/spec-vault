@@ -42,7 +42,7 @@ describe('SyncFooter error messages', () => {
     expect(screen.queryByText(/Can.t reach GitHub/)).toBeNull();
   });
 
-  it('keeps the network message with a live countdown', () => {
+  it('[SB-22] keeps the network message with a live countdown', () => {
     renderFooter(error("Can't reach GitHub. Retrying in 60s.", later(60)));
     act(() => {
       vi.advanceTimersByTime(10_000);
@@ -50,7 +50,7 @@ describe('SyncFooter error messages', () => {
     expect(screen.getByText("Can't reach GitHub. Retrying in 50s.")).toBeTruthy();
   });
 
-  it('still asks to sign in again for an expired sign-in', () => {
+  it('[SB-22][BATCH-06] still asks to sign in again for an expired sign-in', () => {
     renderFooter(error('Sign in to GitHub again to keep backing up.', null, true));
     expect(screen.getByText('Sign in to GitHub again')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeTruthy();
@@ -71,7 +71,7 @@ describe('SyncFooter layout', () => {
 });
 
 describe('SyncFooter backed-up layout', () => {
-  it('centers "Backed up to GitHub" with the check after it, the time below, and GitHub settings', () => {
+  it('[SB-21] centers "Backed up to GitHub" with the check after it, the time below, and GitHub settings', () => {
     const onSettings = vi.fn();
     const { container } = render(
       <SyncFooter
@@ -90,5 +90,16 @@ describe('SyncFooter backed-up layout', () => {
     expect(screen.queryByText(/me\/library/)).toBeNull();
     screen.getByRole('button', { name: 'GitHub settings' }).click();
     expect(onSettings).toHaveBeenCalled();
+  });
+});
+
+describe('SyncFooter scenarios', () => {
+  it('[SB-21] the last backup time refreshes every 30 seconds', () => {
+    renderFooter({ kind: 'idle', repo: 'me/library', lastPushAt: new Date(NOW - 45_000).toISOString() });
+    expect(screen.getByText('Just now')).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByText('1 minute ago')).toBeTruthy();
   });
 });

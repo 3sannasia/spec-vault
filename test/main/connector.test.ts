@@ -57,18 +57,18 @@ describe('connector', () => {
     expect(await checkRepo(await remote(null), d)).toEqual({ kind: 'empty' });
   });
 
-  it('public repo is refused', async () => {
+  it('[CONN-10] public repo is refused', async () => {
     const d = await deps();
     const repo = { ...(await remote(null)), private: false };
     expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'public' });
   });
 
-  it('repo with foreign files is refused', async () => {
+  it('[CONN-09] repo with foreign files is refused', async () => {
     const d = await deps();
     expect(await checkRepo(await remote({ 'README.md': 'hi' }), d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
   });
 
-  it('refusal copy is exact', () => {
+  it('[CONN-09][CONN-10] refusal copy is exact', () => {
     expect(REFUSAL_COPY.public).toBe(
       'This repo is public. Spec Vault only backs up to private repos. Make it private on GitHub or choose another repo.',
     );
@@ -77,7 +77,7 @@ describe('connector', () => {
     );
   });
 
-  it('own marker resumes and keeps lastPushedVaultOid', async () => {
+  it('[CONN-06] own marker resumes and keeps lastPushedVaultOid', async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
     await d.settings.setGithub({
@@ -122,7 +122,7 @@ describe('connector', () => {
     expect(d.settings.github!.lastPushedRemoteOid).toBe(await d.library.head());
   });
 
-  it('resume of a different repo than the saved one starts fresh bookmarks', async () => {
+  it('[CONN-12] resume of a different repo than the saved one starts fresh bookmarks', async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
     await d.settings.setGithub({
@@ -140,7 +140,7 @@ describe('connector', () => {
     expect(g.lastPushedRemoteOid).toBe(await d.library.head());
   });
 
-  it("another Mac's marker offers takeover with counts", async () => {
+  it("[CONN-07] another Mac's marker offers takeover with counts", async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') }, 2);
     const check = await checkRepo(repo, d);
@@ -157,7 +157,7 @@ describe('connector', () => {
     expect(((await d.library.readMarker()) as LibraryMarker).macName).toBe('Studio Mac');
   });
 
-  it('a non-empty repo without a main branch is refused, not treated as empty', async () => {
+  it('[CONN-09] a non-empty repo without a main branch is refused, not treated as empty', async () => {
     const d = await deps();
     const name = `r${n++}.git`;
     await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
@@ -171,7 +171,31 @@ describe('connector', () => {
     expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
   });
 
-  it('a repo holding a symlink is refused and nothing is checked out', async () => {
+  it('[CONN-09] a repo holding a submodule link is refused and nothing is checked out', async () => {
+    const d = await deps();
+    const name = `r${n++}.git`;
+    await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+    const src = await makeTmpDir();
+    await git.init({ fs, dir: src, defaultBranch: 'main' });
+    const blob = await git.writeBlob({ fs, dir: src, blob: new TextEncoder().encode(marker('other-mac')) });
+    const tree = await git.writeTree({
+      fs,
+      dir: src,
+      tree: [
+        { mode: '100644', path: LIBRARY_MARKER, oid: blob, type: 'blob' },
+        { mode: '160000', path: 'devin', oid: 'a'.repeat(40), type: 'commit' },
+      ],
+    });
+    const when = { ...AUTHOR, timestamp: 1_700_000_000, timezoneOffset: 0 };
+    const oid = await git.writeCommit({ fs, dir: src, commit: { message: 'c\n', tree, parent: [], author: when, committer: when } });
+    await git.writeRef({ fs, dir: src, ref: 'refs/heads/main', value: oid, force: true });
+    await pushRemote(src, server.urlFor(name), TOKEN);
+    const repo = { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
+    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+    expect(fs.readdirSync(d.library.directory)).toEqual(['.git']);
+  });
+
+  it('[CONN-09] a repo holding a symlink is refused and nothing is checked out', async () => {
     const d = await deps();
     const name = `r${n++}.git`;
     await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
@@ -188,7 +212,7 @@ describe('connector', () => {
     expect(fs.readdirSync(d.library.directory)).toEqual(['.git']);
   });
 
-  it('takeover rewrites the marker and clears lastPushedVaultOid', async () => {
+  it('[CONN-07] takeover rewrites the marker and clears lastPushedVaultOid', async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') });
     const check = await checkRepo(repo, d);

@@ -19,7 +19,7 @@ function scenarios(): Scenario[] {
     .split('\n')
     .flatMap((line) => {
       const m = ID.exec(line);
-      return m ? [{ id: m[1], byHand: line.includes('(checked by hand)') }] : [];
+      return m ? [{ id: m[1], byHand: line.includes('(checked by hand') }] : [];
     });
 }
 

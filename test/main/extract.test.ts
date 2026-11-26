@@ -22,7 +22,7 @@ const spec = (p: string, hooksOnly: boolean): FoundSpec => ({
 });
 
 describe('extract', () => {
-  it('stores only the hooks section of settings.json', async () => {
+  it('[LIB-05] stores only the hooks section of settings.json', async () => {
     const dir = await makeTmpDir();
     const p = await writeAt(
       dir,
@@ -80,7 +80,7 @@ describe('extract', () => {
 const skillSpec = (p: string): FoundSpec => ({ ...spec(p, false), type: 'workflow', skill: true });
 
 describe('skill folder files', () => {
-  it('keeps text files, skips binary and large ones', async () => {
+  it('[DISC-09] keeps text files, skips binary and large ones', async () => {
     const dir = await makeTmpDir();
     const p = await writeAt(dir, 'skills/s/SKILL.md', '# s\r\n');
     await writeAt(dir, 'skills/s/scripts/check.sh', 'echo hi\r\n');
@@ -144,7 +144,7 @@ describe('skill folder with a symlinked SKILL.md', () => {
 });
 
 describe('skill folders with repository data and packages', () => {
-  it('skips .git and node_modules and lists them as ignored folders', async () => {
+  it('[DISC-10] skips .git and node_modules and lists them as ignored folders', async () => {
     const dir = await makeTmpDir();
     const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
     await writeAt(dir, 'skills/s/notes.md', 'mine');
@@ -175,7 +175,7 @@ describe('skill folders with repository data and packages', () => {
     expect(r.skipped.map((f) => f.reason)).toEqual(['ignored-folder', 'ignored-folder']);
   });
 
-  it('keeps at most 500 files and lists the rest as too many', async () => {
+  it('[DISC-11] keeps at most 500 files and lists the rest as too many', async () => {
     const dir = await makeTmpDir();
     const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
     await mkdir(path.join(dir, 'skills/s/f'), { recursive: true });

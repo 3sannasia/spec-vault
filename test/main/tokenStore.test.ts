@@ -16,7 +16,7 @@ describe('TokenStore', () => {
     expect(await new TokenStore(f, crypto).load()).toBeNull();
   });
 
-  it('round-trips through the crypto stub and clear deletes the file', async () => {
+  it('[SAFE-01] round-trips through the crypto stub and clear deletes the file', async () => {
     const f = path.join(await makeTmpDir(), 'github-token.bin');
     const s = new TokenStore(f, crypto);
     await s.save('ghu_secret');
