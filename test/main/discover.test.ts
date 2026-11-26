@@ -69,7 +69,7 @@ describe('discover', () => {
     expect(isRelevantPath(root, home + '/.claude/skills')).toBe(true);
     expect(isRelevantPath(root, home + '/.claude/skills/a')).toBe(true);
     expect(isRelevantPath(root, home + '/.claude/skills/a/SKILL.md')).toBe(true);
-    expect(isRelevantPath(root, home + '/.claude/skills/a/notes.md')).toBe(false);
+    expect(isRelevantPath(root, home + '/.claude/skills/a/notes.md')).toBe(true); // supporting file of a skill
     expect(isRelevantPath(root, home)).toBe(true);
     expect(isRelevantPath(root, path.dirname(home))).toBe(false);
     // project-only rule does not count for a user root
