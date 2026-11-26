@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { mkdir, readdir, rm, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rm, rmdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import git from 'isomorphic-git';
 import type { StoredSpec } from '../../shared/types';
@@ -19,6 +19,36 @@ export interface LibraryMarker {
   paths: Record<string, string>;
   /** project root path → folder name below projects/ */
   projectNames: Record<string, string>;
+}
+
+/** A fetched tree holds a symlink or a submodule link, which Spec Vault never checks out. */
+export class UnsafeLibraryError extends Error {
+  constructor(readonly path: string) {
+    super(`The library holds a link Spec Vault can't safely use: ${path}`);
+  }
+}
+
+const SYMLINK_MODE = 0o120000;
+const GITLINK_MODE = 0o160000;
+
+/** The first symlink or gitlink entry in the tree of commit oid, or null. */
+export async function unsafeEntryAt(dir: string, oid: string): Promise<string | null> {
+  let found: string | null = null;
+  await git.walk({
+    fs,
+    dir,
+    trees: [git.TREE({ ref: oid })],
+    map: async (filepath, [entry]) => {
+      if (found !== null || !entry || filepath === '.') return found === null ? undefined : null;
+      const [mode, type] = await Promise.all([entry.mode(), entry.type()]);
+      if (mode === SYMLINK_MODE || mode === GITLINK_MODE || type === 'commit') {
+        found = filepath;
+        return null;
+      }
+      return undefined;
+    },
+  });
+  return found;
 }
 
 const sortedRecord = (r: Record<string, string>) =>
@@ -135,6 +165,27 @@ export class Library {
     return out;
   }
 
+  /**
+   * abs(), and refuses when the path or any folder above it inside the library is a symlink, so a
+   * link checked out from GitHub can never lead a write into another folder (a tool folder, say).
+   */
+  private async safeAbs(rel: string): Promise<string> {
+    const out = this.abs(rel);
+    let cur = this.dir;
+    for (const seg of rel.split('/')) {
+      cur = path.join(cur, seg);
+      let st;
+      try {
+        st = await lstat(cur);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') break; // nothing below exists yet
+        throw e;
+      }
+      if (st.isSymbolicLink()) throw new Error(`refusing to write through a link in the library: ${rel}`);
+    }
+    return out;
+  }
+
   head(): Promise<string | null> {
     return this.enqueue(() => this.headNow());
   }
@@ -152,6 +203,13 @@ export class Library {
     if (oid === null) {
       await git.deleteRef({ fs, dir, ref: MAIN }).catch(() => undefined);
     } else {
+      // Never check out a symlink or a submodule link (nothing is written to the work tree first).
+      const unsafe = await unsafeEntryAt(dir, oid);
+      if (unsafe !== null) {
+        await git.deleteRef({ fs, dir, ref: MAIN }).catch(() => undefined);
+        this.tracked = [];
+        throw new UnsafeLibraryError(unsafe);
+      }
       await git.writeRef({ fs, dir, ref: MAIN, value: oid, force: true });
       await git.checkout({ fs, dir, ref: 'main', force: true });
     }
@@ -231,13 +289,13 @@ export class Library {
     if (!Number.isFinite(timestamp)) throw new Error('invalid commit time');
     try {
       for (const [f, text] of Object.entries(writes)) {
-        const abs = this.abs(f);
+        const abs = await this.safeAbs(f);
         await mkdir(path.dirname(abs), { recursive: true });
         await writeFile(abs, text);
         await git.add({ fs, dir, filepath: f });
       }
       for (const f of deletes) {
-        const abs = this.abs(f);
+        const abs = await this.safeAbs(f);
         await unlink(abs).catch(() => undefined);
         await git.remove({ fs, dir, filepath: f });
         for (let d = path.dirname(abs); d !== dir && d.startsWith(dir); d = path.dirname(d)) {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import git from 'isomorphic-git';
-import type { Library } from '../library/library';
+import { type Library, unsafeEntryAt } from '../library/library';
 import type { Settings } from '../settings';
 import type { RepoInfo } from './account';
 import { fetchRemote, pushRemote } from './remote';
@@ -31,6 +31,8 @@ export async function checkRepo(repo: RepoInfo, deps: ConnectDeps): Promise<Repo
   const { library, settings } = deps;
   const oid = await fetchRemote(library.directory, repo.cloneUrl, deps.token);
   if (oid === null) return { kind: 'empty' };
+  // A symlink or submodule link is never checked out (it could lead writes outside the library).
+  if ((await unsafeEntryAt(library.directory, oid)) !== null) return { kind: 'refused', reason: 'not-a-library' };
   await library.resetTo(oid);
   const marker = await library.readMarker();
   if (!marker) return { kind: 'refused', reason: 'not-a-library' };

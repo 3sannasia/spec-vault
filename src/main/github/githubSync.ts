@@ -417,8 +417,8 @@ export class GithubSync extends EventEmitter {
         conflict: outcome.conflict,
         lastPushAt: this.lastPushAt(),
       });
-      // A public repo may be made private again: look again now and then.
-      if (outcome.reason === 'public') this.scheduleRetry(this.retryMs[this.retryMs.length - 1]);
+      // A public repo may be made private again, and an unsafe link removed: look again now and then.
+      if (outcome.reason === 'public' || outcome.reason === 'unsafe') this.scheduleRetry(this.retryMs[this.retryMs.length - 1]);
       return;
     }
     this.retryIndex = 0;

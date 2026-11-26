@@ -109,7 +109,7 @@ export type GithubState =
   | {
       kind: 'paused';
       repo: string;
-      reason: 'public' | 'taken-over' | 'conflict';
+      reason: 'public' | 'taken-over' | 'conflict' | 'unsafe';
       message: string;
       conflict: ConflictInfo | null;
       lastPushAt: string | null;

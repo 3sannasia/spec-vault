@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import git from 'isomorphic-git';
 import { describe, expect, it } from 'vitest';
-import { Library, LIBRARY_MARKER, type LibraryMarker } from '../../src/main/library/library';
+import { Library, LIBRARY_MARKER, type LibraryMarker, UnsafeLibraryError } from '../../src/main/library/library';
 import type { VaultChange } from '../../src/main/vault/vault';
 import type { StoredSpec } from '../../src/shared/types';
 import { makeTmpDir } from '../helpers/tmp';
@@ -277,5 +277,33 @@ describe('Library', () => {
     const fresh2 = newMarker();
     expect(await lib.apply(change({}, 'v1\n', 1), fresh2)).not.toBeNull();
     expect(await log(dir)).toHaveLength(1);
+  });
+  it('refuses to write through a symlinked folder inside the library', async () => {
+    const { dir, lib } = await fresh();
+    const outside = await makeTmpDir();
+    const marker = newMarker();
+    await lib.apply(change({}, 'v1\n', 1), marker);
+    // A link where a tool folder goes, as an outside commit could have checked out.
+    fs.rmSync(path.join(dir, 'claude-code'), { recursive: true, force: true });
+    fs.symlinkSync(outside, path.join(dir, 'claude-code'));
+    await expect(lib.apply(change({}, 'v2\n', 2), marker)).rejects.toThrow(/link/);
+    expect(fs.readdirSync(outside)).toEqual([]);
+  });
+
+  it('resetTo refuses a commit holding a symlink and checks nothing out', async () => {
+    const { dir, lib } = await fresh();
+    const outside = await makeTmpDir();
+    const work = await makeTmpDir();
+    await git.init({ fs, dir: work, defaultBranch: 'main' });
+    fs.symlinkSync(outside, path.join(work, 'devin'));
+    await git.add({ fs, dir: work, filepath: 'devin' });
+    const oid = await git.commit({ fs, dir: work, message: 'link', author: { name: 'x', email: 'x@x' } });
+    // Copy the objects over the plain way: clone the commit into the library's object store.
+    for (const f of fs.readdirSync(path.join(work, '.git', 'objects'))) {
+      fs.cpSync(path.join(work, '.git', 'objects', f), path.join(dir, '.git', 'objects', f), { recursive: true });
+    }
+    await expect(lib.resetTo(oid)).rejects.toBeInstanceOf(UnsafeLibraryError);
+    expect(fs.readdirSync(dir)).toEqual(['.git']);
+    expect(await lib.head()).toBeNull();
   });
 });

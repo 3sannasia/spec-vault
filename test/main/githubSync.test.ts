@@ -398,6 +398,36 @@ describe('GithubSync', () => {
     expect(touchesSpec(await remote(env), A.id)).toBe(true);
   });
 
+  it('a symlink added on GitHub pauses as unsafe and nothing is written outside the library', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    const toolFolder = await makeTmpDir(); // stands in for ~/.claude
+    // An outside commit with a link where the claude-code folder could go.
+    const dir = await makeTmpDir();
+    await git.init({ fs, dir, defaultBranch: 'main' });
+    const head = await fetchRemote(dir, env.info().cloneUrl, GOOD);
+    await git.writeRef({ fs, dir, ref: 'refs/heads/main', value: head!, force: true });
+    await git.checkout({ fs, dir, ref: 'main', force: true });
+    fs.symlinkSync(toolFolder, path.join(dir, 'devin'));
+    await git.add({ fs, dir, filepath: 'devin' });
+    await git.commit({ fs, dir, message: 'Add link', author: AUTHOR });
+    await pushRemote(dir, env.info().cloneUrl, GOOD);
+
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    expect(env.sync.state()).toMatchObject({
+      kind: 'paused',
+      reason: 'unsafe',
+      message: "Your library repo on GitHub contains a link Spec Vault can't safely use (devin). Remove it on GitHub to keep syncing.",
+      conflict: null,
+    });
+    expect(fs.readdirSync(toolFolder)).toEqual([]);
+    expect(fs.existsSync(path.join(env.library.directory, 'devin'))).toBe(false);
+    const r = await remote(env);
+    expect(r.messages[0]).toBe('Add link'); // nothing pushed on top
+  });
+
   it("another Mac's marker pauses taken-over", async () => {
     const env = await setup();
     await env.connect();

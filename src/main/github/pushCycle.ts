@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import git from 'isomorphic-git';
 import type { ConflictInfo } from '../../shared/types';
-import { type Library, LIBRARY_MARKER, type LibraryMarker } from '../library/library';
+import { type Library, LIBRARY_MARKER, type LibraryMarker, unsafeEntryAt } from '../library/library';
 import type { GithubSettings, Settings } from '../settings';
 import type { Vault, VaultChange } from '../vault/vault';
 import type { RepoInfo } from './account';
@@ -10,6 +10,8 @@ import { fetchRemote, GithubAuthError, GithubNetworkError, outsideTouched, pushR
 export const PUBLIC_MESSAGE =
   'Your library repo is now public, so syncing is paused. Make it private again on GitHub, or connect another repo.';
 export const TAKEN_OVER_MESSAGE = 'Another Mac is now backing up to this library, so this Mac has stopped pushing.';
+export const unsafeMessage = (p: string) =>
+  `Your library repo on GitHub contains a link Spec Vault can't safely use (${p}). Remove it on GitHub to keep syncing.`;
 export const conflictMessage = (name: string) => `${name} was edited on GitHub. Use your Mac's version to keep syncing.`;
 
 /** GitHub says the repo does not exist (or this sign-in cannot see it). */
@@ -48,7 +50,7 @@ export type CycleOutcome =
   | { kind: 'done' }
   | {
       kind: 'paused';
-      reason: 'public' | 'taken-over' | 'conflict';
+      reason: 'public' | 'taken-over' | 'conflict' | 'unsafe';
       message: string;
       conflict: ConflictInfo | null;
       fetchedOid: string | null;
@@ -154,6 +156,11 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   }
 
   if (!d.alive()) throw new CycleCancelledError('disconnected');
+  // A symlink or submodule link from GitHub could point a later write outside the library: stop.
+  const unsafe = fetched ? await unsafeEntryAt(dir, fetched) : null;
+  if (unsafe !== null) {
+    return { kind: 'paused', reason: 'unsafe', message: unsafeMessage(unsafe), conflict: null, fetchedOid: fetched };
+  }
   await library.resetTo(fetched);
   const fetchedMarker = fetched ? await library.readMarker() : null;
   if (fetchedMarker && fetchedMarker.macId !== settings.macId) {
