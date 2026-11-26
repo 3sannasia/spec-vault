@@ -56,3 +56,12 @@ describe('SyncFooter error messages', () => {
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeTruthy();
   });
 });
+
+describe('SyncFooter layout', () => {
+  it('centers only the disconnected state', () => {
+    const { container, rerender } = renderFooter({ kind: 'disconnected', deviceSignIn: false });
+    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
+    rerender(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
+    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(false);
+  });
+});

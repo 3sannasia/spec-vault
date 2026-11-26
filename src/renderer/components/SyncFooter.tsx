@@ -123,7 +123,7 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   }
 
   return (
-    <div className={`sync-footer tone-${tone}`}>
+    <div className={`sync-footer tone-${tone}${state.kind === 'disconnected' ? ' centered' : ''}`}>
       <span className="sync-line">
         <ToneIcon tone={tone} />
         <span>
