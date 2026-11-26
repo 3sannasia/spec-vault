@@ -116,7 +116,7 @@ Spec Vault
   │ ▾ 📁 my-app   (each added folder; inside, its specs)
   │ ▸ 📁 docs-site
   ▸ NO LONGER IN USE   (specs whose source file is gone; history stays viewable)
-  [ ✓ Backed up to GitHub · 2 min ago ]
+  [ Backed up to GitHub ✓ / Just now / GitHub settings ]   (centered)
   [ Add folder ]
 ```
 
@@ -130,6 +130,9 @@ Spec Vault
 - **Status icon on each spec** (the lock switch described under GitHub sync): check mark, loading symbol, ✗ or lock (or, while GitHub isn't connected, an outline lock), placed right after the spec's name with a small gap, not pushed to the row's right edge (owner's decision, 2026-11-25).
 - **The whole spec row opens the spec** (owner's decision, 2026-11-25): clicking anywhere on a spec's row, not only its name, opens it. The status icon is the exception: it only toggles the lock and does not open the spec. The name stays a real button, so the keyboard works as before.
 - **Removing an added project folder** (owner's decision, 2026-11-25): each folder the user added under Projects shows a small trash icon on the right of its row (on hover and on keyboard focus), and right-clicking the row offers "Remove Folder…". Tool folders have neither. Spec Vault asks first (builder's call): "Remove “<folder>” from Spec Vault?", explaining that it stops watching the folder, that its specs move to No longer in use with their history kept, and that nothing in the folder is changed; the buttons are Remove and Cancel, and Cancel is the default. On Remove, Spec Vault stops watching the folder and forgets it, and its specs move to No longer in use with their versions kept (builder's call). A spec that is also found through another watched folder stays where it is (builder's call). The folder and its files are never touched.
+- **Unreachable added folders** (owner's decision, 2026-11-26): if an added folder can't be found (moved or deleted), the banner at the top of the window says "Can't reach <folder>. Versions saved so far are kept." with a **Remove** button that removes it exactly like the trash icon (confirm first). This is the only way to remove a folder that has no specs left to show in the sidebar.
+- **Dismissing banner messages** (owner's decision, 2026-11-26): every message in the top banner has a close button. A dismissed message stays hidden while the problem lasts; if the problem goes away and later comes back, the message shows again (builder's call).
+- **Backed-up footer** (owner's decision, 2026-11-26): when everything is backed up, the sidebar footer is centered: "Backed up to GitHub" with the check mark to its right, the time of the last backup below it (for example "Just now", refreshed every 30 seconds), and **GitHub settings** underneath. The repo name is shown in GitHub settings rather than in the footer.
 - **Unread** (owner's decision, 2026-11-25; replaces v1's orange dot): a spec that changed since the user last opened it shows its name in **bold**, in the sidebar and on the home page, with no extra mark. Screen readers hear "changed since you last opened it". Opening the spec makes the name regular again. The rules for what counts as unread are unchanged from v1.
 - Empty tools and empty types are hidden. A spec whose file comes back returns to its normal folder. The home page stays as in v1 (all specs, newest first, with search) and shows the same status icons, which work as the same switch.
 
