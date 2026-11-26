@@ -5,7 +5,7 @@ type Paused = Extract<GithubState, { kind: 'paused' }>;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function SyncPausedPanel({ state }: { state: Paused }) {
+export function SyncPausedPanel({ state, onDismiss }: { state: Paused; onDismiss?: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const api = window.specVault;
@@ -63,6 +63,11 @@ export function SyncPausedPanel({ state }: { state: Paused }) {
         </p>
       )}
       <div className="modal-foot">
+        {onDismiss && (
+          <button type="button" className="btn pill" onClick={onDismiss}>
+            Dismiss
+          </button>
+        )}
         <button type="button" className="btn pill" disabled={busy} onClick={() => act(api.disconnectGithub())}>
           Disconnect GitHub
         </button>

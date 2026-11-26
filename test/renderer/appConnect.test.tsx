@@ -4,20 +4,38 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/App';
 import type { GithubState, SpecVaultApi, SyncStatus } from '../../src/shared/types';
 
-let push: (g: GithubState) => void;
+const SPEC = {
+  id: 'a', name: 'Reviewer', type: 'subagent', tool: 'Codex', format: 'toml', sourcePath: '/f/a.toml', resolvedPath: '/f/a.toml',
+  rootPath: '/f', sourceRemoved: false, updatedAt: '2026-11-20T10:00:00.000Z', contentHash: 'h', unread: false, scope: 'user',
+  syncStatus: 'none', githubUrl: null, alsoUsedBy: [], libraryRel: 'x.toml', files: [], skipped: [],
+};
+const conflictState: GithubState = {
+  kind: 'paused', repo: 'you/lib', reason: 'conflict', message: 'Edited on GitHub.', lastPushAt: null,
+  conflict: { path: 'p/review.md', specId: 'a', specName: 'review', githubText: 'G', macText: 'M' },
+};
+const openSpec = () => fireEvent.click(screen.getAllByText('Reviewer').find((el) => el.closest('main'))!);
+
+let listeners: ((g: GithubState) => void)[];
+const push = (g: GithubState) => listeners.forEach((l) => l(g));
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
 beforeEach(() => {
+  listeners = [];
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-11-25T12:00:00.000Z'));
   api = {
     whenReady: vi.fn(async () => ({ vaultError: null })),
-    listSpecs: vi.fn(async () => []),
+    listSpecs: vi.fn(async () => [SPEC]),
+    listVersions: vi.fn(async () => []),
+    readVersion: vi.fn(async () => 'body'),
+    markOpened: vi.fn(async () => undefined),
     getStatus: vi.fn(async () => ({ state: 'watching', problems: [], lastSavedAt: null }) as SyncStatus),
     getGithubState: vi.fn(async () => ({ kind: 'disconnected', deviceSignIn: true })),
     onGithubState: vi.fn((cb: (g: GithubState) => void) => {
-      push = cb;
-      return () => {};
+      listeners.push(cb);
+      return () => {
+        listeners = listeners.filter((l) => l !== cb);
+      };
     }),
     getClosedFolders: vi.fn(async () => []),
     getSidebarWidth: vi.fn(async () => 260),
@@ -100,5 +118,36 @@ describe('App connect wiring', () => {
     expect(screen.queryByText('This repo is now public.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'See details' }));
     expect(screen.getByText('This repo is now public.')).toBeTruthy();
+  });
+
+  it('See details from a spec page shows the panel', async () => {
+    await boot();
+    openSpec();
+    await setState({ kind: 'paused', repo: 'you/lib', reason: 'public', message: 'Now public.', conflict: null, lastPushAt: null });
+    fireEvent.click(screen.getByRole('button', { name: 'See details' }));
+    expect(screen.getByText('Now public.')).toBeTruthy();
+  });
+
+  it('a conflict opens the panel by itself on Home and on a spec page; dismiss then See details reopens', async () => {
+    await boot();
+    await setState(conflictState);
+    expect(screen.getByRole('button', { name: "Use my Mac's version" })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('button', { name: "Use my Mac's version" })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'See details' }));
+    expect(screen.getByRole('button', { name: "Use my Mac's version" })).toBeTruthy();
+
+    cleanup();
+    await boot();
+    openSpec();
+    await setState(conflictState);
+    expect(screen.getByRole('button', { name: "Use my Mac's version" })).toBeTruthy();
+  });
+
+  it('the batch banner shows on a spec page', async () => {
+    await boot();
+    openSpec();
+    await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 1, locked: 0, lastPushAt: null });
+    expect(screen.getByRole('button', { name: 'Push now' })).toBeTruthy();
   });
 });

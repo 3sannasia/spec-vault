@@ -113,6 +113,11 @@ export function App() {
     }
     if (githubKind !== 'paused') setDetailsOpen(false);
   }, [githubKind]);
+  // A conflict needs the user to act, so its panel opens by itself (and can be dismissed).
+  const conflictKey = github?.kind === 'paused' && github.conflict ? `${github.conflict.specId}:${github.conflict.path}` : null;
+  useEffect(() => {
+    if (conflictKey) setDetailsOpen(true);
+  }, [conflictKey]);
 
   const onOpened = useCallback(() => void refresh(), [refresh]);
 
@@ -160,14 +165,14 @@ export function App() {
             </button>
           </div>
         )}
+        {github?.kind === 'paused' && detailsOpen && <SyncPausedPanel state={github} onDismiss={() => setDetailsOpen(false)} />}
+        {github?.kind === 'waiting' && <BatchBanner state={github} />}
         {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
         <ErrorBoundary key={route.page === 'spec' ? route.id : 'home'} onHome={goHome}>
           {current ? (
             <Viewer key={current.id} spec={current} onOpened={onOpened} />
           ) : (
             <div className="page-wrap">
-              {github?.kind === 'paused' && detailsOpen && <SyncPausedPanel state={github} />}
-              {github?.kind === 'waiting' && <BatchBanner state={github} />}
               {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
               {!(startError && specs.length === 0) && (
                 <Home specs={specs} onOpen={(id) => setRoute({ page: 'spec', id })} />
