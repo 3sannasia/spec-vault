@@ -7,6 +7,7 @@ import {
   GithubAuthError,
   GithubNetworkError,
   outsideTouched,
+  ProtectedBranchError,
   pushRemote,
   PushRejectedError,
 } from '../../src/main/github/remote';
@@ -80,6 +81,20 @@ describe('remote transport', () => {
     const dir = await newLib();
     await commitFiles(dir, { 'b.md': 'mine' });
     await expect(pushRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(PushRejectedError);
+  });
+
+  it('a declined push (branch protection hook) raises ProtectedBranchError', async () => {
+    const name = `prot${n++}.git`;
+    const b = await bare(name);
+    fs.mkdirSync(path.join(b, 'hooks'), { recursive: true });
+    fs.writeFileSync(path.join(b, 'hooks', 'pre-receive'), '#!/bin/sh\necho "GH006: Protected branch update failed" >&2\nexit 1\n', {
+      mode: 0o755,
+    });
+    const dir = await newLib();
+    await commitFiles(dir, { 'a.md': 'one' });
+    const err = await pushRemote(dir, server.urlFor(name), TOKEN).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(ProtectedBranchError);
+    expect(err).not.toBeInstanceOf(PushRejectedError);
   });
 
   it('bad credentials raise GithubAuthError without the token in the message', async () => {

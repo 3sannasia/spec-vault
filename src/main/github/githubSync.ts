@@ -8,7 +8,7 @@ import { GithubApi, type RepoInfo, startDeviceSignIn } from './account';
 import { deviceSignInAvailable, installUrl } from './config';
 import { adopt, checkRepo, type RepoCheck, REFUSAL_COPY } from './connector';
 import { CycleCancelledError, entriesAt, RepoMissingError, runCycle, withTimeout } from './pushCycle';
-import { GithubAuthError, GithubNetworkError, PushRejectedError } from './remote';
+import { GithubAuthError, GithubNetworkError, ProtectedBranchError, PushRejectedError } from './remote';
 import {
   AUTH_MESSAGE,
   batchCounts,
@@ -46,8 +46,6 @@ export interface GithubSyncOptions {
   /** Name written into a new library's marker; defaults to the host name. */
   macName?: string;
 }
-
-class ProtectedBranchError extends Error {}
 
 type SyncKind = 'uploading' | 'idle' | 'waiting' | 'pushing' | 'error' | 'paused';
 type SyncState = Extract<GithubState, { kind: SyncKind }>;

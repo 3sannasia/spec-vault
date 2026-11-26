@@ -344,6 +344,31 @@ describe('GithubSync', () => {
     expect(server.pushes()).toBe(pushes);
   });
 
+  it('a push declined by a branch protection hook stops with the protection message and no retry', async () => {
+    const env = await setup();
+    await env.connect();
+    const hook = path.join(root, `${env.name}.git`, 'hooks', 'pre-receive');
+    fs.mkdirSync(path.dirname(hook), { recursive: true });
+    fs.writeFileSync(hook, '#!/bin/sh\necho "GH006: Protected branch update failed" >&2\nexit 1\n', { mode: 0o755 });
+    try {
+      await env.save(A, 'a1');
+      const before = server.pushes();
+      await env.sync.pushNow();
+      expect(server.pushes()).toBe(before + 1); // declined once, not retried as a rejection
+      expect(env.sync.state()).toMatchObject({
+        kind: 'error',
+        message: "GitHub refused the push. Check the repo's branch protection settings.",
+        signInAgain: false,
+        retryAt: null,
+      });
+      await vi.advanceTimersByTimeAsync(600_000);
+      await env.sync.settled();
+      expect(server.pushes()).toBe(before + 1);
+    } finally {
+      fs.rmSync(hook, { force: true });
+    }
+  });
+
   it('edit on GitHub to a managed file pauses with conflict info', async () => {
     const env = await setup();
     await env.save(A, 'a1');
