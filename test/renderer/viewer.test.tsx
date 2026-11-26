@@ -24,6 +24,7 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     unread: true,
     scope: 'user',
     syncStatus: 'none',
+    removing: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'reviewer.md',

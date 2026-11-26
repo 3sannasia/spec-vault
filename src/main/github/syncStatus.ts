@@ -48,6 +48,11 @@ export function statusesFor(specs: StoredSpec[], v: PushView): Map<string, SpecS
   return out;
 }
 
+/** Locked specs that are still on GitHub and will be removed by the next push (the same rule batchCounts uses). */
+export function removingIds(specIds: string[], v: PushView): Set<string> {
+  return new Set(specIds.filter((id) => v.connected && v.locked.has(id) && v.entries.has(id)));
+}
+
 /**
  * What the next push would send: `count` unlocked specs waiting, `locked` specs held back (unpushed
  * versions or a removal from GitHub); `needed` when there is anything to push.

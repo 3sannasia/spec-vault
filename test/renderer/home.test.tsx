@@ -20,6 +20,7 @@ function spec(id: string, name: string, updatedAt: string, unread = false): Spec
     unread,
     scope: 'user',
     syncStatus: 'none',
+    removing: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',

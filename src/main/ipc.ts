@@ -84,6 +84,7 @@ export function registerIpc(deps: IpcDeps): void {
     }
     return toSummaries(specs, readState, {
       statuses: githubSync.syncStatusFor(specs),
+      removing: githubSync.removingFor(specs),
       githubUrl: (m) => githubSync.githubUrlFor(m),
     });
   });

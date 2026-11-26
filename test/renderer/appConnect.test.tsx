@@ -7,7 +7,7 @@ import type { GithubState, SpecVaultApi, SyncStatus } from '../../src/shared/typ
 const SPEC = {
   id: 'a', name: 'Reviewer', type: 'subagent', tool: 'Codex', format: 'toml', sourcePath: '/f/a.toml', resolvedPath: '/f/a.toml',
   rootPath: '/f', sourceRemoved: false, updatedAt: '2026-11-20T10:00:00.000Z', contentHash: 'h', unread: false, scope: 'user',
-  syncStatus: 'none', githubUrl: null, alsoUsedBy: [], libraryRel: 'x.toml', files: [], skipped: [],
+  syncStatus: 'none', removing: false, githubUrl: null, alsoUsedBy: [], libraryRel: 'x.toml', files: [], skipped: [],
 };
 const conflictState: GithubState = {
   kind: 'paused', repo: 'you/lib', reason: 'conflict', message: 'Edited on GitHub.', lastPushAt: null,

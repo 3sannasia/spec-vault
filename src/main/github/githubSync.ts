@@ -12,6 +12,7 @@ import { GithubAuthError, GithubNetworkError, ProtectedBranchError, PushRejected
 import {
   AUTH_MESSAGE,
   batchCounts,
+  removingIds,
   blobUrl,
   connectError,
   failedMessage,
@@ -200,6 +201,11 @@ export class GithubSync extends EventEmitter {
 
   syncStatusFor(specs: StoredSpec[]): Map<string, SpecSyncStatus> {
     return statusesFor(specs, this.view());
+  }
+
+  /** Ids of locked specs still on GitHub, which the next push removes. */
+  removingFor(specs: StoredSpec[]): Set<string> {
+    return removingIds(specs.map((s) => s.id), this.view());
   }
 
   githubUrlFor(meta: StoredSpec): string | null {

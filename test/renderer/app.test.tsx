@@ -20,6 +20,7 @@ function spec(id: string, name: string): SpecSummary {
     unread: false,
     scope: 'user',
     syncStatus: 'none',
+    removing: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.toml',

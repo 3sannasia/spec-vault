@@ -84,6 +84,8 @@ export interface SpecSummary extends StoredSpec {
   /** user: found under the user's home; project: under a folder the user added. */
   scope: 'user' | 'project';
   syncStatus: SpecSyncStatus;
+  /** Locked, but still on GitHub: the next push removes it. */
+  removing: boolean;
   /** The spec's file on GitHub once pushed; null when not connected, locked or not yet pushed. */
   githubUrl: string | null;
 }

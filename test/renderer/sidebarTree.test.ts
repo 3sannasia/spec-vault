@@ -18,6 +18,7 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
     unread: false,
     scope: 'user',
     syncStatus: 'none',
+    removing: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',

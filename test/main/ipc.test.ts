@@ -81,12 +81,18 @@ describe('toSummaries', () => {
     ]);
     const out = toSummaries(input, rs, {
       statuses: new Map([['a', 'ok'], ['b', 'local']]),
+      removing: new Set(['b']),
       githubUrl: (m) => (m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null),
     });
     expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
       ['b', 'local', null],
       ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
     ]);
+    expect(out.map((s) => [s.id, s.removing])).toEqual([
+      ['b', true],
+      ['a', false],
+    ]);
+    expect(toSummaries(input, rs).every((s) => s.removing === false)).toBe(true);
   });
 
   it('marks specs under the user root as user scope and others as project scope', async () => {
@@ -137,6 +143,7 @@ async function setup(opts: { sync?: boolean; htmlUrl?: string; engine?: unknown 
     on: vi.fn(),
     state: () => ({ kind: 'idle', repo: 'me/lib', lastPushAt: null }),
     syncStatusFor: () => new Map([[ID, 'ok']]),
+    removingFor: () => new Set([ID]),
     githubUrlFor: () => 'https://github.com/me/lib/blob/main/x.md',
     useToken: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
@@ -215,6 +222,7 @@ describe('GitHub IPC', () => {
     await setup();
     const out = (await call('listSpecs')) as { syncStatus: string; githubUrl: string }[];
     expect(out[0]!.syncStatus).toBe('ok');
+    expect((out[0] as unknown as { removing: boolean }).removing).toBe(true);
     expect(out[0]!.githubUrl).toBe('https://github.com/me/lib/blob/main/x.md');
   });
 

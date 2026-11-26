@@ -630,6 +630,24 @@ describe('GithubSync', () => {
     expect(await status()).toEqual({ [A.id]: 'none', [B.id]: 'local' });
   });
 
+  it('removingFor: a locked spec still on GitHub is marked as being removed, others are not', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.sync.start();
+    const removing = async () => [...env.sync.removingFor(await env.vault.listSpecs())].sort();
+    expect(await removing()).toEqual([]);
+    await env.sync.useToken(GOOD, `me/${env.name}`);
+    await env.sync.settled();
+    expect(await removing()).toEqual([]);
+    await env.sync.setLocked(B.id, true);
+    expect(await removing()).toEqual([B.id]);
+    await env.sync.pushNow();
+    expect(await removing()).toEqual([]);
+    await env.sync.disconnect();
+    expect(await removing()).toEqual([]);
+  });
+
   it('a spec locked while disconnected shows local and stays out of the first upload', async () => {
     const env = await setup();
     await env.save(A, 'a1');

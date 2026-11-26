@@ -5,6 +5,8 @@ import type { ReadState } from './state/readState';
 /** GitHub backup info for summaries (GithubSync provides it). */
 export interface SummarySync {
   statuses: Map<string, SpecSyncStatus>;
+  /** Locked specs still on GitHub; none when omitted. */
+  removing?: Set<string>;
   githubUrl(meta: StoredSpec): string | null;
 }
 
@@ -20,6 +22,7 @@ export function toSummaries(specs: StoredSpec[], rs: ReadState, sync?: SummarySy
       unread: rs.isUnread(s.id, s.contentHash),
       scope: s.rootPath === home ? ('user' as const) : ('project' as const),
       syncStatus: sync?.statuses.get(s.id) ?? ('none' as const),
+      removing: sync?.removing?.has(s.id) ?? false,
       githubUrl: sync ? sync.githubUrl(s) : null,
     }))
     .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
