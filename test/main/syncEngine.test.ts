@@ -410,4 +410,57 @@ describe('SyncEngine', () => {
     await expect(engine.addRoot({ path: proj, scope: 'project', userAdded: true })).rejects.toThrow('vault unreadable');
     expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: vault unreadable"]);
   });
+  it('a git-cloned skill saves a version without its .git and node_modules files', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('cloned'), '# cloned\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/notes.md', 'notes\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/.git/HEAD', 'ref: refs/heads/main\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/.git/config', '[core]\n');
+    await writeAt(ctx.home, '.claude/skills/cloned/node_modules/x/index.js', 'x\n');
+    await writeAt(ctx.home, skill('later'), '# later\n');
+    const engine = await startEngine(ctx);
+    const s = await byName(ctx.vault, 'cloned');
+    expect(s).toBeDefined();
+    expect(s!.files).toEqual(['notes.md']);
+    expect(s!.skipped).toEqual([
+      { path: '.git', reason: 'ignored-folder' },
+      { path: 'node_modules', reason: 'ignored-folder' },
+    ]);
+    expect(await versionCount(ctx.vault, s!.id)).toBe(1);
+    expect(await byName(ctx.vault, 'later')).toBeDefined();
+    expect(engine.status().problems).toEqual([]);
+  });
+
+  it('one spec whose save throws does not stop the scan', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    await writeAt(ctx.home, skill('beta'), '# beta\n');
+    await writeAt(ctx.home, skill('gamma'), '# gamma\n');
+    const real = ctx.vault.save.bind(ctx.vault);
+    let calls = 0;
+    vi.spyOn(ctx.vault, 'save').mockImplementation(async (input) => {
+      calls++;
+      if (calls === 1) throw new Error('unsafe path');
+      return real(input);
+    });
+    const engine = await startEngine(ctx);
+    const names = (await ctx.vault.listSpecs()).map((s) => s.name).sort();
+    expect(names).toHaveLength(2);
+    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: unsafe path"]);
+
+    await engine.addRoot(ctx.roots[0]); // the rescan saves it, and the problem goes away
+    expect((await ctx.vault.listSpecs()).length).toBe(3);
+    expect(engine.status().problems).toEqual([]);
+  });
+  it('the watcher ignores .git and node_modules inside a skill folder', async () => {
+    const ctx = await setup();
+    const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots });
+    const ignored = (p: string) => (engine as unknown as { isIgnored: (p: string) => boolean }).isIgnored(p);
+    const dir = path.join(ctx.home, '.claude/skills/cloned');
+    expect(ignored(path.join(dir, 'notes.md'))).toBe(false);
+    expect(ignored(path.join(dir, '.git'))).toBe(true);
+    expect(ignored(path.join(dir, '.git/HEAD'))).toBe(true);
+    expect(ignored(path.join(dir, 'node_modules/x/index.js'))).toBe(true);
+    expect(ignored(ctx.home)).toBe(false);
+  });
 });

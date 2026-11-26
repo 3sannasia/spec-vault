@@ -142,3 +142,49 @@ describe('skill folder with a symlinked SKILL.md', () => {
     expect(Object.keys(r.files)).toEqual(['notes.md']);
   });
 });
+
+describe('skill folders with repository data and packages', () => {
+  it('skips .git and node_modules and lists them as ignored folders', async () => {
+    const dir = await makeTmpDir();
+    const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
+    await writeAt(dir, 'skills/s/notes.md', 'mine');
+    await writeAt(dir, 'skills/s/.git/HEAD', 'ref: refs/heads/main\n');
+    await writeAt(dir, 'skills/s/.git/config', '[core]\n');
+    await writeAt(dir, 'skills/s/node_modules/x/index.js', 'x');
+    await writeAt(dir, 'skills/s/sub/.git', 'gitdir: ../.git/modules/sub\n');
+    await writeAt(dir, 'skills/s/sub/a.md', 'a');
+    const r = await extract(skillSpec(p));
+    expect(r.kind).toBe('ok');
+    if (r.kind !== 'ok') return;
+    expect(Object.keys(r.files).sort()).toEqual(['notes.md', 'sub/a.md']);
+    expect(r.skipped).toEqual([
+      { path: '.git', reason: 'ignored-folder' },
+      { path: 'node_modules', reason: 'ignored-folder' },
+      { path: 'sub/.git', reason: 'ignored-folder' },
+    ]);
+  });
+
+  it('skips other spellings git refuses', async () => {
+    const dir = await makeTmpDir();
+    const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
+    await writeAt(dir, 'skills/s/.GIT. /HEAD', 'x');
+    await writeAt(dir, 'skills/s/git~1/HEAD', 'x');
+    const r = await extract(skillSpec(p));
+    if (r.kind !== 'ok') throw new Error('not ok');
+    expect(r.files).toEqual({});
+    expect(r.skipped.map((f) => f.reason)).toEqual(['ignored-folder', 'ignored-folder']);
+  });
+
+  it('keeps at most 500 files and lists the rest as too many', async () => {
+    const dir = await makeTmpDir();
+    const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
+    await mkdir(path.join(dir, 'skills/s/f'), { recursive: true });
+    for (let i = 0; i < 501; i++) {
+      await writeFile(path.join(dir, 'skills/s/f', `${String(i).padStart(3, '0')}.md`), `${i}`);
+    }
+    const r = await extract(skillSpec(p));
+    if (r.kind !== 'ok') throw new Error('not ok');
+    expect(Object.keys(r.files)).toHaveLength(500);
+    expect(r.skipped).toEqual([{ path: 'f/500.md', reason: 'too-many-files' }]);
+  });
+});

@@ -9,16 +9,53 @@ export type ExtractResult =
   | { kind: 'unreadable'; reason: string };
 
 const MAX_FILE_BYTES = 1_048_576;
+/** Most supporting files kept for one skill; the rest are listed as skipped. */
+export const MAX_SKILL_FILES = 500;
 /** Finder litter: never a part of a skill. */
 const IGNORED = new Set(['.DS_Store']);
+/** Folders that are never part of a skill: a git clone's repository data and installed packages. */
+const IGNORED_FOLDERS = new Set(['node_modules']);
+
+function stripTrailingDotsAndSpaces(s: string): string {
+  let end = s.length;
+  while (end > 0 && (s[end - 1] === '.' || s[end - 1] === ' ')) end--;
+  return s.slice(0, end);
+}
+
+/**
+ * A path segment git (and isomorphic-git) refuses to store: `.git` in any spelling
+ * (case, trailing dots or spaces, NTFS short names and streams, HFS+ ignorable characters),
+ * names made only of dots and spaces, and names with a backslash.
+ */
+export function isUnsafeSegment(name: string): boolean {
+  const hfsClean = name.replace(/[\u200C-\u200F\u202A-\u202E\u206A-\u206F\uFEFF]/g, '');
+  const ntfsClean = hfsClean.split(':')[0];
+  const normalized = stripTrailingDotsAndSpaces(ntfsClean.toLowerCase());
+  return (
+    name.includes('\\') ||
+    name.includes('/') ||
+    (normalized === '' && ntfsClean !== '') ||
+    normalized === '.git' ||
+    /^\.?git~[1-9]$/.test(normalized)
+  );
+}
+
+/** A folder Spec Vault never reads or watches inside a skill: `.git`, `node_modules`, or an unsafe name. */
+export function isIgnoredFolder(name: string): boolean {
+  return IGNORED_FOLDERS.has(name) || isUnsafeSegment(name);
+}
+
+const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 /**
  * Reads the supporting files of a skill folder (everything but the top-level SKILL.md).
- * Never follows symlinked directories; skips binary and over-large files.
+ * Never follows symlinked directories; skips binary and over-large files, ignored folders
+ * (listed once each), and every file after the first MAX_SKILL_FILES kept ones.
  */
 async function readSkillFiles(skillDir: string): Promise<{ files: Record<string, string>; skipped: SkippedFile[] }> {
   const files: Record<string, string> = {};
   const skipped: SkippedFile[] = [];
+  const candidates: string[] = [];
   const pending: string[] = [''];
   while (pending.length > 0) {
     const relDir = pending.pop()!;
@@ -32,39 +69,56 @@ async function readSkillFiles(skillDir: string): Promise<{ files: Record<string,
     for (const entry of entries) {
       const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
       if (rel === 'SKILL.md' || IGNORED.has(entry.name)) continue;
-      const abs = path.join(skillDir, rel);
       if (entry.isDirectory()) {
-        pending.push(rel);
+        if (isIgnoredFolder(entry.name)) skipped.push({ path: rel, reason: 'ignored-folder' });
+        else pending.push(rel);
         continue;
       }
-      let st;
-      try {
-        st = await (entry.isSymbolicLink() ? fs.stat(abs) : fs.lstat(abs));
-      } catch {
-        continue; // vanished, or a dangling or looping link
-      }
-      if (!st.isFile()) continue; // symlinked folders, sockets and the like
-      if (st.size > MAX_FILE_BYTES) {
-        skipped.push({ path: rel, reason: 'too-large' });
+      // A `.git` file (a submodule's or worktree's pointer) or another name git refuses.
+      if (isUnsafeSegment(entry.name)) {
+        skipped.push({ path: rel, reason: 'ignored-folder' });
         continue;
       }
-      let buf: Buffer;
-      try {
-        buf = await fs.readFile(abs);
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
-        throw e;
-      }
-      if (buf.length > MAX_FILE_BYTES) {
-        skipped.push({ path: rel, reason: 'too-large' });
-      } else if (await isBinaryFile(buf)) {
-        skipped.push({ path: rel, reason: 'binary' });
-      } else {
-        files[rel] = buf.toString('utf8').replace(/\r\n/g, '\n');
-      }
+      candidates.push(rel);
     }
   }
-  skipped.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  candidates.sort();
+
+  let kept = 0;
+  for (const rel of candidates) {
+    if (kept >= MAX_SKILL_FILES) {
+      skipped.push({ path: rel, reason: 'too-many-files' });
+      continue;
+    }
+    const abs = path.join(skillDir, rel);
+    let st;
+    try {
+      st = await fs.stat(abs); // follows a link to a file; a link to a folder is not a file
+    } catch {
+      continue; // vanished, or a dangling or looping link
+    }
+    if (!st.isFile()) continue; // symlinked folders, sockets and the like
+    if (st.size > MAX_FILE_BYTES) {
+      skipped.push({ path: rel, reason: 'too-large' });
+      continue;
+    }
+    let buf: Buffer;
+    try {
+      buf = await fs.readFile(abs);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw e;
+    }
+    if (buf.length > MAX_FILE_BYTES) {
+      skipped.push({ path: rel, reason: 'too-large' });
+    } else if (await isBinaryFile(buf)) {
+      skipped.push({ path: rel, reason: 'binary' });
+    } else {
+      files[rel] = buf.toString('utf8').replace(/\r\n/g, '\n');
+      kept++;
+    }
+  }
+  skipped.sort(byPath);
   return { files, skipped };
 }
 

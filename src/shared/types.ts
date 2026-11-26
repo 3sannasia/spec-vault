@@ -5,7 +5,7 @@ export type SpecFormat = 'markdown' | 'toml' | 'json';
 export interface SkippedFile {
   /** POSIX path relative to the skill folder */
   path: string;
-  reason: 'binary' | 'too-large';
+  reason: 'binary' | 'too-large' | 'ignored-folder' | 'too-many-files';
 }
 
 export interface Root {

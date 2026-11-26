@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GithubState, SpecSummary, VersionInfo } from '../../shared/types';
+import type { GithubState, SkippedFile, SpecSummary, VersionInfo } from '../../shared/types';
 import { diffLines } from '../lib/diff';
 import { clockTime, monthDay } from '../lib/groupByDay';
 import { relativeTime } from '../lib/relativeTime';
@@ -9,6 +9,12 @@ import { TYPE_LABELS } from '../lib/typeLabels';
 
 const REMOVED_NOTE = 'The original file was removed. Its history is kept here.';
 const COPIED_MS = 1500;
+const SKIPPED_TEXT: Record<SkippedFile['reason'], string> = {
+  binary: 'Not saved: binary file',
+  'too-large': 'Not saved: over 1 MB',
+  'ignored-folder': 'Not saved: ignored folder',
+  'too-many-files': 'Not saved: too many files in this skill',
+};
 
 interface Props {
   spec: SpecSummary;
@@ -236,7 +242,7 @@ export function Viewer({ spec, onOpened }: Props) {
                 {spec.skipped.map((f) => (
                   <li key={f.path}>
                     <span className="file-name">{f.path}</span>{' '}
-                    <span className="muted">{f.reason === 'binary' ? 'Not saved: binary file' : 'Not saved: over 1 MB'}</span>
+                    <span className="muted">{SKIPPED_TEXT[f.reason]}</span>
                   </li>
                 ))}
               </ul>

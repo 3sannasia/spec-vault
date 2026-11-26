@@ -4,7 +4,7 @@ import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import type { FoundSpec, Root, StoredSpec, SyncStatus } from '../../shared/types';
 import { discover, matchSpec } from '../sources/discover';
-import { extract } from '../sources/extract';
+import { extract, isIgnoredFolder } from '../sources/extract';
 import { isRelevantPath } from '../sources/toolPaths';
 import type { ReadState } from '../state/readState';
 import type { Vault } from '../vault/vault';
@@ -55,6 +55,8 @@ export class SyncEngine extends EventEmitter {
   private watcherError: string | null = null;
   /** The last failed work item's error, until a later save succeeds. */
   private saveError: string | null = null;
+  /** Specs whose own save failed during a scan or folder event: id → error, until that spec saves. */
+  private specErrors = new Map<string, string>();
   private unreadableCount = 0;
   private lastSavedAt: string | null = null;
 
@@ -80,7 +82,9 @@ export class SyncEngine extends EventEmitter {
   status(): SyncStatus {
     const problems = [...this.unreachable].map(unreachableProblem);
     if (this.watcherError !== null) problems.push(watcherProblem(this.watcherError));
-    if (this.saveError !== null) problems.push(saveProblem(this.saveError));
+    const saveErrors = new Set(this.specErrors.values());
+    if (this.saveError !== null) saveErrors.add(this.saveError);
+    for (const message of saveErrors) problems.push(saveProblem(message));
     if (this.unreadableCount > 0) problems.push(unreadableProblem(this.unreadableCount));
     return { state: this.state, problems, lastSavedAt: this.lastSavedAt };
   }
@@ -172,7 +176,14 @@ export class SyncEngine extends EventEmitter {
   /** R3: ignore p only when no root containing it finds it relevant; never ignore a root. */
   private isIgnored(p: string): boolean {
     const abs = path.resolve(p);
-    return !this.roots.some((r) => path.resolve(r.path) === abs || isRelevantPath(r, abs));
+    return !this.roots.some((r) => {
+      const rootAbs = path.resolve(r.path);
+      if (rootAbs === abs) return true;
+      if (!isRelevantPath(r, abs)) return false;
+      // Never watch inside a `.git` or `node_modules` folder (a git-cloned skill, say).
+      const rel = path.relative(rootAbs, abs);
+      return !rel.split(path.sep).some(isIgnoredFolder);
+    });
   }
 
   private schedule(p: string): void {
@@ -246,7 +257,7 @@ export class SyncEngine extends EventEmitter {
       const { specs } = await discover(this.roots.filter((r) => r.path === p || isRelevantPath(r, p)));
       for (const spec of specs) {
         if (!spec.sourcePath.startsWith(prefix)) continue;
-        if (await this.processSpec(spec, byId.get(spec.id))) changed.push(spec.id);
+        if (await this.processSpecSafely(spec, byId.get(spec.id))) changed.push(spec.id);
       }
       // A folder inside a skill folder: the skill itself changed.
       const inner = await matchSpec(this.roots, p);
@@ -299,7 +310,7 @@ export class SyncEngine extends EventEmitter {
 
     for (const spec of specs) {
       if (this.stopped) return specs.length;
-      if (await this.processSpec(spec, byId.get(spec.id))) changed.push(spec.id);
+      if (await this.processSpecSafely(spec, byId.get(spec.id))) changed.push(spec.id);
     }
 
     const foundPaths = new Set(specs.map((s) => s.resolvedPath));
@@ -326,6 +337,22 @@ export class SyncEngine extends EventEmitter {
     if (statusChanged) this.emitStatus();
     this.emitChanged(changed);
     return specs.length;
+  }
+
+  /**
+   * processSpec for one of many specs: a failure is recorded as a problem for this spec only,
+   * so the specs after it are still saved.
+   */
+  private async processSpecSafely(spec: FoundSpec, stored: StoredSpec | undefined): Promise<boolean> {
+    try {
+      const changed = await this.processSpec(spec, stored);
+      if (this.specErrors.delete(spec.id)) this.emitStatus();
+      return changed;
+    } catch (err) {
+      this.specErrors.set(spec.id, err instanceof Error ? err.message : String(err));
+      this.emitStatus();
+      return false;
+    }
   }
 
   /** extract → save. Returns true when the spec got a new version or its removed flag changed. */
