@@ -36,7 +36,6 @@ Rollback stays manual (owner's decision): the developer copies an old version an
   - **Backing up a single spec on its own.** For now every back-up icon starts the full backup, which keeps one push path and one batch.
   - **Searching the text inside specs**, showing the matching line under each result. Search covers names, tools and types for now.
   - **A CI check that flags pull requests changing the app's behavior without touching the spec**, so the spec can't quietly fall behind the code.
-  - **Linking each spec behavior to the test that proves it**, so a rebuild from the spec can be checked against it.
 
 ## Anti-goals
 
@@ -80,6 +79,12 @@ No existing app or library does what Spec Vault's sync does (watch AI tool folde
 
 The owner also considered **redesigning the local vault into the readable layout**. It would not remove the second repo (Always-local specs would still be in the vault's history), it needs a risky migration of every v1 user's only copy of their history, and it makes v2 larger. Kept as a possible later project.
 
+## How scenarios work
+
+Each Design section ends with **Scenarios**: the acceptance criteria for v2, written so a developer new to Spec Vault can see what the app must do. Each has an ID (for example LOCK-03) and reads "given … when … then …". Every scenario has an automated test whose name starts with its ID in brackets (`[LOCK-03] …`), and `test/specScenarios.test.ts` fails when a scenario has no test, so `npm test` is the checklist. A scenario marked "(checked by hand)" can't be automated (real GitHub, real tool installs, how something looks) and is checked by running the app before each pull request. Before a pull request goes to the owner, every scenario passes (owner's decision, 2026-11-26: the spec's behaviors and tests are the builder's acceptance checklist, so the owner reviews a change already shown to meet the spec).
+
+When behavior changes, its scenario changes first, then a failing test, then the code.
+
 ## Design
 
 ### Discovery: tools and locations
@@ -98,6 +103,24 @@ On every start, and continuously while running (as in v1), Spec Vault looks in t
 **Shared files.** Some files are read by more than one tool: `~/.agents/skills/` (Codex and Devin), `CLAUDE.md` and `AGENTS.md` (Claude Code or Codex, and Devin). Each such spec appears **once**, under the tool that owns the location (Claude Code for `.claude/...` and `CLAUDE.md`, Codex for `.agents/...` and `AGENTS.md`), with a small "Also used by Devin" label (builder's call, confirmed by the owner).
 
 **Whole skill folders.** For any skill (a folder with `SKILL.md`), the vault also stores the other files in that folder and its subfolders. A new version is recorded when any file in the folder changes. Limits (builder's call): skip files over 1 MB and anything that looks binary, and list skipped files in the viewer so nothing is silently missing. `.git` and `node_modules` folders inside a skill (a skill cloned from GitHub, say), and any other name git refuses to store, are never read, watched or saved; each is listed once as "Not saved: ignored folder". A skill keeps at most 500 supporting files (the first 500 by path); the rest are listed as "Not saved: too many files in this skill" (builder's call). If one spec can't be saved, the others found in the same scan are still saved, and the problem is shown in the status banner until that spec saves (builder's call). Existing v1 vaults need no migration: supporting files are simply added to each skill's next version.
+
+**Scenarios: discovery**
+
+- **DISC-01 Devin global skills.** Given `~/.config/devin/skills/notes/SKILL.md`, when Spec Vault scans, then "notes" appears under Devin as a slash workflow.
+- **DISC-02 Devin global rules.** Given `~/.devin/global_rules.md` and `~/.devin/rules/style.md`, when Spec Vault scans, then both appear under Devin as instructions.
+- **DISC-03 Devin global workflows.** Given `~/.codeium/windsurf/global_workflows/deploy.md`, when Spec Vault scans, then "deploy" appears under Devin as a slash workflow.
+- **DISC-04 Devin hooks.** Given `~/.config/devin/config.json` with a `hooks` section and other settings, when Spec Vault scans, then one Devin hooks spec holds only the `hooks` section.
+- **DISC-05 Devin in projects.** Given an added project folder with `.devin/skills/`, `.devin/rules/`, `.devin/workflows/`, `.devin/hooks.v1.json` or a `hooks` section in `.devin/config.json`, when Spec Vault scans, then each appears in that project's group with the type above.
+- **DISC-06 Older Windsurf locations.** Given an added project folder with `.windsurf/skills/`, `.windsurf/rules/*.md`, `.windsurf/workflows/*.md`, `.windsurfrules` or `.windsurf/global_rules.md`, when Spec Vault scans, then each is found as a Devin spec.
+- **DISC-07 Shared files appear once.** Given a skill in `~/.agents/skills/` or a `CLAUDE.md` / `AGENTS.md`, when Spec Vault scans, then it appears once, under the tool that owns the location, labelled "Also used by Devin".
+- **DISC-08 Whole skill folders.** Given a skill folder with `SKILL.md` and a `scripts/run.sh`, when only `run.sh` changes, then a new version is recorded and it holds both files.
+- **DISC-09 Large and binary files skipped.** Given a skill folder holding a file over 1 MB and a binary file, when the skill is saved, then neither is stored and the viewer lists both as skipped.
+- **DISC-10 Ignored folders.** Given a skill folder containing `.git/` or `node_modules/`, when the skill is saved, then nothing inside them is read, watched or stored, and each is listed once as "Not saved: ignored folder".
+- **DISC-11 File limit.** Given a skill folder with more than 500 supporting files, when it is saved, then the first 500 by path are stored and the rest are listed as "Not saved: too many files in this skill".
+- **DISC-12 One bad spec doesn't block the rest.** Given a scan where one spec can't be saved, when the scan finishes, then the other specs are saved and the status banner names the problem until that spec saves.
+- **DISC-13 v1 vaults need no migration.** Given a v1 vault whose skills have only `SKILL.md`, when v2 next saves such a skill, then its supporting files are added in that new version and earlier versions are untouched.
+- **DISC-14 Tool folders are never written.** Given any scan, save or sync, then no file in a tool's folder is created, changed, moved or deleted.
+- **DISC-15 Real installs.** Given real Devin, older Windsurf and Cursor installs, the paths above find their specs (checked by hand; see Open items).
 
 ### Sidebar grouping
 
@@ -149,6 +172,32 @@ Spec Vault
 - **Backed-up footer** (owner's decision, 2026-11-26): when everything is backed up, the sidebar footer is centered: "Backed up to GitHub" with the check mark to its right, the time of the last backup below it (for example "Just now", refreshed every 30 seconds), and **GitHub settings** underneath. The repo name is shown in GitHub settings rather than in the footer.
 - **Unread** (owner's decision, 2026-11-25; replaces v1's orange dot): a spec that changed since the user last opened it shows its name in **bold**, in the sidebar and on the home page, with no extra mark. Screen readers hear "changed since you last opened it". Opening the spec makes the name regular again. The rules for what counts as unread are unchanged from v1.
 - Empty tools and empty types are hidden. A spec whose file comes back returns to its normal folder. The home page stays as in v1 (all specs, newest first, with search) and shows the same status icons, which work as the same switch.
+
+**Scenarios: sidebar and footer**
+
+- **SB-01 Grouping.** Given specs from several tools, an added project folder and a spec whose source file is gone, when the sidebar shows Folders, then each tool is a top-level folder with a subfolder per type, Projects holds a folder per added folder, and the gone spec is under No longer in use.
+- **SB-02 Folders open and close.** Given a folder row, when the user clicks it, then it opens or closes and its chevron shows which; folder rows never show counts.
+- **SB-03 Folders stay as left.** Given the user closed a folder, when the app restarts, then it is still closed; on first launch every folder is open except No longer in use.
+- **SB-04 Empty groups hidden.** Given a tool or type with no specs, then it isn't shown; when a gone spec's file comes back, then the spec returns to its normal folder.
+- **SB-05 Tool colors and logos.** Given a tool folder, then it shows the tool's badge and its brand color on guide lines and subfolder icons, and Projects and No longer in use use grey.
+- **SB-06 Resizable width.** Given the sidebar edge, when the user drags it, then the width changes between 200 and 420 px; double-clicking resets it to 260 px; with the edge focused, left and right arrows change it by 16 px; the width is the same after a restart.
+- **SB-07 Pinned footer.** Given more specs than fit, then only the folder tree scrolls; the tiles, the sync footer and Add folder stay in place.
+- **SB-08 Whole row opens the spec.** Given a spec row, when the user clicks anywhere on it except the status icon, then the spec opens; clicking the status icon only asks to lock or unlock; the name is a button, so Enter opens it from the keyboard.
+- **SB-09 Removing an added folder.** Given a folder under Projects, then it shows a trash icon on hover and focus, and right-clicking offers "Remove Folder…"; tool folders have neither. When the user chooses either, then a dialog asks "Remove “<folder>” from Spec Vault?" with Cancel as the default; on Remove, Spec Vault stops watching the folder, its specs move to No longer in use with their versions kept, and nothing on disk changes.
+- **SB-10 A spec found twice stays.** Given a spec found through two watched folders, when one folder is removed, then the spec stays where it is.
+- **SB-11 Unreachable folder.** Given an added folder that was moved or deleted, then the banner says "Can't reach <folder>. Versions saved so far are kept." with a Remove folder button that removes it as in SB-09.
+- **SB-12 Dismissing banner messages.** Given a banner message, when the user clicks its ✕, then it hides while the problem lasts; when the problem goes away and comes back, then the message shows again.
+- **SB-13 Unread in bold.** Given a spec that changed since it was last opened, then its name is bold in the sidebar and on the main page and screen readers hear "changed since you last opened it"; when the user opens it, then the name is regular again.
+- **SB-14 Tiles.** Given the sidebar, then Recent and a Folders | Backup switch sit side by side. When Recent is clicked, then the main page opens and Recent is marked current; when Backup or Folders is clicked, then exactly that part is pressed and the scroll area swaps views. Choosing Recent leaves the view as it is, and the view is back to Folders after a restart.
+- **SB-15 Backup tile dot.** Given the GitHub state, then the Backup tile shows no dot when everything is backed up, grey while backing up, clay while not connected or connecting, and red on an error or pause, and its accessible name says the same in words ("Backup, backing up").
+- **SB-16 Backup view groups.** Given locked, waiting, failed and backed-up specs, when the Backup view opens, then the groups are Locked to this Mac, Needs backing up and Backed up · N, in that order, each hidden when empty, each holding tool folders with the specs under them; Backed up starts collapsed; open and closed groups last for the session only.
+- **SB-17 Backup view notes.** Given a locked spec still on GitHub, then its row says "Removing from GitHub on next backup"; given a spec that couldn't be backed up, then its row says "Couldn't back up".
+- **SB-18 Back up now.** Given specs waiting, when the user clicks the upload icon after "Needs backing up" ("Back up all now") or on any of its specs, then the full backup starts at once; each spec's button has its own accessible name, "Back up now: everything waiting, including <spec name>".
+- **SB-19 Backup view while not connected.** Given GitHub isn't connected, then the Backup view shows "Not backed up yet" with Connect GitHub and still lists locked specs; before the GitHub state is known, that line isn't shown.
+- **SB-20 Calm footer while backing up.** Given changes waiting, pushing or the first upload running, then the footer shows only "Backing up…" and GitHub settings, with no spinner, numbers or countdown, and no banner appears at the top of the window.
+- **SB-21 Backed-up footer.** Given everything is backed up, then the footer shows "Backed up to GitHub" with a check to its right, the last backup time below (for example "Just now", refreshed every 30 seconds) and GitHub settings.
+- **SB-22 Footer problems.** Given GitHub can't be reached, then the footer shows the error with its retry countdown ticking; given an expired sign-in, then "Sign in to GitHub again" with a Sign in again button; given a pause, then "Sync paused" with See details; given no connection, then "Not backed up yet" with Connect GitHub.
+- **SB-23 Main page status icons.** Given the main page, then every spec shows the same status icon as the sidebar, and it works as the same lock switch (with confirmation).
 
 ### GitHub sync
 
@@ -212,6 +261,67 @@ Names follow the source files. If two specs would land on the same path (two add
 
 **Disconnecting** stops pushes and forgets the sign-in. The local vault and library stay, and so does the record of what was last pushed; reconnecting to the same repo resumes from there, while connecting a different repo starts its record fresh (builder's call).
 
+**Scenarios: connecting**
+
+- **CONN-01 Device sign-in.** Given the connect dialog, when the user signs in, then it shows a code and opens github.com/login/device, and continues once GitHub accepts the code.
+- **CONN-02 Token instead.** Given the connect dialog, when the user chooses "Use a token instead" and pastes a token and the repo's URL, then that repo is connected without device sign-in.
+- **CONN-03 App not installed.** Given the user signed in but the Spec Vault GitHub App has no access to their repo, then the app opens GitHub's install page and waits, then continues once access is given.
+- **CONN-04 Choosing the repo.** Given device sign-in, then the repo list shows the repos the App's installation can reach, and the user picks one.
+- **CONN-05 Empty repo.** Given an empty private repo, when it is connected, then it becomes this Mac's library with a marker holding this Mac's ID.
+- **CONN-06 This Mac's library.** Given a repo whose marker holds this Mac's ID, when it is connected, then syncing resumes without asking.
+- **CONN-07 Continuing another Mac's library.** Given a repo whose marker holds another ID, when it is connected, then "Continue this library on this Mac?" shows where and when it was last pushed and how many specs and versions it holds; on yes, the repo is downloaded, the marker gets this Mac's ID, and new versions build on top; "Choose another repo" cancels.
+- **CONN-08 One Mac at a time.** Given this Mac is syncing, when another Mac continues the library, then this Mac stops pushing and says why in plain words.
+- **CONN-09 Repos that are refused.** Given a repo with other content and no marker, branches but no `main`, or a symlink or submodule link, when the user picks it, then it is refused with a plain explanation and nothing is pushed.
+- **CONN-10 Public repos refused.** Given a public repo, when the user picks it, then it is refused and the app asks for a private one.
+- **CONN-11 Full history first.** Given a vault with several versions of several specs, one of them locked, when GitHub is connected, then the first push holds one commit per version, in date order, and none for the locked spec.
+- **CONN-12 Catching up after reconnecting.** Given versions recorded while disconnected, when the same repo is reconnected, then those versions are pushed the same way; given a different repo, then its record starts fresh.
+- **CONN-13 Real GitHub sign-in.** Given the registered Spec Vault GitHub App, the device sign-in and install steps work against github.com (checked by hand; the App isn't registered yet, see Open items).
+
+**Scenarios: the library repo**
+
+- **LIB-01 Layout for people.** Given specs from each tool and an added project, when they are pushed, then the repo holds them at the paths shown above, a generated README lists every spec with its tool, type and description, and `.specvault-library` holds the marker.
+- **LIB-02 Name collisions.** Given two specs that would land on the same path, including names differing only in case, then the later one gets a short suffix.
+- **LIB-03 Deleted sources kept.** Given a pushed spec whose source file is deleted, when the next backup runs, then its last version moves to `no-longer-in-use/`.
+- **LIB-04 One commit per version.** Given a spec with a new version, when it is pushed, then the commit has the version's original time and a message like "Updated review (Claude Code)".
+- **LIB-05 Hooks only.** Given a tool settings file with a hooks section, then the library file holds only that section.
+
+**Scenarios: backing up**
+
+- **BATCH-01 Batches.** Given a push just finished, when a spec changes, then a batch starts and is pushed about 60 seconds later, and other changes in that minute join it.
+- **BATCH-02 Status while waiting and after.** Given a spec in a waiting batch, then it shows a loading symbol; after the push succeeds, then it shows a check mark.
+- **BATCH-03 Back up now skips the wait.** Given a waiting batch, when the user asks to back up now, then it is pushed at once.
+- **BATCH-04 Repo made public.** Given a connected repo that is made public, when the next push is due, then nothing is pushed, syncing pauses with a plain message, it checks again every 5 minutes, and resumes once the repo is private.
+- **BATCH-05 GitHub unreachable.** Given GitHub can't be reached, then waiting specs show ✗, the footer says "Can't reach GitHub. Retrying in <n>s.", commits wait in the library, retries come after 30 seconds, 1 minute, then every 5 minutes, each request gives up after 60 seconds, and everything waiting is pushed once GitHub is back.
+- **BATCH-06 Expired sign-in.** Given a revoked or expired sign-in, then the footer says "Sign in to GitHub again to keep backing up." with a Sign in again button, and nothing retries on its own.
+- **BATCH-07 Push refused.** Given GitHub refuses a push because it has new commits, then Spec Vault fetches, rebuilds and pushes once more; if that is refused too, or GitHub declines the update (for example branch protection), then it stops with "GitHub refused the push. Check the repo's branch protection settings." and doesn't retry on its own.
+- **BATCH-08 Can't read what's waiting.** Given Spec Vault's own vault or library can't be read, then the footer says "Spec Vault couldn't check what needs backing up. Retrying in <n>s." on the 30 s, 1 min, 5 min schedule, never "Backed up" while a version waits, and the batch starts as usual once reading works.
+- **BATCH-09 Links on GitHub.** Given the repo on GitHub contains a symlink or submodule link, then it is never checked out, syncing pauses with "Your library repo on GitHub contains a link Spec Vault can't safely use (<path>). Remove it on GitHub to keep syncing.", and it looks again every 5 minutes; no write into the local library goes through a link.
+- **BATCH-10 Outside commits kept.** Given someone adds a file on github.com that Spec Vault doesn't manage, when the next push runs, then that commit is kept and the push builds on top of it.
+- **BATCH-11 Outside edits to managed files.** Given someone edits a file Spec Vault manages on github.com, when the next push runs, then syncing pauses and the sync-paused panel opens on whatever page is showing, with the GitHub edit and the Mac's version side by side; "Use my Mac's version" adds a commit on top so nothing on GitHub is lost; the panel can be dismissed and reopened with See details; Spec Vault never force-pushes.
+
+**Scenarios: locking**
+
+- **LOCK-01 The status icon is the switch.** Given a spec, then its status icon is a loading symbol, check mark, ✗ or lock (an outline lock while not connected), and its label says what clicking does, for example "Waiting to push. Click to lock it to this Mac".
+- **LOCK-02 Confirm first.** Given any lock control (sidebar in Folders or Backup, main page, or the viewer's Always local checkbox), when the user clicks it, then a dialog asks "Lock to this Mac?" or "Back up to GitHub?" with the spec's name and tool; nothing changes until Lock or Back up is clicked; Cancel and Escape leave the spec as it was; focus stays in the dialog and returns to the control afterwards.
+- **LOCK-03 Unlock wording.** Given GitHub is connected, when the user unlocks a spec, then the dialog says "This spec will be backed up to GitHub with the next backup, in about a minute."; given it isn't connected, then it says "This spec will be backed up once GitHub is connected."
+- **LOCK-04 Locks before connecting.** Given GitHub isn't connected, then unlocked specs show an outline lock labelled "Not backed up. Click to keep it on this Mac only"; when a spec is locked now and GitHub is connected later, then the first upload leaves it out.
+- **LOCK-05 Locked specs never leave the Mac.** Given a locked spec, then none of its versions enter the library or any pushed commit; when a spec in a waiting batch is locked, then it is taken out of the batch.
+- **LOCK-06 Locking a spec already on GitHub.** Given a pushed spec, when it is locked, then the next backup removes it from the library in a new commit, its earlier versions stay in the repo's history, and the app says so.
+- **LOCK-07 Unlocking.** Given a locked spec, when it is unlocked, then its current version joins the next batch.
+- **LOCK-08 Locking while commits wait.** Given commits waiting to be pushed (for example while offline) that include a spec, when that spec is locked, then its waiting versions are removed before the next push and never reach GitHub.
+- **LOCK-09 Local only tag.** Given a locked spec, then it shows "Local only" in the sidebar, main page and viewer, and searching "local" on the main page finds it.
+- **LOCK-10 Always local in the viewer.** Given the viewer, when the user ticks or unticks Always local and cancels the dialog, then the checkbox goes back to how it was.
+
+**Scenarios: viewer and settings**
+
+- **VIEW-01 Open on GitHub.** Given a pushed spec, then the viewer shows Open on GitHub, which opens the spec's file in the repo in the browser; given a locked spec or no connected repo, then the button isn't shown.
+- **VIEW-02 Up to date chip.** Given a spec whose current version is on GitHub, then the viewer shows "On GitHub · up to date".
+- **VIEW-03 Files in this skill.** Given a skill with supporting and skipped files, then the viewer lists its files and marks the skipped ones with the reason.
+- **VIEW-04 Pushed versions marked.** Given a spec's history, then each version that has been pushed shows a check mark.
+- **SET-01 GitHub settings.** Given GitHub is connected, when the user opens GitHub settings, then the dialog names the repo and offers Open repo on GitHub and Disconnect GitHub; Disconnect first asks "Stop backing up to <repo>? Your specs stay on this Mac."
+- **SET-02 Disconnecting.** Given GitHub is connected, when the user disconnects, then pushes stop and the sign-in is forgotten, while the vault, the library and the record of what was pushed stay.
+- **SET-03 Disconnect from a pause.** Given syncing is paused, then the sync-paused panel also offers Disconnect GitHub.
+
 ### Visual design
 
 The agreed mockup for v2 is committed in [`docs/design/v2/`](../../design/v2/README.md) (owner's decision, 2026-11-25): one source file per screen, plus a README with the rules for building from it. It was exported from the Spec Vault v2 Mockups canvas (https://claude.ai/artifact/14ndTegy2MnqFxGLgJ24Dz, private to the owner until shared), which the owner reviewed and agreed on 2026-11-25. The files are a visual reference only: where they and this document differ, this document wins, and their sample data and canvas-specific markup are not part of the design. Its screens:
@@ -230,6 +340,12 @@ Look and feel follow v1, plus each tool's brand color and logo in the sidebar (s
 - Discovery and the vault stay exactly as read-only toward tools as in v1. The only new writes are to Spec Vault's own settings folder (the library repo, sync state) and to the connected GitHub repo.
 - Sign-in tokens are never written to the vault, the library, logs or crash reports.
 
+**Scenarios: safety**
+
+- **SAFE-01 Tokens stay secret.** Given a sign-in token, then it is never written to the vault, the library, logs or crash reports, and it is stored with Electron's `safeStorage`.
+- **SAFE-02 Network use.** Given normal use, the only network traffic is the update check, GitHub sign-in and pushes to the connected repo (checked by hand).
+- **SAFE-03 Look and feel.** Given the app, it matches the Visual design section and the committed mockup (checked by hand).
+
 ## Left to the builder
 
 - Fine visual details beyond the Visual design section.
@@ -237,7 +353,7 @@ Look and feel follow v1, plus each tool's brand color and logo in the sidebar (s
 - Retry and backoff timing, and how sign-in refresh is handled.
 - Name sanitizing for library paths and the collision suffix.
 - How skipped skill files are listed in the viewer, and whether non-`SKILL.md` text files can be opened read-only there.
-- Test strategy, including a fake GitHub remote for tests.
+- Test strategy beyond the scenarios, including a fake GitHub remote for tests.
 
 ## Open items
 
