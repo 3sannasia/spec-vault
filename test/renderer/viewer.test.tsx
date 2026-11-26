@@ -22,6 +22,7 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     contentHash: 'h1',
     unread: true,
+    scope: 'user',
     syncStatus: 'none',
     githubUrl: null,
     alsoUsedBy: [],

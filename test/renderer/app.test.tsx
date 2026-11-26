@@ -18,6 +18,7 @@ function spec(id: string, name: string): SpecSummary {
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
     unread: false,
+    scope: 'user',
     syncStatus: 'none',
     githubUrl: null,
     alsoUsedBy: [],
@@ -48,6 +49,12 @@ beforeEach(() => {
     readVersion: vi.fn(async () => 'body text'),
     markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
+    getGithubState: vi.fn(async () => ({ kind: 'disconnected', deviceSignIn: true }) as const),
+    onGithubState: vi.fn(() => () => {}),
+    getClosedFolders: vi.fn(async () => []),
+    setFolderOpen: vi.fn(async () => undefined),
+    getSidebarWidth: vi.fn(async () => 260),
+    setSidebarWidth: vi.fn(async () => undefined),
     onSpecsChanged: vi.fn((cb: () => void) => {
       specsChanged = cb;
       return unsubs[0];

@@ -3,7 +3,6 @@ import type { SpecSummary } from '../../shared/types';
 import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
 import { TYPE_LABELS } from './Sidebar';
-import { UnreadDot } from './UnreadDot';
 
 interface Props {
   specs: SpecSummary[];
@@ -52,8 +51,10 @@ export function Home({ specs, onOpen }: Props) {
               <button type="button" className="row" onClick={() => onOpen(s.id)}>
                 <span className="row-main">
                   <span className="row-title">
-                    <span className="row-name">{s.name}</span>
-                    {s.unread && <UnreadDot />}
+                    <span className="row-name" style={s.unread ? { fontWeight: 700 } : undefined}>
+                      {s.name}
+                    </span>
+                    {s.unread && <span className="sr-only"> changed since you last opened it</span>}
                     {s.sourceRemoved && <span className="tag">source removed</span>}
                   </span>
                   <span className="row-meta">

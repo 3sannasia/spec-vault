@@ -13,6 +13,7 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (ch: string, fn: (...a: unknown[]) => unknown) => handlers.set(ch, fn) },
 }));
 import { registerIpc } from '../../src/main/ipc';
+import { userRoot } from '../../src/main/sources/toolPaths';
 import { toSummaries } from '../../src/main/summaries';
 import { ReadState } from '../../src/main/state/readState';
 import type { StoredSpec } from '../../src/shared/types';
@@ -72,6 +73,16 @@ describe('toSummaries', () => {
     expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
       ['b', 'local', null],
       ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
+    ]);
+  });
+
+  it('marks specs under the user root as user scope and others as project scope', async () => {
+    const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
+    const home = { ...spec('h', '2026-01-01T00:00:00.000Z', 'hh'), rootPath: userRoot().path };
+    const proj = spec('p', '2026-02-01T00:00:00.000Z', 'hp');
+    expect(toSummaries([home, proj], rs).map((s) => [s.id, s.scope])).toEqual([
+      ['p', 'project'],
+      ['h', 'user'],
     ]);
   });
 

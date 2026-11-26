@@ -1,0 +1,135 @@
+import { useEffect, useState } from 'react';
+import type { GithubState } from '../../shared/types';
+import { relativeTime } from '../lib/relativeTime';
+
+interface Props {
+  state: GithubState | null;
+  onConnect: () => void;
+  /** Opens the sync details; "See details" is plain text without it. */
+  onDetails?: () => void;
+}
+
+type Tone = 'ok' | 'wait' | 'error' | 'idle';
+
+const SVG = { 'aria-hidden': true, width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round' } as const;
+
+function ToneIcon({ tone }: { tone: Tone }) {
+  if (tone === 'ok')
+    return (
+      <svg {...SVG} strokeLinejoin="round">
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    );
+  if (tone === 'wait')
+    return (
+      <svg {...SVG}>
+        <path d="M12 3a9 9 0 1 1-9 9" />
+      </svg>
+    );
+  if (tone === 'error')
+    return (
+      <svg {...SVG}>
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    );
+  return null;
+}
+
+const seconds = (iso: string, now: number) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
+
+export function SyncFooter({ state, onConnect, onDetails }: Props) {
+  const ticking = state?.kind === 'waiting' || (state?.kind === 'error' && state.retryAt !== null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [ticking]);
+
+  if (!state) return null;
+
+  let tone: Tone = 'idle';
+  let title = '';
+  let sub: React.ReactNode = null;
+  let button: React.ReactNode = null;
+  const connectButton = (label: string) => (
+    <button type="button" className="footer-btn" onClick={onConnect}>
+      {label}
+    </button>
+  );
+
+  switch (state.kind) {
+    case 'disconnected':
+      title = 'Not backed up yet';
+      button = connectButton('Connect GitHub');
+      break;
+    case 'signing-in':
+    case 'needs-install':
+    case 'choose-repo':
+    case 'confirm-takeover':
+      title = 'Connecting to GitHub';
+      button = connectButton('Continue');
+      break;
+    case 'uploading':
+      tone = 'wait';
+      title = 'Uploading your library';
+      sub = state.repo;
+      break;
+    case 'idle':
+      tone = 'ok';
+      title = 'Backed up to GitHub';
+      sub = state.lastPushAt ? `${relativeTime(state.lastPushAt, new Date(now))} · ${state.repo}` : state.repo;
+      break;
+    case 'waiting': {
+      tone = 'wait';
+      const n = state.count;
+      title = `Pushing ${n} ${n === 1 ? 'change' : 'changes'} in ${seconds(state.pushAt, now)}s`;
+      sub = 'Click an icon to lock a spec';
+      break;
+    }
+    case 'pushing':
+      tone = 'wait';
+      title = 'Pushing changes';
+      sub = state.repo;
+      break;
+    case 'error':
+      tone = 'error';
+      title = state.signInAgain
+        ? 'Sign in to GitHub again'
+        : state.retryAt
+          ? `Can’t reach GitHub · retrying in ${seconds(state.retryAt, now)}s`
+          : 'Can’t reach GitHub';
+      sub = state.repo;
+      break;
+    case 'paused':
+      tone = 'error';
+      title = 'Sync paused';
+      sub = onDetails ? (
+        <button type="button" className="footer-link" onClick={onDetails}>
+          See details
+        </button>
+      ) : (
+        'See details'
+      );
+      break;
+  }
+
+  return (
+    <div className={`sync-footer tone-${tone}`}>
+      <span className="sync-line">
+        <ToneIcon tone={tone} />
+        <span>
+          <strong>{title}</strong>
+          {sub && (
+            <>
+              <br />
+              <span className="sync-sub">{sub}</span>
+            </>
+          )}
+        </span>
+      </span>
+      {button}
+    </div>
+  );
+}

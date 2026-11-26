@@ -1,4 +1,5 @@
 import type { SpecSummary, SpecSyncStatus, StoredSpec } from '../shared/types';
+import { userRoot } from './sources/toolPaths';
 import type { ReadState } from './state/readState';
 
 /** GitHub backup info for summaries (GithubSync provides it). */
@@ -12,10 +13,12 @@ export interface SummarySync {
  * Pure: kept free of Electron so it can be tested.
  */
 export function toSummaries(specs: StoredSpec[], rs: ReadState, sync?: SummarySync): SpecSummary[] {
+  const home = userRoot().path;
   return specs
     .map((s) => ({
       ...s,
       unread: rs.isUnread(s.id, s.contentHash),
+      scope: s.rootPath === home ? ('user' as const) : ('project' as const),
       syncStatus: sync?.statuses.get(s.id) ?? ('none' as const),
       githubUrl: sync ? sync.githubUrl(s) : null,
     }))

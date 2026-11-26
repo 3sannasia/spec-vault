@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AddFolderResult, SpecSummary, SyncStatus } from '../shared/types';
+import type { AddFolderResult, GithubState, SpecSummary, SyncStatus } from '../shared/types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Home } from './components/Home';
 import { Sidebar } from './components/Sidebar';
+import { DEFAULT_WIDTH, clampWidth } from './components/SidebarResizer';
 import { Splash } from './components/Splash';
 import { StatusBanner } from './components/StatusBanner';
 import { Viewer } from './components/Viewer';
@@ -30,6 +31,8 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [specs, setSpecs] = useState<SpecSummary[]>([]);
   const [status, setStatus] = useState<SyncStatus | null>(null);
+  const [github, setGithub] = useState<GithubState | null>(null);
+  const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
   const [route, setRoute] = useState<Route>({ page: 'home' });
   const listSeq = useRef(0);
   const alive = useRef(true);
@@ -51,6 +54,20 @@ export function App() {
 
     const offSpecs = api.onSpecsChanged(() => void refresh());
     const offStatus = api.onStatus((s) => setStatus(s));
+    const offGithub = api.onGithubState((g) => setGithub(g));
+    // A state pushed while getGithubState() is in flight is newer; keep it.
+    api.getGithubState().then(
+      (g) => {
+        if (alive.current) setGithub((prev) => prev ?? g);
+      },
+      () => {},
+    );
+    api.getSidebarWidth().then(
+      (w) => {
+        if (alive.current) setSidebarWidth(clampWidth(w));
+      },
+      () => {},
+    );
 
     void (async () => {
       try {
@@ -71,6 +88,7 @@ export function App() {
       alive.current = false;
       offSpecs();
       offStatus();
+      offGithub();
     };
   }, [refresh]);
 
@@ -95,13 +113,26 @@ export function App() {
       },
     );
   }, []);
+  const commitWidth = useCallback((px: number) => void window.specVault.setSidebarWidth(px), []);
+  // Task 13 wires this to the connect dialog; until then it starts the device sign-in directly.
+  const connectGithub = useCallback(() => void window.specVault.beginDeviceSignIn().catch(() => {}), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
 
   if (!splashDone) return <Splash done={ready} onFinished={finishSplash} />;
 
   return (
-    <div className="app">
-      <Sidebar specs={specs} route={route} onNavigate={setRoute} onAddFolder={addFolder} />
+    <div className="app" style={{ gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)` }}>
+      <Sidebar
+        specs={specs}
+        route={route}
+        onNavigate={setRoute}
+        onAddFolder={addFolder}
+        github={github}
+        onConnect={connectGithub}
+        width={sidebarWidth}
+        onWidthChange={setSidebarWidth}
+        onWidthCommit={commitWidth}
+      />
       <main className="main">
         <StatusBanner status={status} vaultError={vaultError ?? startError} />
         {notice && (

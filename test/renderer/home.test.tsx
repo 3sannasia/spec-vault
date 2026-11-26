@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Home } from '../../src/renderer/components/Home';
 import type { SpecSummary } from '../../src/shared/types';
 
-const DOT = 'Changed since you last opened it';
-
 function spec(id: string, name: string, updatedAt: string, unread = false): SpecSummary {
   return {
     id,
@@ -20,6 +18,7 @@ function spec(id: string, name: string, updatedAt: string, unread = false): Spec
     updatedAt,
     contentHash: `h-${id}`,
     unread,
+    scope: 'user',
     syncStatus: 'none',
     githubUrl: null,
     alsoUsedBy: [],
@@ -44,11 +43,14 @@ describe('Home', () => {
     expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Newest', 'Middle', 'Oldest']);
   });
 
-  it('shows the unread dot only on the unread spec', () => {
+  it('shows the unread spec name in bold with hidden text and no dot', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
-    const dots = screen.getAllByLabelText(DOT);
-    expect(dots).toHaveLength(1);
-    expect(dots[0].closest('li')?.textContent).toContain('Newest');
+    expect(screen.queryByRole('img')).toBeNull();
+    const hidden = screen.getAllByText(/changed since you last opened it/);
+    expect(hidden).toHaveLength(1);
+    expect(hidden[0].closest('li')?.textContent).toContain('Newest');
+    expect(screen.getByText('Newest').style.fontWeight).toBe('700');
+    expect(screen.getByText('Middle').style.fontWeight).toBe('');
   });
 
   it('calls onOpen with the row id when clicked', () => {

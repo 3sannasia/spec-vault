@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sidebar } from '../../src/renderer/components/Sidebar';
+import { SidebarResizer } from '../../src/renderer/components/SidebarResizer';
+import { SyncFooter } from '../../src/renderer/components/SyncFooter';
+import type { GithubState, SpecSummary, SpecVaultApi } from '../../src/shared/types';
+
+function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
+  return {
+    id,
+    name: id,
+    type: 'workflow',
+    tool: 'Claude Code',
+    format: 'markdown',
+    sourcePath: `/home/${id}.md`,
+    resolvedPath: `/home/${id}.md`,
+    rootPath: '/home',
+    sourceRemoved: false,
+    updatedAt: '2026-11-20T10:00:00.000Z',
+    contentHash: `h-${id}`,
+    unread: false,
+    scope: 'user',
+    syncStatus: 'ok',
+    githubUrl: null,
+    alsoUsedBy: [],
+    libraryRel: 'x.md',
+    files: [],
+    skipped: [],
+    ...over,
+  };
+}
+
+let api: { [K in 'getClosedFolders' | 'setFolderOpen' | 'setLocked']: ReturnType<typeof vi.fn> };
+let closed: string[];
+
+beforeEach(() => {
+  closed = [];
+  api = {
+    getClosedFolders: vi.fn(async () => closed),
+    setFolderOpen: vi.fn(async () => undefined),
+    setLocked: vi.fn(async () => undefined),
+  };
+  window.specVault = api as unknown as SpecVaultApi;
+});
+afterEach(cleanup);
+
+const idle: GithubState = { kind: 'idle', repo: 'me/lib', lastPushAt: null };
+
+async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
+  const onNavigate = vi.fn();
+  render(
+    <Sidebar
+      specs={specs}
+      route={{ page: 'home' }}
+      onNavigate={onNavigate}
+      onAddFolder={() => {}}
+      github={github}
+      onConnect={() => {}}
+      width={260}
+      onWidthChange={() => {}}
+      onWidthCommit={() => {}}
+    />,
+  );
+  await act(async () => {});
+  return onNavigate;
+}
+
+describe('Sidebar', () => {
+  it('unread spec name is bold and has no dot', async () => {
+    await mount([spec('fresh', { unread: true }), spec('seen')]);
+    expect(screen.getByText('fresh')).toHaveProperty('style.fontWeight', '700');
+    expect(screen.getByText('seen').style.fontWeight).toBe('');
+    expect(screen.getAllByText(/changed since you last opened it/)).toHaveLength(1);
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('clicking a folder closes it and calls setFolderOpen', async () => {
+    await mount([spec('review')]);
+    const folder = screen.getByRole('button', { name: /Slash workflows/ });
+    expect(folder.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(folder);
+    expect(api.setFolderOpen).toHaveBeenCalledWith('type:Claude Code/workflow', false);
+    expect(screen.queryByText('review')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Slash workflows/ }));
+    expect(api.setFolderOpen).toHaveBeenLastCalledWith('type:Claude Code/workflow', true);
+    expect(screen.getByText('review')).toBeTruthy();
+  });
+
+  it('folders open from getClosedFolders on mount', async () => {
+    closed = ['tool:Codex', 'removed'];
+    await mount([spec('a'), spec('x', { tool: 'Codex' }), spec('old', { sourceRemoved: true })]);
+    expect(screen.getByRole('button', { name: /Codex/ }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByRole('button', { name: /No longer in use/ }).getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('x')).toBeNull();
+    expect(screen.queryByText('old')).toBeNull();
+    expect(screen.getByText('a')).toBeTruthy();
+  });
+
+  it('clicking a spec name navigates to it', async () => {
+    const onNavigate = await mount([spec('review')]);
+    fireEvent.click(screen.getByText('review'));
+    expect(onNavigate).toHaveBeenCalledWith({ page: 'spec', id: 'review' });
+  });
+
+  it('clicking a check mark calls setLocked(id, true)', async () => {
+    await mount([spec('review', { syncStatus: 'ok' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'On GitHub. Click to lock it to this Mac' }));
+    expect(api.setLocked).toHaveBeenCalledWith('review', true);
+  });
+
+  it('clicking a lock calls setLocked(id, false)', async () => {
+    await mount([spec('review', { syncStatus: 'local' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    expect(api.setLocked).toHaveBeenCalledWith('review', false);
+  });
+
+  it('labels waiting and failed icons', async () => {
+    await mount([spec('a', { syncStatus: 'pending' }), spec('b', { syncStatus: 'error' })]);
+    expect(screen.getByRole('button', { name: 'Waiting to push. Click to lock it to this Mac' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Couldn’t push. Click to lock it to this Mac' })).toBeTruthy();
+  });
+
+  it('no status button when disconnected', async () => {
+    await mount([spec('review', { syncStatus: 'none' })], { kind: 'disconnected', deviceSignIn: true });
+    expect(screen.queryByRole('button', { name: /lock it to this Mac|Click to push it/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeTruthy();
+    expect(screen.getByText('Not backed up yet')).toBeTruthy();
+  });
+});
+
+describe('SidebarResizer', () => {
+  function setup(width = 260) {
+    const onChange = vi.fn();
+    const onCommit = vi.fn();
+    render(<SidebarResizer width={width} onChange={onChange} onCommit={onCommit} />);
+    return { sep: screen.getByRole('separator'), onChange, onCommit };
+  }
+  const ptr = (type: string, clientX: number) =>
+    new MouseEvent(type, { bubbles: true, clientX }) as unknown as PointerEvent;
+
+  it('exposes its range', () => {
+    const { sep } = setup();
+    expect(sep.getAttribute('aria-valuemin')).toBe('200');
+    expect(sep.getAttribute('aria-valuemax')).toBe('420');
+    expect(sep.getAttribute('aria-valuenow')).toBe('260');
+    expect(sep.getAttribute('aria-orientation')).toBe('vertical');
+    expect(sep.tabIndex).toBe(0);
+  });
+
+  it('dragging clamps to 200-420 and saves once on release', () => {
+    const { sep, onChange, onCommit } = setup();
+    fireEvent(sep, ptr('pointerdown', 100));
+    fireEvent(sep, ptr('pointermove', 150));
+    expect(onChange).toHaveBeenLastCalledWith(310);
+    fireEvent(sep, ptr('pointermove', 900));
+    expect(onChange).toHaveBeenLastCalledWith(420);
+    fireEvent(sep, ptr('pointermove', -900));
+    expect(onChange).toHaveBeenLastCalledWith(200);
+    expect(onCommit).not.toHaveBeenCalled();
+    fireEvent(sep, ptr('pointerup', -900));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(onCommit).toHaveBeenCalledWith(200);
+    fireEvent(sep, ptr('pointermove', 500));
+    expect(onChange).toHaveBeenLastCalledWith(200);
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
+  it('double-click resets to 260', () => {
+    const { sep, onChange, onCommit } = setup(380);
+    fireEvent.doubleClick(sep);
+    expect(onChange).toHaveBeenCalledWith(260);
+    expect(onCommit).toHaveBeenCalledWith(260);
+  });
+
+  it('arrow keys resize by 16', () => {
+    const { sep, onChange, onCommit } = setup(260);
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith(276);
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith(244);
+    expect(onCommit).toHaveBeenCalledTimes(2);
+  });
+
+  it('arrow keys stop at the limits', () => {
+    const { sep, onChange } = setup(205);
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect(onChange).toHaveBeenLastCalledWith(200);
+  });
+});
+
+describe('SyncFooter', () => {
+  const NOW = Date.parse('2026-11-25T12:00:00.000Z');
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('shows backed up with time and repo', () => {
+    render(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: '2026-11-25T11:58:00.000Z' }} onConnect={() => {}} />);
+    expect(screen.getByText('Backed up to GitHub')).toBeTruthy();
+    expect(screen.getByText('2 minutes ago · me/lib')).toBeTruthy();
+  });
+
+  it('counts down a waiting batch', () => {
+    const state: GithubState = {
+      kind: 'waiting',
+      repo: 'me/lib',
+      pushAt: new Date(NOW + 42_000).toISOString(),
+      count: 3,
+      locked: 0,
+      lastPushAt: null,
+    };
+    render(<SyncFooter state={state} onConnect={() => {}} />);
+    expect(screen.getByText('Pushing 3 changes in 42s')).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(2000));
+    expect(screen.getByText('Pushing 3 changes in 40s')).toBeTruthy();
+  });
+
+  it('shows retry and paused lines', () => {
+    const err: GithubState = {
+      kind: 'error',
+      repo: 'me/lib',
+      message: 'offline',
+      signInAgain: false,
+      retryAt: new Date(NOW + 30_000).toISOString(),
+      lastPushAt: null,
+    };
+    const { unmount } = render(<SyncFooter state={err} onConnect={() => {}} />);
+    expect(screen.getByText('Can’t reach GitHub · retrying in 30s')).toBeTruthy();
+    unmount();
+    render(
+      <SyncFooter
+        state={{ kind: 'paused', repo: 'me/lib', reason: 'conflict', message: 'm', conflict: null, lastPushAt: null }}
+        onConnect={() => {}}
+      />,
+    );
+    expect(screen.getByText('Sync paused')).toBeTruthy();
+    expect(screen.getByText('See details')).toBeTruthy();
+  });
+
+  it('calls onConnect from the Connect GitHub button', () => {
+    const onConnect = vi.fn();
+    render(<SyncFooter state={{ kind: 'disconnected', deviceSignIn: true }} onConnect={onConnect} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect GitHub' }));
+    expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+});
