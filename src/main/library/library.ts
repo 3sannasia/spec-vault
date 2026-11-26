@@ -84,6 +84,11 @@ export class Library {
     private readonly userRootPath: string,
   ) {}
 
+  /** The library's folder (the git repo remote fetches go into). */
+  get directory(): string {
+    return this.dir;
+  }
+
   static async open(dir: string, opts: { userRootPath: string }): Promise<Library> {
     await mkdir(dir, { recursive: true });
     if (!fs.existsSync(path.join(dir, '.git'))) await git.init({ fs, dir, defaultBranch: 'main' });
@@ -167,6 +172,20 @@ export class Library {
       } catch {
         return null;
       }
+    });
+  }
+
+  /** Takeover: one commit that rewrites the marker for this Mac, keeping everything else. */
+  continueOn(macId: string, macName: string): Promise<string | null> {
+    return this.enqueue(async () => {
+      const head = await this.headNow();
+      this.tracked = await this.filesAt(head);
+      const text = head ? await this.readAt(head, LIBRARY_MARKER) : null;
+      if (text === null) return null;
+      const m = JSON.parse(text) as LibraryMarker;
+      const markerText = serializeMarker({ ...m, paths: m.paths ?? {}, projectNames: m.projectNames ?? {}, macId, macName });
+      if (markerText === text) return null;
+      return this.commit(head, { [LIBRARY_MARKER]: markerText }, [], `Continue library on ${macName}`, new Date());
     });
   }
 

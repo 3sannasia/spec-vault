@@ -1,0 +1,77 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import git from 'isomorphic-git';
+import type { Library } from '../library/library';
+import type { Settings } from '../settings';
+import type { RepoInfo } from './account';
+import { fetchRemote } from './remote';
+
+export type RepoCheck =
+  | { kind: 'empty' }
+  | { kind: 'resume' }
+  | { kind: 'takeover'; macName: string; lastPushAt: string | null; specCount: number; versionCount: number }
+  | { kind: 'refused'; reason: 'public' | 'not-a-library' };
+
+export const REFUSAL_COPY = {
+  public: 'This repo is public. Spec Vault only backs up to private repos. Make it private on GitHub or choose another repo.',
+  'not-a-library': "This repo already has files that Spec Vault didn't create. Choose an empty private repo.",
+} as const;
+
+export interface ConnectDeps {
+  library: Library;
+  settings: Settings;
+  token: string;
+  /** How the token was obtained; recorded in settings. Defaults to 'token'. */
+  auth?: 'app' | 'token';
+}
+
+/** Decides whether the repo can be used. Resets the local library to the fetched head (it is rebuilt before every push). */
+export async function checkRepo(repo: RepoInfo, deps: ConnectDeps): Promise<RepoCheck> {
+  if (!repo.private) return { kind: 'refused', reason: 'public' };
+  const { library, settings } = deps;
+  const oid = await fetchRemote(library.directory, repo.cloneUrl, deps.token);
+  if (oid === null) return { kind: 'empty' };
+  await library.resetTo(oid);
+  const marker = await library.readMarker();
+  if (!marker) return { kind: 'refused', reason: 'not-a-library' };
+  if (marker.macId === settings.macId) return { kind: 'resume' };
+  const log = await git.log({ fs, dir: library.directory, ref: oid });
+  return {
+    kind: 'takeover',
+    macName: marker.macName,
+    lastPushAt: null,
+    specCount: Object.keys(marker.paths).length,
+    versionCount: log.length,
+  };
+}
+
+/** Records the connection. For takeover, leaves the library at the fetched head plus a marker commit for this Mac. */
+export async function adopt(repo: RepoInfo, check: RepoCheck, deps: ConnectDeps): Promise<void> {
+  if (check.kind === 'refused') return;
+  const { library, settings } = deps;
+  const prior = settings.github;
+  const base = {
+    repo: repo.fullName,
+    cloneUrl: repo.cloneUrl,
+    htmlUrl: repo.htmlUrl,
+    auth: deps.auth ?? 'token',
+  };
+  if (check.kind === 'empty') {
+    await library.resetTo(null);
+    await settings.setGithub({ ...base, lastPushedVaultOid: null, lastPushedRemoteOid: null, lastPushAt: null });
+    return;
+  }
+  const remoteOid = await git.resolveRef({ fs, dir: library.directory, ref: 'refs/remotes/origin/main' });
+  await library.resetTo(remoteOid);
+  if (check.kind === 'resume') {
+    await settings.setGithub({
+      ...base,
+      lastPushedVaultOid: prior?.lastPushedVaultOid ?? null,
+      lastPushedRemoteOid: remoteOid,
+      lastPushAt: prior?.lastPushAt ?? null,
+    });
+    return;
+  }
+  await library.continueOn(settings.macId, os.hostname());
+  await settings.setGithub({ ...base, lastPushedVaultOid: null, lastPushedRemoteOid: remoteOid, lastPushAt: null });
+}

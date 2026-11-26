@@ -1,0 +1,129 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import git from 'isomorphic-git';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { adopt, checkRepo, REFUSAL_COPY } from '../../src/main/github/connector';
+import type { RepoInfo } from '../../src/main/github/account';
+import { pushRemote } from '../../src/main/github/remote';
+import { Library, LIBRARY_MARKER, type LibraryMarker } from '../../src/main/library/library';
+import { Settings } from '../../src/main/settings';
+import { startGitServer, type GitServer } from '../helpers/gitServer';
+import { makeTmpDir, writeAt } from '../helpers/tmp';
+
+const TOKEN = 'ghp_tok';
+const AUTHOR = { name: 'T', email: 't@localhost' };
+let root: string;
+let server: GitServer;
+let n = 0;
+
+beforeAll(async () => {
+  root = await makeTmpDir();
+  server = await startGitServer(root);
+});
+afterAll(() => server.close());
+
+async function remote(files: Record<string, string> | null, extraCommits = 0): Promise<RepoInfo> {
+  const name = `r${n++}.git`;
+  await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+  if (files) {
+    const dir = await makeTmpDir();
+    await git.init({ fs, dir, defaultBranch: 'main' });
+    for (let i = 0; i <= extraCommits; i++) {
+      for (const [rel, c] of Object.entries(files)) {
+        await writeAt(dir, rel, c + '\n'.repeat(i));
+        await git.add({ fs, dir, filepath: rel });
+      }
+      await git.commit({ fs, dir, message: `c${i}`, author: AUTHOR });
+    }
+    await pushRemote(dir, server.urlFor(name), TOKEN);
+  }
+  return { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
+}
+
+const marker = (macId: string): string =>
+  JSON.stringify({ version: 1, macId, macName: 'Old Mac', paths: { a: 'x/a.md', b: 'x/b.md' }, projectNames: {} });
+
+async function deps() {
+  const dir = await makeTmpDir();
+  const library = await Library.open(path.join(dir, 'lib'), { userRootPath: '/u' });
+  const settings = await Settings.load(path.join(dir, 'settings.json'));
+  return { library, settings, token: TOKEN, auth: 'token' as const };
+}
+
+describe('connector', () => {
+  it('empty private repo is accepted', async () => {
+    const d = await deps();
+    expect(await checkRepo(await remote(null), d)).toEqual({ kind: 'empty' });
+  });
+
+  it('public repo is refused', async () => {
+    const d = await deps();
+    const repo = { ...(await remote(null)), private: false };
+    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'public' });
+  });
+
+  it('repo with foreign files is refused', async () => {
+    const d = await deps();
+    expect(await checkRepo(await remote({ 'README.md': 'hi' }), d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+  });
+
+  it('refusal copy is exact', () => {
+    expect(REFUSAL_COPY.public).toBe(
+      'This repo is public. Spec Vault only backs up to private repos. Make it private on GitHub or choose another repo.',
+    );
+    expect(REFUSAL_COPY['not-a-library']).toBe(
+      "This repo already has files that Spec Vault didn't create. Choose an empty private repo.",
+    );
+  });
+
+  it('own marker resumes and keeps lastPushedVaultOid', async () => {
+    const d = await deps();
+    const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
+    await d.settings.setGithub({
+      repo: repo.fullName, cloneUrl: repo.cloneUrl, htmlUrl: repo.htmlUrl, auth: 'token',
+      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: null, lastPushAt: 'T1',
+    });
+    const check = await checkRepo(repo, d);
+    expect(check).toEqual({ kind: 'resume' });
+    await adopt(repo, check, d);
+    const g = d.settings.github!;
+    expect(g.lastPushedVaultOid).toBe('vault1');
+    expect(g.lastPushAt).toBe('T1');
+    expect(g.lastPushedRemoteOid).toBe(await d.library.head());
+  });
+
+  it("another Mac's marker offers takeover with counts", async () => {
+    const d = await deps();
+    const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') }, 2);
+    expect(await checkRepo(repo, d)).toEqual({
+      kind: 'takeover', macName: 'Old Mac', lastPushAt: null, specCount: 2, versionCount: 3,
+    });
+  });
+
+  it('takeover rewrites the marker and clears lastPushedVaultOid', async () => {
+    const d = await deps();
+    const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') });
+    const check = await checkRepo(repo, d);
+    await adopt(repo, check, d);
+    const g = d.settings.github!;
+    expect(g.repo).toBe(repo.fullName);
+    expect(g.lastPushedVaultOid).toBeNull();
+    expect(g.lastPushAt).toBeNull();
+    const m = (await d.library.readMarker()) as LibraryMarker;
+    expect(m.macId).toBe(d.settings.macId);
+    expect(m.macName).toBe(os.hostname());
+    expect(Object.keys(m.paths)).toEqual(['a', 'b']);
+    expect(g.lastPushedRemoteOid).not.toBe(await d.library.head());
+    expect(await git.resolveRef({ fs, dir: d.library.directory, ref: 'refs/remotes/origin/main' })).toBe(g.lastPushedRemoteOid);
+  });
+
+  it('empty adopt saves settings with null oids; refused never saves', async () => {
+    const d = await deps();
+    const repo = await remote(null);
+    await adopt(repo, { kind: 'refused', reason: 'public' }, d);
+    expect(d.settings.github).toBeNull();
+    await adopt(repo, { kind: 'empty' }, d);
+    expect(d.settings.github).toMatchObject({ repo: repo.fullName, auth: 'token', lastPushedVaultOid: null, lastPushedRemoteOid: null, lastPushAt: null });
+  });
+});
