@@ -66,6 +66,37 @@ async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
   return onNavigate;
 }
 
+describe('Sidebar project folders', () => {
+  const proj = (id: string) => spec(id, { scope: 'project', rootPath: '/work/proj', tool: null as never });
+
+  it('the trash button removes the folder by its root path', async () => {
+    const removeFolder = vi.fn(async () => ({ removed: true }));
+    Object.assign(api, { removeFolder });
+    const onNavigate = await mount([proj('a')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove proj from Spec Vault' }));
+    expect(removeFolder).toHaveBeenCalledWith('/work/proj');
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('right-click on the folder row shows the folder menu; a rejection is caught', async () => {
+    const showFolderMenu = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    Object.assign(api, { showFolderMenu });
+    await mount([proj('a')]);
+    const row = screen.getByRole('button', { name: /^proj$/ });
+    const notPrevented = fireEvent.contextMenu(row);
+    expect(notPrevented).toBe(false);
+    expect(showFolderMenu).toHaveBeenCalledWith('/work/proj');
+    await act(async () => {});
+  });
+
+  it('tool folders have no remove button', async () => {
+    await mount([spec('review')]);
+    expect(screen.queryByRole('button', { name: /Remove .* from Spec Vault/ })).toBeNull();
+  });
+});
+
 describe('Sidebar', () => {
   it('clicking the spec row outside the name opens the spec; the status switch only toggles the lock', async () => {
     const onNavigate = await mount([spec('review')]);

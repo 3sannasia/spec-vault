@@ -148,6 +148,13 @@ export class Settings {
     );
   }
 
+  /** Forgets an added folder and saves. Does nothing when it was not added. */
+  removeFolder(folder: string): Promise<void> {
+    return this.change((d) =>
+      d.addedFolders.includes(folder) ? { ...d, addedFolders: d.addedFolders.filter((f) => f !== folder) } : null,
+    );
+  }
+
   setLocked(id: string, locked: boolean): Promise<void> {
     return this.change((d) => {
       if (d.lockedSpecs.includes(id) === locked) return null;

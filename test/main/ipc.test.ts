@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const handlers = new Map<string, (...a: unknown[]) => unknown>();
 const openExternal = vi.fn(async (_u: string) => undefined);
 const sent: string[] = [];
+const showMessageBox = vi.fn(async (..._a: unknown[]) => ({ response: 1 }));
+const popup = vi.fn();
+let menuTemplate: { label: string; click: () => void }[] = [];
 vi.mock('electron', () => ({
   app: { getVersion: () => '0', getLoginItemSettings: () => ({ openAtLogin: false }), setLoginItemSettings: () => undefined },
   BrowserWindow: {
@@ -11,8 +14,14 @@ vi.mock('electron', () => ({
     getFocusedWindow: () => null,
   },
   clipboard: { writeText: () => undefined },
-  dialog: {},
-  Menu: { getApplicationMenu: () => null },
+  dialog: { showMessageBox: (...a: unknown[]) => showMessageBox(...a) },
+  Menu: {
+    getApplicationMenu: () => null,
+    buildFromTemplate: (t: { label: string; click: () => void }[]) => {
+      menuTemplate = t;
+      return { popup };
+    },
+  },
   shell: { openExternal: (u: string) => openExternal(u) },
   ipcMain: { handle: (ch: string, fn: (...a: unknown[]) => unknown) => handlers.set(ch, fn) },
 }));
@@ -102,7 +111,7 @@ describe('toSummaries', () => {
 const call = async (m: string, ...a: unknown[]) => handlers.get(`spec-vault:${m}`)!({}, ...a);
 const ID = '0123456789abcdef';
 
-async function setup(opts: { sync?: boolean; htmlUrl?: string } = {}) {
+async function setup(opts: { sync?: boolean; htmlUrl?: string; engine?: unknown } = {}) {
   handlers.clear();
   openExternal.mockClear();
   const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
@@ -117,6 +126,10 @@ async function setup(opts: { sync?: boolean; htmlUrl?: string } = {}) {
       settings.lockedSpecs = on ? [id] : [];
     }),
     lockedSpecs: [] as string[],
+    addedFolders: ['/fake/proj'],
+    removeFolder: vi.fn(async (f: string) => {
+      settings.addedFolders = settings.addedFolders.filter((x) => x !== f);
+    }),
   };
   const s = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
   const vault = { listSpecs: async () => [s] };
@@ -129,7 +142,7 @@ async function setup(opts: { sync?: boolean; htmlUrl?: string } = {}) {
     setLocked: vi.fn(async () => undefined),
   };
   registerIpc({
-    vault: vault as never, readState: rs, engine: null, settings: settings as never,
+    vault: vault as never, readState: rs, engine: (opts.engine ?? null) as never, settings: settings as never,
     githubSync: opts.sync === false ? null : (sync as never), ready: Promise.resolve({ vaultError: null }),
   });
   return { settings, sync };
@@ -234,5 +247,67 @@ describe('GitHub IPC', () => {
     expect(sync.setLocked).toHaveBeenCalledWith(ID, true);
     expect(settings.setLocked).not.toHaveBeenCalled();
     await expect(call('setLocked', ID, 'x')).rejects.toThrow();
+  });
+});
+
+describe('removeFolder IPC', () => {
+  const engineMock = () => ({ on: vi.fn(), removeRoot: vi.fn(async () => undefined) });
+
+  beforeEach(() => {
+    showMessageBox.mockClear();
+    popup.mockClear();
+  });
+
+  it('rejects a path that was not added', async () => {
+    const engine = engineMock();
+    const { settings } = await setup({ engine });
+    for (const p of ['/fake/other', 5, undefined]) {
+      await expect(call('removeFolder', p)).rejects.toThrow();
+      await expect(call('showFolderMenu', p)).rejects.toThrow();
+    }
+    expect(showMessageBox).not.toHaveBeenCalled();
+    expect(settings.removeFolder).not.toHaveBeenCalled();
+  });
+
+  it('removes the folder when the user confirms, with the specified dialog', async () => {
+    const engine = engineMock();
+    const { settings } = await setup({ engine });
+    showMessageBox.mockResolvedValueOnce({ response: 0 });
+    sent.length = 0;
+    expect(await call('removeFolder', '/fake/proj')).toEqual({ removed: true });
+    expect(showMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Remove “proj” from Spec Vault?',
+        detail:
+          'Spec Vault stops watching this folder. Its specs move to No longer in use, with their history kept. Nothing in the folder is changed.',
+        buttons: ['Remove', 'Cancel'],
+        defaultId: 1,
+        cancelId: 1,
+      }),
+    );
+    expect(settings.removeFolder).toHaveBeenCalledWith('/fake/proj');
+    expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj');
+    expect(sent).toContain('spec-vault:specs-changed');
+  });
+
+  it('keeps the folder when the user cancels', async () => {
+    const engine = engineMock();
+    const { settings } = await setup({ engine });
+    showMessageBox.mockResolvedValueOnce({ response: 1 });
+    expect(await call('removeFolder', '/fake/proj')).toEqual({ removed: false });
+    expect(settings.removeFolder).not.toHaveBeenCalled();
+    expect(engine.removeRoot).not.toHaveBeenCalled();
+  });
+
+  it('showFolderMenu pops up a Remove Folder… item that runs the same flow', async () => {
+    const engine = engineMock();
+    const { settings } = await setup({ engine });
+    await call('showFolderMenu', '/fake/proj');
+    expect(popup).toHaveBeenCalled();
+    expect(menuTemplate.map((m) => m.label)).toEqual(['Remove Folder…']);
+    showMessageBox.mockResolvedValueOnce({ response: 0 });
+    menuTemplate[0]!.click();
+    await vi.waitFor(() => expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj'));
+    expect(settings.removeFolder).toHaveBeenCalledWith('/fake/proj');
   });
 });

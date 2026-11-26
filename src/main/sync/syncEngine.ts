@@ -158,6 +158,30 @@ export class SyncEngine extends EventEmitter {
     return found;
   }
 
+  /**
+   * Stops watching a folder and moves its specs to "No longer in use" (history kept). Specs
+   * still reachable through another remaining folder are left alone. Never touches the folder.
+   */
+  async removeRoot(rootPath: string): Promise<void> {
+    if (this.stopped) return;
+    const i = this.roots.findIndex((r) => r.path === rootPath);
+    if (i >= 0) this.roots.splice(i, 1);
+    this.unreachable.delete(rootPath);
+    if (this.watcher) await this.watcher.unwatch(rootPath);
+    await this.enqueue(async () => {
+      const changed: string[] = [];
+      for (const s of await this.vault.listSpecs()) {
+        if (s.rootPath !== rootPath || s.sourceRemoved) continue;
+        const again = await matchSpec(this.roots, s.resolvedPath);
+        if (again && again.id === s.id) continue;
+        await this.vault.setSourceRemoved(s.id, true, this.now());
+        changed.push(s.id);
+      }
+      this.emitChanged(changed);
+    });
+    this.emitStatus();
+  }
+
   async stop(): Promise<void> {
     this.stopped = true;
     this.wakeStart?.();

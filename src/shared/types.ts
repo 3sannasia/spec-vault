@@ -132,6 +132,10 @@ export interface SpecVaultApi {
   markOpened(id: string): Promise<void>;
   copyText(text: string): Promise<void>;
   addFolder(): Promise<AddFolderResult>;
+  /** Asks first (native dialog). Only a folder the user added can be removed. */
+  removeFolder(path: string): Promise<{ removed: boolean }>;
+  /** Pops up the native right-click menu for an added folder. */
+  showFolderMenu(path: string): Promise<void>;
   getStatus(): Promise<SyncStatus>;
   getOpenAtLogin(): Promise<boolean>;
   setOpenAtLogin(on: boolean): Promise<void>;

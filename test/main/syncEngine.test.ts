@@ -1,4 +1,4 @@
-import { mkdir, rm, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadState } from '../../src/main/state/readState';
@@ -277,6 +277,32 @@ describe('SyncEngine', () => {
     await sleep(250); // let the new folder's fs.watch go live (see startWatching)
     await writeAt(added, '.cursor/rules/style.mdc', '# style\n');
     await waitFor(async () => (await byName(ctx.vault, 'style')) !== undefined);
+  });
+
+  it('removeRoot moves only that folder\'s specs to No longer in use and stops versioning it', async () => {
+    const ctx = await setup();
+    await writeAt(ctx.home, skill('alpha'), '# alpha\n');
+    const engine = await startEngine(ctx);
+    const proj = path.join(await makeTmpDir(), 'proj');
+    const other = path.join(await makeTmpDir(), 'other');
+    await writeAt(proj, 'AGENTS.md', '# agents\n');
+    await writeAt(other, 'AGENTS.md', '# other\n');
+    await engine.addRoot({ path: proj, scope: 'project', userAdded: true });
+    await engine.addRoot({ path: other, scope: 'project', userAdded: true });
+    const { id } = (await byName(ctx.vault, 'AGENTS.md (proj)'))!;
+    await sleep(250);
+
+    await engine.removeRoot(proj);
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(true);
+    expect((await byName(ctx.vault, 'AGENTS.md (other)'))!.sourceRemoved).toBe(false);
+    expect((await byName(ctx.vault, 'alpha'))!.sourceRemoved).toBe(false);
+    expect(await versionCount(ctx.vault, id)).toBe(1);
+
+    await writeFile(path.join(proj, 'AGENTS.md'), '# agents v2\n');
+    await sleep(500);
+    expect(await versionCount(ctx.vault, id)).toBe(1);
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(true);
+    expect(await readFile(path.join(proj, 'AGENTS.md'), 'utf8')).toBe('# agents v2\n');
   });
 
   it('watches a project folder that lives under the home folder', async () => {

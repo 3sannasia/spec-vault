@@ -65,6 +65,24 @@ function FolderIcon({ size, stroke, fill }: { size: number; stroke: string; fill
   );
 }
 
+function TrashIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      width={14}
+      height={14}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
 export function Sidebar({
   specs,
   route,
@@ -153,11 +171,38 @@ export function Sidebar({
                   const cOpen = !closed.has(c.key);
                   return (
                     <div key={c.key}>
-                      <button type="button" className="folder-row sub" aria-expanded={cOpen} onClick={() => toggleFolder(c.key)}>
-                        <Chevron open={cOpen} size={12} />
-                        <FolderIcon size={14} stroke={brand.color} fill={brand.tint} />
-                        <span className="folder-name">{c.label}</span>
-                      </button>
+                      {c.key.startsWith('project:') ? (
+                        <div
+                          className="folder-row-wrap"
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            window.specVault.showFolderMenu(c.key.slice('project:'.length)).catch(() => {});
+                          }}
+                        >
+                          <button type="button" className="folder-row sub" aria-expanded={cOpen} onClick={() => toggleFolder(c.key)}>
+                            <Chevron open={cOpen} size={12} />
+                            <FolderIcon size={14} stroke={brand.color} fill={brand.tint} />
+                            <span className="folder-name">{c.label}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="folder-remove"
+                            aria-label={`Remove ${c.label} from Spec Vault`}
+                            title={`Remove ${c.label} from Spec Vault`}
+                            onClick={() => {
+                              window.specVault.removeFolder(c.key.slice('project:'.length)).catch(() => {});
+                            }}
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
+                      ) : (
+                        <button type="button" className="folder-row sub" aria-expanded={cOpen} onClick={() => toggleFolder(c.key)}>
+                          <Chevron open={cOpen} size={12} />
+                          <FolderIcon size={14} stroke={brand.color} fill={brand.tint} />
+                          <span className="folder-name">{c.label}</span>
+                        </button>
+                      )}
                       {cOpen && renderSpecs(c.specs, brand.line, true)}
                     </div>
                   );

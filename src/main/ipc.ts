@@ -1,4 +1,5 @@
 import { readdir } from 'node:fs/promises';
+import path from 'node:path';
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
 import type { AddFolderResult, GithubState, SpecSummary, SyncStatus, UpdateInfo, VersionInfo } from '../shared/types';
 import { installUrl } from './github/config';
@@ -129,6 +130,45 @@ export function registerIpc(deps: IpcDeps): void {
     } catch (e) {
       return { added: false, path: folder, error: e instanceof Error ? e.message : String(e) };
     }
+  });
+
+  function assertAddedFolder(v: unknown): asserts v is string {
+    if (typeof v !== 'string' || !settings.addedFolders.includes(v)) throw new Error('Not an added folder');
+  }
+
+  const confirmRemoveFolder = async (folder: string): Promise<{ removed: boolean }> => {
+    if (!engine) return { removed: false };
+    const win = BrowserWindow.getFocusedWindow();
+    const opts = {
+      type: 'question' as const,
+      message: `Remove “${path.basename(folder) || folder}” from Spec Vault?`,
+      detail:
+        'Spec Vault stops watching this folder. Its specs move to No longer in use, with their history kept. Nothing in the folder is changed.',
+      buttons: ['Remove', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    };
+    const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    if (res.response !== 0) return { removed: false };
+    await settings.removeFolder(folder);
+    await engine.removeRoot(folder);
+    broadcast('spec-vault:specs-changed');
+    return { removed: true };
+  };
+
+  handle('removeFolder', async (folder): Promise<{ removed: boolean }> => {
+    assertAddedFolder(folder);
+    return confirmRemoveFolder(folder);
+  });
+
+  handle('showFolderMenu', (folder): void => {
+    assertAddedFolder(folder);
+    const win = BrowserWindow.getFocusedWindow();
+    const menu = Menu.buildFromTemplate([
+      { label: 'Remove Folder…', click: () => void confirmRemoveFolder(folder).catch(() => undefined) },
+    ]);
+    if (win) menu.popup({ window: win });
+    else menu.popup();
   });
 
   handle('getStatus', async (): Promise<SyncStatus> => {

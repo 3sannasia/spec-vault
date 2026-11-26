@@ -24,6 +24,17 @@ describe('Settings', () => {
     expect(JSON.parse(await readFile(f, 'utf8')).addedFolders).toEqual(['/fake/a', '/fake/b']);
   });
 
+  it('removes a folder and persists it; removing an absent one does nothing', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.addFolder('/fake/a');
+    await s.addFolder('/fake/b');
+    await s.removeFolder('/fake/a');
+    await s.removeFolder('/fake/zzz');
+    expect(s.addedFolders).toEqual(['/fake/b']);
+    expect((await Settings.load(f)).addedFolders).toEqual(['/fake/b']);
+  });
+
   it('a corrupt or wrong-shaped file loads as empty', async () => {
     for (const body of ['{"addedFolders":', 'null', '{"addedFolders":5}']) {
       const f = await file();
