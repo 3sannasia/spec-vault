@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AddFolderResult, GithubState, SpecSummary, SyncStatus } from '../shared/types';
+import { BatchBanner } from './components/BatchBanner';
+import { ConnectDialog } from './components/ConnectDialog';
+import { ContinueDialog } from './components/ContinueDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Home } from './components/Home';
 import { Sidebar } from './components/Sidebar';
 import { DEFAULT_WIDTH, clampWidth } from './components/SidebarResizer';
 import { Splash } from './components/Splash';
 import { StatusBanner } from './components/StatusBanner';
+import { SyncPausedPanel } from './components/SyncPausedPanel';
 import { Viewer } from './components/Viewer';
 
 export type Route = { page: 'home' } | { page: 'spec'; id: string };
@@ -33,6 +37,8 @@ export function App() {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [github, setGithub] = useState<GithubState | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
+  const [connectOpen, setConnectOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [route, setRoute] = useState<Route>({ page: 'home' });
   const listSeq = useRef(0);
   const alive = useRef(true);
@@ -99,6 +105,15 @@ export function App() {
     if (route.page === 'spec' && !current) setRoute({ page: 'home' });
   }, [route, current]);
 
+  // The dialog closes itself once the connection is made, and the details panel once sync is no longer paused.
+  const githubKind = github?.kind;
+  useEffect(() => {
+    if (githubKind === 'uploading' || githubKind === 'idle' || githubKind === 'waiting' || githubKind === 'pushing' || githubKind === 'paused') {
+      setConnectOpen(false);
+    }
+    if (githubKind !== 'paused') setDetailsOpen(false);
+  }, [githubKind]);
+
   const onOpened = useCallback(() => void refresh(), [refresh]);
 
   const finishSplash = useCallback(() => setSplashDone(true), []);
@@ -114,8 +129,9 @@ export function App() {
     );
   }, []);
   const commitWidth = useCallback((px: number) => void window.specVault.setSidebarWidth(px), []);
-  // Task 13 wires this to the connect dialog; until then it starts the device sign-in directly.
-  const connectGithub = useCallback(() => void window.specVault.beginDeviceSignIn().catch(() => {}), []);
+  const connectGithub = useCallback(() => setConnectOpen(true), []);
+  const showDetails = useCallback(() => setDetailsOpen(true), []);
+  const closeConnect = useCallback(() => setConnectOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
 
   if (!splashDone) return <Splash done={ready} onFinished={finishSplash} />;
@@ -129,6 +145,7 @@ export function App() {
         onAddFolder={addFolder}
         github={github}
         onConnect={connectGithub}
+        onDetails={showDetails}
         width={sidebarWidth}
         onWidthChange={setSidebarWidth}
         onWidthCommit={commitWidth}
@@ -149,6 +166,8 @@ export function App() {
             <Viewer key={current.id} spec={current} onOpened={onOpened} />
           ) : (
             <div className="page-wrap">
+              {github?.kind === 'paused' && detailsOpen && <SyncPausedPanel state={github} />}
+              {github?.kind === 'waiting' && <BatchBanner state={github} />}
               {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
               {!(startError && specs.length === 0) && (
                 <Home specs={specs} onOpen={(id) => setRoute({ page: 'spec', id })} />
@@ -157,6 +176,12 @@ export function App() {
           )}
         </ErrorBoundary>
       </main>
+      {connectOpen &&
+        (github?.kind === 'confirm-takeover' ? (
+          <ContinueDialog state={github} onClose={closeConnect} />
+        ) : (
+          <ConnectDialog state={github} onClose={closeConnect} />
+        ))}
     </div>
   );
 }

@@ -19,6 +19,7 @@ interface Props {
   onAddFolder: () => void;
   github: GithubState | null;
   onConnect: () => void;
+  onDetails?: () => void;
   width: number;
   onWidthChange: (px: number) => void;
   onWidthCommit: (px: number) => void;
@@ -62,7 +63,7 @@ function FolderIcon({ size, stroke, fill }: { size: number; stroke: string; fill
   );
 }
 
-export function Sidebar({ specs, route, onNavigate, onAddFolder, github, onConnect, width, onWidthChange, onWidthCommit }: Props) {
+export function Sidebar({ specs, route, onNavigate, onAddFolder, github, onConnect, onDetails, width, onWidthChange, onWidthCommit }: Props) {
   const selectedId = route.page === 'spec' ? route.id : null;
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
@@ -159,7 +160,7 @@ export function Sidebar({ specs, route, onNavigate, onAddFolder, github, onConne
           Home
         </button>
         <ul className="folders">{tree.map(renderFolder)}</ul>
-        <SyncFooter state={github} onConnect={onConnect} />
+        <SyncFooter state={github} onConnect={onConnect} onDetails={onDetails} />
         <button type="button" className="add-folder" onClick={onAddFolder}>
           Add folder
         </button>

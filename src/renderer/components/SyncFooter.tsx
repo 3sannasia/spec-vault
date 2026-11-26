@@ -101,6 +101,7 @@ export function SyncFooter({ state, onConnect, onDetails }: Props) {
           ? `Can’t reach GitHub · retrying in ${seconds(state.retryAt, now)}s`
           : 'Can’t reach GitHub';
       sub = state.repo;
+      if (state.signInAgain) button = connectButton('Sign in again');
       break;
     case 'paused':
       tone = 'error';
