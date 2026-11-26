@@ -4,8 +4,9 @@ import type { Route } from '../App';
 import { buildTree, type FolderNode } from '../lib/sidebarTree';
 import { TYPE_LABELS } from '../lib/typeLabels';
 import { SidebarResizer } from './SidebarResizer';
-import { StatusSwitch } from './StatusSwitch';
+import { SpecRow } from './SpecRow';
 import { SyncFooter } from './SyncFooter';
+import { SyncSettings } from './SyncSettings';
 import { TOOL_BRANDS, ToolBadge } from './ToolBadge';
 
 export { TYPE_LABELS };
@@ -97,6 +98,8 @@ export function Sidebar({
   onWidthCommit,
 }: Props) {
   const selectedId = route.page === 'spec' ? route.id : null;
+  // Which view the scroll area shows lasts for the session only.
+  const [syncOpen, setSyncOpen] = useState(false);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
@@ -126,29 +129,23 @@ export function Sidebar({
   }, []);
 
   const tree = buildTree(specs);
+  const kind = github?.kind;
+  const attention = kind === 'error' || kind === 'paused';
+  const tileLabel =
+    kind === 'uploading' || kind === 'waiting' || kind === 'pushing'
+      ? 'Backing up…'
+      : kind === 'idle'
+        ? 'Backed up'
+        : attention
+          ? 'Needs attention'
+          : 'Not backed up';
+
+  const openSpec = useCallback((id: string) => onNavigate({ page: 'spec', id }), [onNavigate]);
 
   const renderSpecs = (items: SpecSummary[], line: string, indented: boolean) => (
     <ul className={indented ? 'spec-list indented' : 'spec-list flat'} style={indented ? { borderLeftColor: line } : undefined}>
       {items.map((s) => (
-        <li
-          key={s.id}
-          className={`spec-row${s.id === selectedId ? ' sel' : ''}`}
-          onClick={(e) => {
-            // The lock switch only toggles; everything else on the row opens the spec.
-            if ((e.target as Element).closest('.status-switch')) return;
-            onNavigate({ page: 'spec', id: s.id });
-          }}
-        >
-          <button
-            type="button"
-            className="spec-name"
-            aria-current={s.id === selectedId ? 'page' : undefined}
-          >
-            <span style={s.unread ? { fontWeight: 700 } : undefined}>{s.name}</span>
-            {s.unread && <span className="sr-only"> changed since you last opened it</span>}
-          </button>
-          <StatusSwitch spec={s} onToggle={toggleLock} />
-        </li>
+        <SpecRow key={s.id} spec={s} selected={s.id === selectedId} onOpen={openSpec} onToggleLock={toggleLock} />
       ))}
     </ul>
   );
@@ -217,17 +214,43 @@ export function Sidebar({
     <div className="side-wrap" style={{ width }}>
       <nav className="side" aria-label="Specs">
         <div className="brand">Spec Vault</div>
-        <button
-          type="button"
-          className={`nav-home${route.page === 'home' ? ' sel' : ''}`}
-          aria-current={route.page === 'home' ? 'page' : undefined}
-          onClick={() => onNavigate({ page: 'home' })}
-        >
-          Home
-        </button>
+        <div className="nav-row">
+          <button
+            type="button"
+            className={`nav-home${route.page === 'home' ? ' sel' : ''}`}
+            aria-current={route.page === 'home' ? 'page' : undefined}
+            onClick={() => {
+              setSyncOpen(false);
+              onNavigate({ page: 'home' });
+            }}
+          >
+            Home
+          </button>
+          <button
+            type="button"
+            className={`nav-home nav-sync${syncOpen ? ' sel' : ''}`}
+            aria-pressed={syncOpen}
+            onClick={() => setSyncOpen((v) => !v)}
+          >
+            {attention && <span className="attention-dot" aria-hidden="true" />}
+            {tileLabel}
+          </button>
+        </div>
         {/* Only the folder tree scrolls; the sync footer and Add folder stay pinned at the bottom. */}
         <div className="side-scroll" data-testid="side-scroll">
-          <ul className="folders">{tree.map(renderFolder)}</ul>
+          {syncOpen ? (
+            <SyncSettings
+              specs={specs}
+              github={github}
+              selectedId={selectedId}
+              onOpen={openSpec}
+              onToggleLock={toggleLock}
+              onConnect={onConnect}
+              onBack={() => setSyncOpen(false)}
+            />
+          ) : (
+            <ul className="folders">{tree.map(renderFolder)}</ul>
+          )}
         </div>
         <div className="side-foot">
           <SyncFooter state={github} onConnect={onConnect} onDetails={onDetails} onSettings={onSettings} />
