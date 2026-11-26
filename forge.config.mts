@@ -15,7 +15,8 @@ const config: ForgeConfig = {
     asar: true,
     name: 'Spec Vault',
     appBundleId: 'io.github.3sannasia.specvault',
-    icon: undefined,
+    // Source: assets/icon/icon.svg. Forge adds the .icns extension on macOS.
+    icon: 'assets/icon/icon',
   },
   rebuildConfig: {},
   hooks: {
