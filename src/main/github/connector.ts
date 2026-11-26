@@ -66,10 +66,17 @@ export async function adopt(repo: RepoInfo, check: RepoCheck, deps: ConnectDeps)
   const remoteOid = await git.resolveRef({ fs, dir: library.directory, ref: 'refs/remotes/origin/main' });
   await library.resetTo(remoteOid);
   if (check.kind === 'resume') {
+    // Keep the last pushed oid when the remote still builds on it, so commits made on GitHub since
+    // then are checked for edits to managed files before the next push.
+    const saved = prior?.lastPushedRemoteOid ?? null;
+    const keep =
+      saved !== null &&
+      (saved === remoteOid ||
+        (await git.isDescendent({ fs, dir: library.directory, oid: remoteOid, ancestor: saved, depth: -1 }).catch(() => false)));
     await settings.setGithub({
       ...base,
       lastPushedVaultOid: prior?.lastPushedVaultOid ?? null,
-      lastPushedRemoteOid: remoteOid,
+      lastPushedRemoteOid: keep ? saved : remoteOid,
       lastPushAt: prior?.lastPushAt ?? null,
     });
     return;

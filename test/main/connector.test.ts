@@ -93,6 +93,35 @@ describe('connector', () => {
     expect(g.lastPushedRemoteOid).toBe(await d.library.head());
   });
 
+  it('resume keeps the saved remote oid when the remote head descends from it', async () => {
+    const d = await deps();
+    const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) }, 1);
+    const probe = await makeTmpDir();
+    await git.init({ fs, dir: probe, defaultBranch: 'main' });
+    const head = (await fetchRemote(probe, repo.cloneUrl, TOKEN))!;
+    const older = (await git.log({ fs, dir: probe, ref: head }))[1].oid;
+    await d.settings.setGithub({
+      repo: repo.fullName, cloneUrl: repo.cloneUrl, htmlUrl: repo.htmlUrl, auth: 'token',
+      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: older, lastPushAt: 'T1',
+    });
+    const check = await checkRepo(repo, d);
+    await adopt(repo, check, d);
+    expect(d.settings.github!.lastPushedRemoteOid).toBe(older);
+    expect(await d.library.head()).toBe(head);
+  });
+
+  it('resume uses the remote head when the saved remote oid is not in its history', async () => {
+    const d = await deps();
+    const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
+    await d.settings.setGithub({
+      repo: repo.fullName, cloneUrl: repo.cloneUrl, htmlUrl: repo.htmlUrl, auth: 'token',
+      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: 'a'.repeat(40), lastPushAt: 'T1',
+    });
+    const check = await checkRepo(repo, d);
+    await adopt(repo, check, d);
+    expect(d.settings.github!.lastPushedRemoteOid).toBe(await d.library.head());
+  });
+
   it('resume of a different repo than the saved one starts fresh bookmarks', async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });

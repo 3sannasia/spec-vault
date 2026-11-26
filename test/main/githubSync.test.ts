@@ -442,6 +442,49 @@ describe('GithubSync', () => {
     expect(await env.tokens.load()).toBe(validToken);
   });
 
+  it('an edit on GitHub made while signed out pauses with a conflict after useToken', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    validToken = 'ghp_newTOKEN456';
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    expect(env.sync.state()).toMatchObject({ kind: 'error', signInAgain: true });
+    await outsideCommit(env, { [fileOf(A)]: 'edited on github' });
+    server.setAuth({ user: 'x-access-token', pass: validToken });
+    await env.sync.useToken(validToken, `me/${env.name}`);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'paused', reason: 'conflict', conflict: { path: fileOf(A), githubText: 'edited on github', macText: 'a2' } });
+    server.setAuth({ user: 'x-access-token', pass: GOOD });
+    expect(await (await remote(env)).read(fileOf(A))).toBe('edited on github');
+  });
+
+  it('an edit on GitHub made while disconnected pauses with a conflict on reconnect', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.sync.disconnect();
+    await outsideCommit(env, { [fileOf(A)]: 'edited on github' });
+    await env.sync.useToken(GOOD, `me/${env.name}`);
+    await env.sync.settled();
+    expect(env.sync.state()).toMatchObject({ kind: 'paused', reason: 'conflict', conflict: { path: fileOf(A) } });
+    expect(await (await remote(env)).read(fileOf(A))).toBe('edited on github');
+  });
+
+  it('reconnecting with no outside edits resumes and pushes normally', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.sync.disconnect();
+    await env.save(A, 'a2');
+    await env.sync.useToken(GOOD, `me/${env.name}`);
+    await env.sync.settled();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(r.messages.filter((m) => m.startsWith('Added alpha'))).toHaveLength(1);
+  });
+
   it('takeover replays this Mac history on top', async () => {
     const env = await setup();
     // Another Mac's library, already on GitHub.
