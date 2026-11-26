@@ -101,26 +101,26 @@ Owner's decisions: group by tool, then type; deleted specs in their own section;
 ```
 Spec Vault
   Home
-  ▾ CLAUDE CODE                         3
-  │ ▾ 📁 Slash workflows                2
+  ▾ CLAUDE CODE
+  │ ▾ 📁 Slash workflows
   │ │   release-notes                   ✓
   │ │   review  •                       ↻   (• unread, ↻ waiting to push)
-  │ ▾ 📁 Instructions                   1
+  │ ▾ 📁 Instructions
   │ │   CLAUDE.md                       🔒  (locked: Always local)
-  ▾ CODEX                               2
+  ▾ CODEX
   │   ...
-  ▸ CURSOR                              1   (closed)
-  ▾ DEVIN                               2
+  ▸ CURSOR   (closed)
+  ▾ DEVIN
   │   ...
-  ▾ PROJECTS                            5
-  │ ▾ 📁 my-app                         3   (each added folder; inside, its specs)
-  │ ▸ 📁 docs-site                      2
-  ▸ NO LONGER IN USE                    1   (specs whose source file is gone; history stays viewable)
+  ▾ PROJECTS
+  │ ▾ 📁 my-app   (each added folder; inside, its specs)
+  │ ▸ 📁 docs-site
+  ▸ NO LONGER IN USE   (specs whose source file is gone; history stays viewable)
   [ ✓ Backed up to GitHub · 2 min ago ]
   [ Add folder ]
 ```
 
-- **Folders:** each tool, Projects and No longer in use is a top-level folder; each type (and each project) inside it is a subfolder. Clicking a folder row opens or closes it; a chevron shows which. Every folder row shows how many specs it holds, so a closed folder still says what's inside.
+- **Folders:** each tool, Projects and No longer in use is a top-level folder; each type (and each project) inside it is a subfolder. Clicking a folder row opens or closes it; a chevron shows which. Folder rows show no spec counts (owner's decision, 2026-11-25: counts are clutter developers don't need).
 - **Tool colors and logos** (owner's decision, 2026-11-25): each tool folder shows that tool's logo next to its name, and uses the tool's main brand color for its indent guide lines and its subfolder icons, so a developer can tell the tools apart at a glance. Projects and No longer in use use a neutral grey folder icon. Logos and colors come from each company's official brand assets and must follow their brand guidelines; the mockup uses colored placeholder badges (CC, Cx, Cu, Dv) and approximate colors.
 - **Indentation:** every level is clearly indented further right than the one above it: subfolders sit under their tool's name, and specs sit under their subfolder's name, each with its own guide line in the tool's color, so nesting is clear at a glance.
 - **Folders stay as the user left them** (owner's decision, 2026-11-25): each folder opens or closes exactly as the user last set it, and that is remembered across launches. On first launch every folder is open except No longer in use.
