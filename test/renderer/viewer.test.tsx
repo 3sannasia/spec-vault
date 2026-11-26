@@ -22,6 +22,14 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     contentHash: 'h1',
     unread: true,
+    scope: 'user',
+    syncStatus: 'none',
+    removing: false,
+    githubUrl: null,
+    alsoUsedBy: [],
+    libraryRel: 'reviewer.md',
+    files: [],
+    skipped: [],
     ...over,
   };
 }
@@ -41,6 +49,10 @@ beforeEach(() => {
     readVersion: vi.fn(async (_id: string, oid: string) => texts[oid]),
     markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
+    setLocked: vi.fn(async () => undefined),
+    openOnGitHub: vi.fn(async () => undefined),
+    getGithubState: vi.fn(async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null })),
+    onGithubState: vi.fn(() => () => {}),
   } as unknown as SpecVaultApi;
   window.specVault = api;
 });
@@ -175,5 +187,125 @@ describe('Viewer', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(api.markOpened).toHaveBeenCalledTimes(2);
+  });
+
+  it('[VIEW-01][VIEW-02] shows Open on GitHub only when pushed and not locked', async () => {
+    const url = 'https://github.com/me/r/blob/main/x.md';
+    const { unmount } = await mount(spec({ syncStatus: 'ok', githubUrl: url }));
+    expect(screen.getByText('On GitHub · up to date')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }));
+    });
+    expect(api.openOnGitHub).toHaveBeenCalledWith('abc123');
+    unmount();
+    await mount(spec({ syncStatus: 'local', githubUrl: url }));
+    expect(screen.queryByRole('button', { name: 'Open on GitHub' })).toBeNull();
+    expect(screen.queryByText('On GitHub · up to date')).toBeNull();
+  });
+
+  it('[VIEW-01] hides Open on GitHub without a url', async () => {
+    await mount(spec({ syncStatus: 'pending', githubUrl: null }));
+    expect(screen.queryByRole('button', { name: 'Open on GitHub' })).toBeNull();
+  });
+
+  it('[LOCK-02] Always local toggles setLocked and the hint text', async () => {
+    const { unmount } = await mount(spec({ syncStatus: 'ok' }));
+    expect(screen.getByText('Keep this spec on this Mac only. It will never be pushed to GitHub.')).toBeTruthy();
+    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(api.setLocked).not.toHaveBeenCalled();
+    expect(box.checked).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    });
+    expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
+    unmount();
+    await mount(spec({ syncStatus: 'local' }));
+    expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
+    expect(
+      screen.getByText("Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Always local' }));
+    });
+    expect(screen.getByRole('dialog', { name: 'Back up to GitHub?' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
+    });
+    expect(api.setLocked).toHaveBeenCalledWith('abc123', false);
+  });
+
+  it('shows Always local while GitHub is not connected', async () => {
+    const { unmount } = await mount(spec({ syncStatus: 'none' }));
+    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
+    });
+    expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
+    unmount();
+    // Locked while disconnected: the spec is 'local' and the box is checked.
+    await mount(spec({ syncStatus: 'local' }));
+    expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('[LOCK-10] cancelling the dialog puts Always local back as it was', async () => {
+    const { unmount } = await mount(spec({ syncStatus: 'ok' }));
+    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(box);
+    });
+    expect(screen.getByRole('dialog', { name: 'Lock to this Mac?' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(box.checked).toBe(false);
+    unmount();
+    await mount(spec({ syncStatus: 'local' }));
+    const locked = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(locked);
+    });
+    expect(screen.getByRole('dialog', { name: 'Back up to GitHub?' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+    expect(locked.checked).toBe(true);
+    expect(api.setLocked).not.toHaveBeenCalled();
+  });
+
+  it('[VIEW-03] skipped files are listed with their reason', async () => {
+    await mount(
+      spec({
+        files: ['scripts/run.sh'],
+        skipped: [
+          { path: 'logo.png', reason: 'binary' },
+          { path: 'big.dat', reason: 'too-large' },
+        ],
+      }),
+    );
+    expect(screen.getByText('Files in this skill')).toBeTruthy();
+    expect(screen.getByText('shown above')).toBeTruthy();
+    expect(screen.getByText('scripts/run.sh')).toBeTruthy();
+    expect(screen.getByText('Not saved: binary file')).toBeTruthy();
+    expect(screen.getByText('Not saved: over 1 MB')).toBeTruthy();
+  });
+
+  it('[VIEW-04] checks versions at or before the last push, unless locked', async () => {
+    const pushed = new Date(Date.now() - 30 * 60_000).toISOString();
+    (api.getGithubState as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: 'idle', repo: 'me/r', lastPushAt: pushed });
+    const { unmount } = await mount(spec({ syncStatus: 'ok' }));
+    await waitFor(() => expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(1));
+    expect(screen.getByLabelText('Pushed to GitHub').closest('button')?.textContent).toContain('Added from Claude Code');
+    unmount();
+    await mount(spec({ syncStatus: 'local' }));
+    expect(screen.queryByLabelText('Pushed to GitHub')).toBeNull();
   });
 });
