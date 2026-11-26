@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sync paused, edit made on GitHub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f0eee6}
+a{color:#8f3f22}a:hover{color:#6e2f18}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #f0eee6; color: #2b2a27; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5">
+<dc-import name="Sidebar" mode="error" active="review" hint-size="260px,860px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px; display: flex; flex-direction: column; align-items: center">
+<section aria-labelledby="conflict-title" style="width: 100%; max-width: 816px; box-sizing: border-box; background: #fdfcf8; border: 1px solid #e7b4a6; border-radius: 10px; padding: 28px 32px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<span role="img" aria-label="Sync paused" style="flex: none; width: 32px; height: 32px; border-radius: 50%; background: #f8e3dc; color: #a2321a; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M9 6v12M15 6v12"></path></svg></span>
+<div>
+<h1 id="conflict-title" style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 28px; font-weight: 500">Sync paused: review was edited on GitHub</h1>
+<p style="margin: 4px 0 0; color: #4a4740">Someone changed <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px">claude-code/commands/review.md</span> directly on GitHub. Your Mac has a newer version waiting to push. 2 changes are waiting in total.</p>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<figure style="margin: 0; border: 1px solid #ddd9cc; border-radius: 8px; overflow: hidden">
+<figcaption style="padding: 8px 12px; background: #f6f4ec; font-size: 12px; font-weight: 600">On GitHub · edited Nov 24</figcaption>
+<pre style="margin: 0; padding: 12px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap">Review the current diff for bugs.
+<span style="display: block; background: #f5d6cc">List findings by severity.</span></pre>
+</figure>
+<figure style="margin: 0; border: 1px solid #ddd9cc; border-radius: 8px; overflow: hidden">
+<figcaption style="padding: 8px 12px; background: #f6f4ec; font-size: 12px; font-weight: 600">On this Mac · today 11:40 AM</figcaption>
+<pre style="margin: 0; padding: 12px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; line-height: 1.6; white-space: pre-wrap">Review the current diff for bugs.
+<span style="display: block; background: #dce8c8">List each finding with its file and line.</span></pre>
+</figure>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5f5c54">Spec Vault never changes your tool folders, so your Mac's file stays the source. Using your Mac's version adds a new commit on GitHub. The GitHub edit stays in the repo's history.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end">
+<button type="button" style="font: inherit; color: #2b2a27; background: none; border: 1px solid #ddd9cc; border-radius: 22px; padding: 8px 16px; min-height: 44px; cursor: pointer">Disconnect GitHub</button>
+<button type="button" style="font: inherit; font-weight: 600; color: #fff; background: #b5562f; border: 0; border-radius: 22px; padding: 8px 18px; min-height: 44px; cursor: pointer">Use my Mac's version</button>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-25T20:40:00Z"
+  },
+  "title": "Spec Vault v2 Mockups",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 860,
+      "title": "Home — synced",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Batch.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 860,
+      "title": "Home — batch waiting to push",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Viewer.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 860,
+      "title": "Viewer — skill with GitHub actions",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Connect.dc.html": {
+      "x": 0,
+      "y": 980,
+      "w": 1280,
+      "h": 860,
+      "title": "Connect GitHub",
+      "expand": "fill"
+    },
+    "Continue.dc.html": {
+      "x": 1360,
+      "y": 980,
+      "w": 1280,
+      "h": 860,
+      "title": "Continue library on this Mac",
+      "expand": "fill"
+    },
+    "Conflict.dc.html": {
+      "x": 2720,
+      "y": 980,
+      "w": 1280,
+      "h": 860,
+      "title": "Sync paused — edit made on GitHub",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Sidebar.dc.html": {
+      "x": 4080,
+      "y": 0,
+      "w": 260,
+      "h": 860,
+      "title": "Sidebar component",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Batch.dc.html",
+    "Viewer.dc.html",
+    "Connect.dc.html",
+    "Continue.dc.html",
+    "Conflict.dc.html",
+    "Sidebar.dc.html"
+  ],
+  "notes": {},
+  "designSystems": []
+}
