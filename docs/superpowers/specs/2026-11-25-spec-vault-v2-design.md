@@ -103,10 +103,10 @@ Spec Vault
   Home
   ▾ CLAUDE CODE
   │ ▾ 📁 Slash workflows
-  │ │   release-notes                   ✓
-  │ │   review  •                       ↻   (• unread, ↻ waiting to push)
+  │ │   release-notes ✓
+  │ │   **review** ↻     (bold name = unread, ↻ waiting to push)
   │ ▾ 📁 Instructions
-  │ │   CLAUDE.md                       🔒  (locked: Always local)
+  │ │   CLAUDE.md 🔒     (locked: Always local)
   ▾ CODEX
   │   ...
   ▸ CURSOR   (closed)
@@ -124,7 +124,8 @@ Spec Vault
 - **Tool colors and logos** (owner's decision, 2026-11-25): each tool folder shows that tool's logo next to its name, and uses the tool's main brand color for its indent guide lines and its subfolder icons, so a developer can tell the tools apart at a glance. Projects and No longer in use use a neutral grey folder icon. Logos and colors come from each company's official brand assets and must follow their brand guidelines; the mockup uses colored placeholder badges (CC, Cx, Cu, Dv) and approximate colors.
 - **Indentation:** every level is clearly indented further right than the one above it: subfolders sit under their tool's name, and specs sit under their subfolder's name, each with its own guide line in the tool's color, so nesting is clear at a glance.
 - **Folders stay as the user left them** (owner's decision, 2026-11-25): each folder opens or closes exactly as the user last set it, and that is remembered across launches. On first launch every folder is open except No longer in use.
-- **Status icon on each spec** (the lock switch described under GitHub sync): check mark, loading symbol, ✗ or lock, at the right of the row.
+- **Status icon on each spec** (the lock switch described under GitHub sync): check mark, loading symbol, ✗ or lock, placed right after the spec's name with a small gap, not pushed to the row's right edge (owner's decision, 2026-11-25).
+- **Unread** (owner's decision, 2026-11-25; replaces v1's orange dot): a spec that changed since the user last opened it shows its name in **bold**, in the sidebar and on the home page, with no extra mark. Screen readers hear "changed since you last opened it". Opening the spec makes the name regular again. The rules for what counts as unread are unchanged from v1.
 - Empty tools and empty types are hidden. A spec whose file comes back returns to its normal folder. The home page stays as in v1 (all specs, newest first, with search) and shows the same status icons, which work as the same switch.
 
 ### GitHub sync
@@ -192,7 +193,7 @@ The agreed mockup for v2 is committed in [`docs/design/v2/`](../../design/v2/REA
 5. **Continue this library on this Mac?:** the takeover dialog, showing where the library was last pushed from, when, and how many specs and versions it holds.
 6. **Sync paused:** the GitHub edit and the Mac's version side by side, with **Use my Mac's version** and Disconnect GitHub; the sidebar shows ✗ on affected specs and "Sync paused" in its footer.
 
-Look and feel follow v1, plus each tool's brand color and logo in the sidebar (see Sidebar grouping): cream background (#f0eee6), paper panels (#fdfcf8), Newsreader serif for titles, system sans for everything else, clay accent (#d97757) for the unread dot and primary buttons (#b5562f, which keeps white text readable). Status colors: green check (#3f6b2a), clay loading symbol (#b5562f), red ✗ (#a2321a), grey lock (#4a4740). Every status icon is a real button with a label that says what clicking it does (for example "Waiting to push. Click to lock it to this Mac"), at least 28 px in the sidebar and 44 px on the home page.
+Look and feel follow v1, plus each tool's brand color and logo in the sidebar (see Sidebar grouping): cream background (#f0eee6), paper panels (#fdfcf8), Newsreader serif for titles, system sans for everything else, clay accent (#d97757) for the brand dot beside "Spec Vault", and #b5562f for primary buttons (which keeps white text readable). Unread specs are shown in bold, not with a dot. Status colors: green check (#3f6b2a), clay loading symbol (#b5562f), red ✗ (#a2321a), grey lock (#4a4740). Every status icon is a real button with a label that says what clicking it does (for example "Waiting to push. Click to lock it to this Mac"), at least 28 px in the sidebar and 44 px on the home page.
 
 ### Safety and read-only
 

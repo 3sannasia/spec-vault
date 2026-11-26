@@ -44,8 +44,7 @@ body{margin:0}
 <div style="{{ t.listStyle }}">
 <sc-for list="{{ t.items }}" as="it" hint-placeholder-count="2">
 <div style="{{ it.style }}">
-<a href="Viewer.dc.html" style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; padding: 4px 0 4px 6px">{{ it.name }}</a>
-<sc-if value="{{ it.unread }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="Changed since you last opened it" style="flex: none; width: 7px; height: 7px; border-radius: 50%; background: #d97757"></span></sc-if>
+<a href="Viewer.dc.html" aria-label="{{ it.linkLabel }}" style="{{ it.nameStyle }}">{{ it.name }}</a>
 <sc-if value="{{ it.hasStatus }}" hint-placeholder-val="{{ true }}">
 <button type="button" onClick="{{ it.toggle }}" aria-label="{{ it.toggleLabel }}" title="{{ it.toggleLabel }}" style="{{ it.iconStyle }}">
 <sc-if value="{{ it.isOk }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
@@ -115,7 +114,8 @@ const toggle = () => {
 if (s === 'local') this.setState({ locked: { ...locked, [id]: false }, unlocked: { ...unlocked, [id]: true } });
 else this.setState({ locked: { ...locked, [id]: true }, unlocked: { ...unlocked, [id]: false } });
 };
-return { name, unread: !!o.unread, style: active === id ? rowSel : rowBase, hasStatus: s !== 'none', iconStyle: iconBase + (colors[s] || '#5f5c54'), toggle, toggleLabel: labels[s] || '', isOk: s === 'ok', isPending: s === 'pending', isError: s === 'error', isLocal: s === 'local' };
+const nameStyle = 'flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; padding: 4px 0 4px 6px; font-weight: ' + (o.unread ? '700' : 'inherit');
+return { name, nameStyle, linkLabel: o.unread ? name + ', changed since you last opened it' : name, style: active === id ? rowSel : rowBase, hasStatus: s !== 'none', iconStyle: iconBase + (colors[s] || '#5f5c54'), toggle, toggleLabel: labels[s] || '', isOk: s === 'ok', isPending: s === 'pending', isError: s === 'error', isLocal: s === 'local' };
 };
 const listFlat = 'margin-left: 4px; display: flex; flex-direction: column; gap: 1px';
 // Placeholder brand accents; the app uses each company's official colors and logos.

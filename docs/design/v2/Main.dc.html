@@ -28,8 +28,8 @@ a{color:#8f3f22}a:hover{color:#6e2f18}
 <a href="Viewer.dc.html" style="display: flex; align-items: center; gap: 16px; padding: 12px 16px; text-decoration: none; color: #2b2a27">
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
 <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-<span style="font-family: 'Newsreader', Georgia, serif; font-size: 17px; font-weight: 500">{{ row.name }}</span>
-<sc-if value="{{ row.unread }}" hint-placeholder-val="{{ false }}"><span aria-label="Changed since you last opened it" role="img" style="width: 8px; height: 8px; border-radius: 50%; background: #d97757"></span></sc-if>
+<span style="{{ row.nameStyle }}">{{ row.name }}</span>
+<sc-if value="{{ row.unread }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">changed since you last opened it</span></sc-if>
 <sc-if value="{{ row.local }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #4a4740; background: #e7e4d9; border-radius: 10px; padding: 1px 8px; display: inline-flex; align-items: center; gap: 4px"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Local only</span></sc-if>
 <sc-if value="{{ row.shared }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #8f3f22; background: #f6e2d8; border-radius: 10px; padding: 1px 8px">Also used by Devin</span></sc-if>
 </span>
@@ -57,7 +57,7 @@ const rows = [
 { name: 'react', meta: 'Instructions · Cursor', time: 'Nov 20', ok: true },
 { name: 'triage', meta: 'Slash workflows · Devin', time: 'Nov 18', ok: true }
 ];
-return { rows: rows.map((r) => ({ unread: false, local: false, shared: false, ok: false, ...r })) };
+return { rows: rows.map((r) => ({ unread: false, local: false, shared: false, ok: false, ...r, nameStyle: "font-family: 'Newsreader', Georgia, serif; font-size: 17px; font-weight: " + (r.unread ? '700' : '500') })) };
 }
 }
 </script>
