@@ -33,15 +33,16 @@ export function isSkillRel(libraryRel: string): boolean {
 
 /**
  * The project folder's name in the library: its basename, or `<name>-2`, `<name>-3`… when another
- * root already has that name. Saved into projectNames so the answer never changes.
+ * root already has that name (ignoring case). Saved into projectNames so the answer never changes.
  */
 export function projectName(rootPath: string, projectNames: Record<string, string>): string {
   const saved = projectNames[rootPath];
   if (saved) return saved;
   const base = path.basename(rootPath) || 'project';
-  const used = new Set(Object.entries(projectNames).filter(([r]) => r !== rootPath).map(([, n]) => n));
+  // Compared without case: on a Mac (APFS) MyApp and myapp are the same folder.
+  const used = new Set(Object.entries(projectNames).filter(([r]) => r !== rootPath).map(([, n]) => n.toLowerCase()));
   let name = base;
-  for (let n = 2; used.has(name); n++) name = `${base}-${n}`;
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}-${n}`;
   projectNames[rootPath] = name;
   return name;
 }
@@ -83,10 +84,11 @@ function sameBase(p: string, base: string): boolean {
 export function assignPath(id: string, base: string, taken: Record<string, string>): string {
   const mine = taken[id];
   if (mine && sameBase(mine, base)) return mine;
-  const used = new Set(Object.entries(taken).filter(([k]) => k !== id).map(([, p]) => p));
-  if (!used.has(base)) return base;
+  // Compared without case: a clone on a Mac (APFS) would put Review.md and review.md in one file.
+  const used = new Set(Object.entries(taken).filter(([k]) => k !== id).map(([, p]) => p.toLowerCase()));
+  if (!used.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) {
     const p = suffixed(base, n);
-    if (!used.has(p)) return p;
+    if (!used.has(p.toLowerCase())) return p;
   }
 }

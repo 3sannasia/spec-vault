@@ -90,4 +90,14 @@ describe('assignPath', () => {
       'no-longer-in-use/claude-code/commands/review.md',
     );
   });
+  it('treats names that differ only in case as the same (APFS)', () => {
+    const names: Record<string, string> = {};
+    const a = basePath(meta({ id: 'a', rootPath: '/a/MyApp', sourcePath: '/a/MyApp/CLAUDE.md', libraryRel: 'CLAUDE.md' }), USER, names);
+    const b = basePath(meta({ id: 'b', rootPath: '/b/myapp', sourcePath: '/b/myapp/CLAUDE.md', libraryRel: 'CLAUDE.md' }), USER, names);
+    expect(a).toBe('projects/MyApp/claude-code/CLAUDE.md');
+    expect(b).toBe('projects/myapp-2/claude-code/CLAUDE.md');
+    expect(assignPath('x', 'claude-code/commands/review.md', { y: 'claude-code/commands/Review.md' })).toBe(
+      'claude-code/commands/review-2.md',
+    );
+  });
 });

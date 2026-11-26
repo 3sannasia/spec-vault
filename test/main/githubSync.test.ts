@@ -562,7 +562,7 @@ describe('GithubSync', () => {
       kind: 'confirm-takeover',
       repo: `me/${env.name}`,
       macName: 'Other Mac',
-      lastPushAt: null,
+      lastPushAt: T0.toISOString(), // the other Mac's last commit
       specCount: 1,
       versionCount: 2,
     });
@@ -575,7 +575,7 @@ describe('GithubSync', () => {
       'Update library index',
       'Updated alpha (Claude Code)',
       'Added alpha (Claude Code)',
-      'Continue library on ' + (await import('node:os')).hostname(),
+      'Continue library on This Mac', // the macName GithubSync was given
     ]);
     expect(await r.read(fileOf(A))).toBe('a2');
     expect(await r.read('claude-code/commands/gamma.md')).toBe('c1');

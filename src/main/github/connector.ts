@@ -4,7 +4,7 @@ import git from 'isomorphic-git';
 import { type Library, unsafeEntryAt } from '../library/library';
 import type { Settings } from '../settings';
 import type { RepoInfo } from './account';
-import { fetchRemote, pushRemote } from './remote';
+import { fetchRemote, NoMainBranchError, pushRemote } from './remote';
 
 export type RepoCheck =
   | { kind: 'empty' }
@@ -23,13 +23,22 @@ export interface ConnectDeps {
   token: string;
   /** How the token was obtained; recorded in settings. Defaults to 'token'. */
   auth?: 'app' | 'token';
+  /** This Mac's name, written into the marker on takeover. Defaults to the host name. */
+  macName?: string;
 }
 
 /** Decides whether the repo can be used. Resets the local library to the fetched head (it is rebuilt before every push). */
 export async function checkRepo(repo: RepoInfo, deps: ConnectDeps): Promise<RepoCheck> {
   if (!repo.private) return { kind: 'refused', reason: 'public' };
   const { library, settings } = deps;
-  const oid = await fetchRemote(library.directory, repo.cloneUrl, deps.token);
+  let oid: string | null;
+  try {
+    oid = await fetchRemote(library.directory, repo.cloneUrl, deps.token);
+  } catch (e) {
+    // Branches but no main: not empty, and not something Spec Vault made.
+    if (e instanceof NoMainBranchError) return { kind: 'refused', reason: 'not-a-library' };
+    throw e;
+  }
   if (oid === null) return { kind: 'empty' };
   // A symlink or submodule link is never checked out (it could lead writes outside the library).
   if ((await unsafeEntryAt(library.directory, oid)) !== null) return { kind: 'refused', reason: 'not-a-library' };
@@ -38,10 +47,12 @@ export async function checkRepo(repo: RepoInfo, deps: ConnectDeps): Promise<Repo
   if (!marker) return { kind: 'refused', reason: 'not-a-library' };
   if (marker.macId === settings.macId) return { kind: 'resume' };
   const log = await git.log({ fs, dir: library.directory, ref: oid });
+  // The other Mac's last push is the head commit's time.
+  const headTime = log[0]?.commit.committer.timestamp;
   return {
     kind: 'takeover',
     macName: marker.macName,
-    lastPushAt: null,
+    lastPushAt: typeof headTime === 'number' ? new Date(headTime * 1000).toISOString() : null,
     specCount: Object.keys(marker.paths).length,
     versionCount: log.length,
   };
@@ -84,7 +95,7 @@ export async function adopt(repo: RepoInfo, check: RepoCheck, deps: ConnectDeps)
     return;
   }
   // Push the rewritten marker now: the push cycle resets to the fetched head, so a local-only commit would be lost.
-  await library.continueOn(settings.macId, os.hostname());
+  await library.continueOn(settings.macId, deps.macName ?? os.hostname());
   await pushRemote(library.directory, repo.cloneUrl, deps.token);
   const pushed = await library.head();
   await settings.setGithub({ ...base, lastPushedVaultOid: null, lastPushedRemoteOid: pushed, lastPushAt: null });

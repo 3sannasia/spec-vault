@@ -557,7 +557,7 @@ export class GithubSync extends EventEmitter {
     const p = this.pending;
     if (!p) throw new Error('Sign in to GitHub first.');
     const gen = this.connectGen;
-    const deps = { library: this.library, settings: this.settings, token: p.token, auth: p.auth };
+    const deps = { library: this.library, settings: this.settings, token: p.token, auth: p.auth, macName: this.macName };
     let repo: RepoInfo;
     let check: RepoCheck;
     try {
@@ -600,7 +600,7 @@ export class GithubSync extends EventEmitter {
     const gen = this.connectGen;
     try {
       await this.enqueue(async () => {
-        await withTimeout(adopt(repo, check, { library: this.library, settings: this.settings, token: p.token, auth: p.auth }), this.timeoutMs);
+        await withTimeout(adopt(repo, check, { library: this.library, settings: this.settings, token: p.token, auth: p.auth, macName: this.macName }), this.timeoutMs);
         await this.tokens.save(p.token);
       });
     } catch (e) {

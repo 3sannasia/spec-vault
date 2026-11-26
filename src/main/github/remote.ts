@@ -9,6 +9,9 @@ export class PushRejectedError extends Error {}
 /** GitHub declined the update itself (branch protection, a pre-receive hook): retrying won't help. */
 export class ProtectedBranchError extends Error {}
 
+/** The remote has branches (or tags) but no `main`: not an empty repo, and not a library. */
+export class NoMainBranchError extends Error {}
+
 const NOT_FAST_FORWARD = /fetch first|non-fast-forward|not-fast-forward/i;
 const DECLINED = /declined|protected/i;
 
@@ -62,11 +65,18 @@ function auth(token: string) {
   return () => ({ username: 'x-access-token', password: token });
 }
 
-/** Fetch `main` into refs/remotes/origin/main; its oid, or null when the remote is empty. */
+/**
+ * Fetch `main` into refs/remotes/origin/main; its oid, or null when the remote is empty. A remote
+ * with other branches or tags but no `main` raises NoMainBranchError.
+ */
 export async function fetchRemote(dir: string, url: string, token: string): Promise<string | null> {
   try {
     const info = await git.getRemoteInfo({ http, url, onAuth: auth(token) });
-    if (!info.refs?.heads?.main) return null;
+    if (!info.refs?.heads?.main) {
+      const others = Object.keys(info.refs?.heads ?? {}).length + Object.keys(info.refs?.tags ?? {}).length;
+      if (others > 0) throw new NoMainBranchError('The repo has branches but no main branch');
+      return null;
+    }
     // fetch maps remote branches through this refspec; the url itself is passed on every call
     await git.setConfig({ fs, dir, path: 'remote.origin.fetch', value: '+refs/heads/*:refs/remotes/origin/*' });
     await git.fetch({
@@ -83,6 +93,7 @@ export async function fetchRemote(dir: string, url: string, token: string): Prom
     });
     return await git.resolveRef({ fs, dir, ref: 'refs/remotes/origin/main' });
   } catch (err) {
+    if (err instanceof NoMainBranchError) throw err;
     throw translate(err, token);
   }
 }

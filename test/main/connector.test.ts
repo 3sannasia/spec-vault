@@ -143,9 +143,49 @@ describe('connector', () => {
   it("another Mac's marker offers takeover with counts", async () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') }, 2);
-    expect(await checkRepo(repo, d)).toEqual({
-      kind: 'takeover', macName: 'Old Mac', lastPushAt: null, specCount: 2, versionCount: 3,
-    });
+    const check = await checkRepo(repo, d);
+    expect(check).toMatchObject({ kind: 'takeover', macName: 'Old Mac', specCount: 2, versionCount: 3 });
+    // lastPushAt is the fetched head commit's committer time
+    const head = await git.readCommit({ fs, dir: d.library.directory, oid: (await d.library.head())! });
+    expect(check.kind === 'takeover' && check.lastPushAt).toBe(new Date(head.commit.committer.timestamp * 1000).toISOString());
+  });
+
+  it('takeover writes the given Mac name into the marker', async () => {
+    const d = { ...(await deps()), macName: 'Studio Mac' };
+    const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') });
+    await adopt(repo, await checkRepo(repo, d), d);
+    expect(((await d.library.readMarker()) as LibraryMarker).macName).toBe('Studio Mac');
+  });
+
+  it('a non-empty repo without a main branch is refused, not treated as empty', async () => {
+    const d = await deps();
+    const name = `r${n++}.git`;
+    await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+    const src = await makeTmpDir();
+    await git.init({ fs, dir: src, defaultBranch: 'master' });
+    await writeAt(src, 'a.md', 'a');
+    await git.add({ fs, dir: src, filepath: 'a.md' });
+    await git.commit({ fs, dir: src, message: 'c', author: AUTHOR });
+    await git.push({ fs, http: (await import('isomorphic-git/http/node')).default, dir: src, url: server.urlFor(name), ref: 'master', remoteRef: 'master' });
+    const repo = { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
+    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+  });
+
+  it('a repo holding a symlink is refused and nothing is checked out', async () => {
+    const d = await deps();
+    const name = `r${n++}.git`;
+    await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+    const src = await makeTmpDir();
+    await git.init({ fs, dir: src, defaultBranch: 'main' });
+    await writeAt(src, LIBRARY_MARKER, marker('other-mac'));
+    await git.add({ fs, dir: src, filepath: LIBRARY_MARKER });
+    fs.symlinkSync(os.homedir(), path.join(src, 'devin'));
+    await git.add({ fs, dir: src, filepath: 'devin' });
+    await git.commit({ fs, dir: src, message: 'c', author: AUTHOR });
+    await pushRemote(src, server.urlFor(name), TOKEN);
+    const repo = { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
+    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+    expect(fs.readdirSync(d.library.directory)).toEqual(['.git']);
   });
 
   it('takeover rewrites the marker and clears lastPushedVaultOid', async () => {
