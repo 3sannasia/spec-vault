@@ -168,6 +168,8 @@ export class Vault {
         sourceRemoved: false,
         updatedAt: iso,
         contentHash: hash,
+        alsoUsedBy: spec.alsoUsedBy,
+        libraryRel: spec.libraryRel,
       };
       const label = prev ? `Updated in ${spec.tool}` : `Added from ${spec.tool}`;
       return this.writeAndCommit(

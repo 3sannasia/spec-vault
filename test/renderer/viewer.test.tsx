@@ -22,6 +22,8 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     contentHash: 'h1',
     unread: true,
+    alsoUsedBy: [],
+    libraryRel: 'reviewer.md',
     ...over,
   };
 }

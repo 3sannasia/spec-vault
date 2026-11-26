@@ -123,3 +123,18 @@ describe('discover', () => {
     expect(specs.map((s) => s.name).sort()).toEqual(['AGENTS.md (myproj)', 'CLAUDE.md (myproj)']);
   });
 });
+
+describe('discover Devin and shared files', () => {
+  it('marks Codex skills as also used by Devin', async () => {
+    const home = await makeTmpDir();
+    await writeAt(home, '.config/devin/skills/a/SKILL.md', 'x');
+    await writeAt(home, '.agents/skills/b/SKILL.md', 'x');
+    const { specs } = await discover([userRoot(home)]);
+    expect(specs).toHaveLength(2);
+    const a = specs.find((s) => s.name === 'a')!;
+    const b = specs.find((s) => s.name === 'b')!;
+    expect(a).toMatchObject({ tool: 'Devin', alsoUsedBy: [], libraryRel: 'skills/a/SKILL.md' });
+    expect(b).toMatchObject({ tool: 'Codex', alsoUsedBy: ['Devin'], libraryRel: 'skills/b/SKILL.md' });
+  });
+});
+

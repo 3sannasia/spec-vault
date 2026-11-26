@@ -19,6 +19,8 @@ function spec(n = 0): FoundSpec {
     format: 'markdown',
     name: `spec${n}`,
     hooksOnly: false,
+    alsoUsedBy: [],
+    libraryRel: 'skills/x/SKILL.md',
   };
 }
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s));

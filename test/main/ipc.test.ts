@@ -18,6 +18,8 @@ function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
     sourceRemoved: false,
     updatedAt,
     contentHash,
+    alsoUsedBy: [],
+    libraryRel: 'x.md',
   };
 }
 

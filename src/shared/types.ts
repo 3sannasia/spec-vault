@@ -1,4 +1,4 @@
-export type ToolName = 'Claude Code' | 'Cursor' | 'Codex';
+export type ToolName = 'Claude Code' | 'Codex' | 'Cursor' | 'Devin';
 export type SpecType = 'workflow' | 'instruction' | 'subagent' | 'hooks';
 export type SpecFormat = 'markdown' | 'toml' | 'json';
 
@@ -21,6 +21,10 @@ export interface FoundSpec {
   format: SpecFormat;
   name: string;
   hooksOnly: boolean;
+  /** other tools that also read this file */
+  alsoUsedBy: ToolName[];
+  /** library path below the tool slug, `*` filled in, e.g. skills/review/SKILL.md */
+  libraryRel: string;
 }
 
 export interface StoredSpec {
@@ -37,6 +41,10 @@ export interface StoredSpec {
   updatedAt: string;
   /** sha256 hex of the stored content */
   contentHash: string;
+  /** missing in v1 vaults: treat as [] */
+  alsoUsedBy: ToolName[];
+  /** missing in v1 vaults: derive with libraryRelForStored */
+  libraryRel: string;
 }
 
 export interface VersionInfo {

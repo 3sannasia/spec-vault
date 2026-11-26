@@ -15,6 +15,8 @@ const spec = (p: string, hooksOnly: boolean): FoundSpec => ({
   format: hooksOnly ? 'json' : 'markdown',
   name: path.basename(p),
   hooksOnly,
+  alsoUsedBy: [],
+  libraryRel: 'x',
 });
 
 describe('extract', () => {

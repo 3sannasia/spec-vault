@@ -20,6 +20,8 @@ function spec(id: string, name: string, updatedAt: string, unread = false): Spec
     updatedAt,
     contentHash: `h-${id}`,
     unread,
+    alsoUsedBy: [],
+    libraryRel: 'x.md',
   };
 }
 

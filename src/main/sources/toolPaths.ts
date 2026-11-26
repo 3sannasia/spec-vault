@@ -1,6 +1,6 @@
 import os from 'node:os';
 import path from 'node:path';
-import type { Root, SpecFormat, SpecType, ToolName } from '../../shared/types';
+import type { Root, SpecFormat, SpecType, StoredSpec, ToolName } from '../../shared/types';
 
 export interface SourceRule {
   tool: ToolName;
@@ -10,26 +10,46 @@ export interface SourceRule {
   pattern: string;
   scope: 'user' | 'project' | 'both';
   hooksOnly?: boolean;
+  /** other tools that also read files matching this rule */
+  alsoUsedBy?: ToolName[];
+  /** pattern ends in /SKILL.md */
+  skill?: true;
+  /** library path below the tool slug, with the same `*` segments as `pattern` */
+  library: string;
 }
 
 export const RULES: SourceRule[] = [
-  { tool: 'Claude Code', type: 'workflow', format: 'markdown', pattern: '.claude/skills/*/SKILL.md', scope: 'both' },
-  { tool: 'Claude Code', type: 'workflow', format: 'markdown', pattern: '.claude/commands/*.md', scope: 'both' },
-  { tool: 'Claude Code', type: 'subagent', format: 'markdown', pattern: '.claude/agents/*.md', scope: 'both' },
-  { tool: 'Claude Code', type: 'instruction', format: 'markdown', pattern: '.claude/CLAUDE.md', scope: 'both' },
-  { tool: 'Claude Code', type: 'instruction', format: 'markdown', pattern: 'CLAUDE.md', scope: 'project' },
-  { tool: 'Claude Code', type: 'hooks', format: 'json', pattern: '.claude/settings.json', scope: 'both', hooksOnly: true },
-  { tool: 'Cursor', type: 'workflow', format: 'markdown', pattern: '.cursor/skills/*/SKILL.md', scope: 'both' },
+  { tool: 'Claude Code', type: 'workflow', format: 'markdown', pattern: '.claude/skills/*/SKILL.md', scope: 'both', library: 'skills/*/SKILL.md', skill: true },
+  { tool: 'Claude Code', type: 'workflow', format: 'markdown', pattern: '.claude/commands/*.md', scope: 'both', library: 'commands/*.md' },
+  { tool: 'Claude Code', type: 'subagent', format: 'markdown', pattern: '.claude/agents/*.md', scope: 'both', library: 'agents/*.md' },
+  { tool: 'Claude Code', type: 'instruction', format: 'markdown', pattern: '.claude/CLAUDE.md', scope: 'both', library: 'CLAUDE.md', alsoUsedBy: ['Devin'] },
+  { tool: 'Claude Code', type: 'instruction', format: 'markdown', pattern: 'CLAUDE.md', scope: 'project', library: 'CLAUDE.md', alsoUsedBy: ['Devin'] },
+  { tool: 'Claude Code', type: 'hooks', format: 'json', pattern: '.claude/settings.json', scope: 'both', library: 'hooks.json', hooksOnly: true },
+  { tool: 'Cursor', type: 'workflow', format: 'markdown', pattern: '.cursor/skills/*/SKILL.md', scope: 'both', library: 'skills/*/SKILL.md', skill: true },
   // unverified path, see spec
-  { tool: 'Cursor', type: 'workflow', format: 'markdown', pattern: '.cursor/commands/*.md', scope: 'both' },
-  { tool: 'Cursor', type: 'subagent', format: 'markdown', pattern: '.cursor/agents/*.md', scope: 'both' },
-  { tool: 'Cursor', type: 'instruction', format: 'markdown', pattern: '.cursor/rules/*.mdc', scope: 'both' },
-  { tool: 'Cursor', type: 'hooks', format: 'json', pattern: '.cursor/hooks.json', scope: 'both', hooksOnly: true },
-  { tool: 'Codex', type: 'workflow', format: 'markdown', pattern: '.agents/skills/*/SKILL.md', scope: 'both' },
-  { tool: 'Codex', type: 'subagent', format: 'toml', pattern: '.codex/agents/*.toml', scope: 'both' },
-  { tool: 'Codex', type: 'instruction', format: 'markdown', pattern: '.codex/AGENTS.md', scope: 'user' },
-  { tool: 'Codex', type: 'instruction', format: 'markdown', pattern: 'AGENTS.md', scope: 'project' },
-  { tool: 'Codex', type: 'hooks', format: 'json', pattern: '.codex/hooks.json', scope: 'both', hooksOnly: true },
+  { tool: 'Cursor', type: 'workflow', format: 'markdown', pattern: '.cursor/commands/*.md', scope: 'both', library: 'commands/*.md' },
+  { tool: 'Cursor', type: 'subagent', format: 'markdown', pattern: '.cursor/agents/*.md', scope: 'both', library: 'agents/*.md' },
+  { tool: 'Cursor', type: 'instruction', format: 'markdown', pattern: '.cursor/rules/*.mdc', scope: 'both', library: 'rules/*.mdc' },
+  { tool: 'Cursor', type: 'hooks', format: 'json', pattern: '.cursor/hooks.json', scope: 'both', library: 'hooks.json', hooksOnly: true },
+  { tool: 'Codex', type: 'workflow', format: 'markdown', pattern: '.agents/skills/*/SKILL.md', scope: 'both', library: 'skills/*/SKILL.md', skill: true, alsoUsedBy: ['Devin'] },
+  { tool: 'Codex', type: 'subagent', format: 'toml', pattern: '.codex/agents/*.toml', scope: 'both', library: 'agents/*.toml' },
+  { tool: 'Codex', type: 'instruction', format: 'markdown', pattern: '.codex/AGENTS.md', scope: 'user', library: 'AGENTS.md' },
+  { tool: 'Codex', type: 'instruction', format: 'markdown', pattern: 'AGENTS.md', scope: 'project', library: 'AGENTS.md', alsoUsedBy: ['Devin'] },
+  { tool: 'Codex', type: 'hooks', format: 'json', pattern: '.codex/hooks.json', scope: 'both', library: 'hooks.json', hooksOnly: true },
+  { tool: 'Devin', type: 'workflow', format: 'markdown', pattern: '.config/devin/skills/*/SKILL.md', scope: 'user', library: 'skills/*/SKILL.md', skill: true },
+  { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.devin/global_rules.md', scope: 'both', library: 'global_rules.md' },
+  { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.devin/rules/*.md', scope: 'both', library: 'rules/*.md' },
+  { tool: 'Devin', type: 'workflow', format: 'markdown', pattern: '.codeium/windsurf/global_workflows/*.md', scope: 'user', library: 'workflows/*.md' },
+  { tool: 'Devin', type: 'hooks', format: 'json', pattern: '.config/devin/config.json', scope: 'user', library: 'hooks.json', hooksOnly: true },
+  { tool: 'Devin', type: 'workflow', format: 'markdown', pattern: '.devin/skills/*/SKILL.md', scope: 'project', library: 'skills/*/SKILL.md', skill: true },
+  { tool: 'Devin', type: 'workflow', format: 'markdown', pattern: '.windsurf/skills/*/SKILL.md', scope: 'project', library: 'skills/*/SKILL.md', skill: true },
+  { tool: 'Devin', type: 'workflow', format: 'markdown', pattern: '.devin/workflows/*.md', scope: 'project', library: 'workflows/*.md' },
+  { tool: 'Devin', type: 'workflow', format: 'markdown', pattern: '.windsurf/workflows/*.md', scope: 'project', library: 'workflows/*.md' },
+  { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.windsurf/rules/*.md', scope: 'project', library: 'rules/*.md' },
+  { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.windsurfrules', scope: 'project', library: '.windsurfrules' },
+  { tool: 'Devin', type: 'instruction', format: 'markdown', pattern: '.windsurf/global_rules.md', scope: 'project', library: 'global_rules.md' },
+  { tool: 'Devin', type: 'hooks', format: 'json', pattern: '.devin/hooks.v1.json', scope: 'project', library: 'hooks.json' },
+  { tool: 'Devin', type: 'hooks', format: 'json', pattern: '.devin/config.json', scope: 'project', library: 'hooks.json', hooksOnly: true },
 ];
 
 /** The user-level root: SPEC_VAULT_HOME (dev/test override) or the real home. */
@@ -87,4 +107,25 @@ export function specName(rule: SourceRule, absPath: string, root: Root): string 
   if (base === 'SKILL.md') return path.basename(path.dirname(absPath));
   if (base === 'CLAUDE.md' || base === 'AGENTS.md') return `${base} (${where})`;
   return path.basename(base, path.extname(base));
+}
+
+/** The library path below the tool slug: rule.library with each `*` filled from the matching path segment. */
+export function libraryRelFor(rule: SourceRule, root: Root, absPath: string): string {
+  const segs = relSegments(root, absPath) ?? [];
+  const fills: string[] = [];
+  rule.pattern.split('/').forEach((patSeg, i) => {
+    if (!patSeg.includes('*') || segs[i] === undefined) return;
+    const re = new RegExp('^' + patSeg.split('*').map(escapeRe).join('([^/]*)') + '$');
+    const m = re.exec(segs[i]);
+    if (m) fills.push(...m.slice(1));
+  });
+  let n = 0;
+  return rule.library.replace(/\*/g, () => fills[n++] ?? '*');
+}
+
+/** Library path for a stored spec (v1 vaults have none saved). Falls back to the file's basename. */
+export function libraryRelForStored(meta: StoredSpec, userRootPath: string): string {
+  const root: Root = { path: meta.rootPath, scope: meta.rootPath === userRootPath ? 'user' : 'project', userAdded: false };
+  const rule = ruleFor(root, meta.sourcePath);
+  return rule ? libraryRelFor(rule, root, meta.sourcePath) : path.basename(meta.sourcePath);
 }

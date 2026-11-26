@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FoundSpec, Root } from '../../shared/types';
-import { ruleFor, rulesFor, segmentMatches, specName, type SourceRule } from './toolPaths';
+import { libraryRelFor, ruleFor, rulesFor, segmentMatches, specName, type SourceRule } from './toolPaths';
 
 /** Expand a rule pattern below root into existing file paths, walking only pattern segments. */
 async function expand(root: string, pattern: string): Promise<string[]> {
@@ -38,6 +38,8 @@ function foundSpec(root: Root, rule: SourceRule, sourcePath: string, resolvedPat
     format: rule.format,
     name: specName(rule, sourcePath, root),
     hooksOnly: rule.hooksOnly === true,
+    alsoUsedBy: rule.alsoUsedBy ?? [],
+    libraryRel: libraryRelFor(rule, root, sourcePath),
   };
 }
 
