@@ -74,9 +74,44 @@ export interface SyncStatus {
 
 // --- Renderer API (the only surface the renderer may use) -------------------------------
 
+/** GitHub backup status of one spec: none (not connected), pending, ok (on GitHub), error, local (locked). */
+export type SpecSyncStatus = 'none' | 'pending' | 'ok' | 'error' | 'local';
+
 export interface SpecSummary extends StoredSpec {
   unread: boolean;
+  syncStatus: SpecSyncStatus;
+  /** The spec's file on GitHub once pushed; null when not connected, locked or not yet pushed. */
+  githubUrl: string | null;
 }
+
+export interface ConflictInfo {
+  path: string;
+  specId: string;
+  specName: string;
+  githubText: string;
+  macText: string;
+}
+
+/** Every connected kind carries lastPushAt. */
+export type GithubState =
+  | { kind: 'disconnected'; deviceSignIn: boolean }
+  | { kind: 'signing-in'; userCode: string; verificationUri: string }
+  | { kind: 'needs-install'; installUrl: string }
+  | { kind: 'choose-repo'; repos: { fullName: string; private: boolean }[]; error: string | null }
+  | { kind: 'confirm-takeover'; repo: string; macName: string; lastPushAt: string | null; specCount: number; versionCount: number }
+  | { kind: 'uploading'; repo: string; lastPushAt: string | null }
+  | { kind: 'idle'; repo: string; lastPushAt: string | null }
+  | { kind: 'waiting'; repo: string; pushAt: string; count: number; locked: number; lastPushAt: string | null }
+  | { kind: 'pushing'; repo: string; lastPushAt: string | null }
+  | { kind: 'error'; repo: string; message: string; signInAgain: boolean; retryAt: string | null; lastPushAt: string | null }
+  | {
+      kind: 'paused';
+      repo: string;
+      reason: 'public' | 'taken-over' | 'conflict';
+      message: string;
+      conflict: ConflictInfo | null;
+      lastPushAt: string | null;
+    };
 
 /** `found`: specs found in the folder. A failure carries the chosen path and a plain error message. */
 export type AddFolderResult =

@@ -45,6 +45,23 @@ describe('toSummaries', () => {
     ]);
   });
 
+  it('fills GitHub status and link from the sync info, or none and null without it', async () => {
+    const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
+    const input = [spec('a', '2026-01-01T00:00:00.000Z', 'ha'), spec('b', '2026-03-01T00:00:00.000Z', 'hb')];
+    expect(toSummaries(input, rs).map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
+      ['b', 'none', null],
+      ['a', 'none', null],
+    ]);
+    const out = toSummaries(input, rs, {
+      statuses: new Map([['a', 'ok'], ['b', 'local']]),
+      githubUrl: (m) => (m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null),
+    });
+    expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
+      ['b', 'local', null],
+      ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
+    ]);
+  });
+
   it('does not mutate its input', async () => {
     const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
     const input = [spec('a', '2026-01-01T00:00:00.000Z', 'ha'), spec('b', '2026-03-01T00:00:00.000Z', 'hb')];

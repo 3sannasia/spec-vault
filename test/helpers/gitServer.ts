@@ -12,10 +12,26 @@ export interface GitServer {
   port: number;
   urlFor(name: string): string;
   close(): Promise<void>;
+  /** While down, every request's connection is dropped (as if offline). */
+  setDown(down: boolean): void;
+  /** Changes the basic-auth credentials the server accepts. */
+  setAuth(auth: { user: string; pass: string } | undefined): void;
+  /** Runs before a request is served; `service` is git-upload-pack or git-receive-pack. */
+  setHook(hook: ((req: { service: string; advertise: boolean }) => Promise<void> | void) | null): void;
+  /** Number of receive-pack POSTs (actual pushes) served. */
+  pushes(): number;
 }
 
-export async function startGitServer(root: string, auth?: { user: string; pass: string }): Promise<GitServer> {
-  const server = http.createServer((req, res) => {
+export async function startGitServer(root: string, initialAuth?: { user: string; pass: string }): Promise<GitServer> {
+  let auth = initialAuth;
+  let down = false;
+  let hook: ((req: { service: string; advertise: boolean }) => Promise<void> | void) | null = null;
+  let pushes = 0;
+  const server = http.createServer(async (req, res) => {
+    if (down) {
+      req.socket.destroy();
+      return;
+    }
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (auth) {
       const expected = 'Basic ' + Buffer.from(`${auth.user}:${auth.pass}`).toString('base64');
@@ -39,6 +55,8 @@ export async function startGitServer(root: string, auth?: { user: string; pass: 
       res.end();
       return;
     }
+    if (hook) await hook({ service, advertise: isInfo });
+    if (service === 'git-receive-pack' && !isInfo) pushes++;
     const name = url.pathname.split('/').filter(Boolean)[0] ?? '';
     const gitdir = path.join(root, name);
     const env = req.headers['git-protocol'] ? { GIT_PROTOCOL: String(req.headers['git-protocol']) } : {};
@@ -61,5 +79,16 @@ export async function startGitServer(root: string, auth?: { user: string; pass: 
       server.closeAllConnections();
       server.close(() => resolve());
     }),
+    setDown: (d) => {
+      down = d;
+      if (d) server.closeAllConnections();
+    },
+    setAuth: (a) => {
+      auth = a;
+    },
+    setHook: (h) => {
+      hook = h;
+    },
+    pushes: () => pushes,
   };
 }
