@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AddFolderResult, GithubState, SpecSummary, SyncStatus } from '../shared/types';
 import { BatchBanner } from './components/BatchBanner';
 import { ConnectDialog } from './components/ConnectDialog';
+import { GithubSettingsDialog } from './components/GithubSettingsDialog';
 import { ContinueDialog } from './components/ContinueDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Home } from './components/Home';
@@ -39,6 +40,7 @@ export function App() {
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
   const [connectOpen, setConnectOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [route, setRoute] = useState<Route>({ page: 'home' });
   const listSeq = useRef(0);
   const alive = useRef(true);
@@ -112,6 +114,7 @@ export function App() {
       setConnectOpen(false);
     }
     if (githubKind !== 'paused') setDetailsOpen(false);
+    if (githubKind === 'disconnected') setSettingsOpen(false);
   }, [githubKind]);
   // A conflict needs the user to act, so its panel opens by itself (and can be dismissed).
   const conflictKey = github?.kind === 'paused' && github.conflict ? `${github.conflict.specId}:${github.conflict.path}` : null;
@@ -137,6 +140,8 @@ export function App() {
   const connectGithub = useCallback(() => setConnectOpen(true), []);
   const showDetails = useCallback(() => setDetailsOpen(true), []);
   const closeConnect = useCallback(() => setConnectOpen(false), []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
 
   if (!splashDone) return <Splash done={ready} onFinished={finishSplash} />;
@@ -151,6 +156,7 @@ export function App() {
         github={github}
         onConnect={connectGithub}
         onDetails={showDetails}
+        onSettings={openSettings}
         width={sidebarWidth}
         onWidthChange={setSidebarWidth}
         onWidthCommit={commitWidth}
@@ -181,6 +187,9 @@ export function App() {
           )}
         </ErrorBoundary>
       </main>
+      {settingsOpen && !connectOpen && github && 'repo' in github && github.kind !== 'confirm-takeover' && (
+        <GithubSettingsDialog repo={github.repo} onClose={closeSettings} />
+      )}
       {connectOpen &&
         (github?.kind === 'confirm-takeover' ? (
           <ContinueDialog state={github} onClose={closeConnect} />

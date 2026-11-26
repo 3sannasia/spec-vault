@@ -209,6 +209,9 @@ export function registerIpc(deps: IpcDeps): void {
       device: 'https://github.com/login/device',
       install: installUrl(),
     };
+    // The connected repo's page, only while one is connected and only on github.com.
+    const repoUrl = settings.github?.htmlUrl;
+    if (repoUrl && /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(repoUrl)) pages.repo = repoUrl;
     const url = typeof kind === 'string' && Object.hasOwn(pages, kind) ? pages[kind] : undefined;
     if (!url) throw new Error('Not an allowed page');
     await shell.openExternal(url);

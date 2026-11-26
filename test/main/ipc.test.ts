@@ -158,7 +158,19 @@ describe('GitHub IPC', () => {
     expect(openExternal.mock.calls.map((c) => c[0]).slice(0, 2)).toEqual(['https://github.com/new', 'https://github.com/login/device']);
     expect(openExternal.mock.calls[2]![0]).toContain('/installations/new');
     await expect(call('openExternalGithub', 'evil')).rejects.toThrow();
+    await expect(call('openExternalGithub', 'repo')).rejects.toThrow(); // not connected
     expect(openExternal).toHaveBeenCalledTimes(3);
+  });
+
+  it("openExternalGithub 'repo' opens the connected repo only", async () => {
+    await setup({ htmlUrl: 'https://github.com/me/lib' });
+    await call('openExternalGithub', 'repo');
+    expect(openExternal).toHaveBeenCalledWith('https://github.com/me/lib');
+    handlers.clear();
+    openExternal.mockClear();
+    await setup({ htmlUrl: 'https://evil.example/me/lib' });
+    await expect(call('openExternalGithub', 'repo')).rejects.toThrow();
+    expect(openExternal).not.toHaveBeenCalled();
   });
 
   it('setFolderOpen rejects bad keys', async () => {

@@ -7,6 +7,8 @@ interface Props {
   onConnect: () => void;
   /** Opens the sync details; "See details" is plain text without it. */
   onDetails?: () => void;
+  /** Opens the GitHub settings; the control shows only while connected. */
+  onSettings?: () => void;
 }
 
 type Tone = 'ok' | 'wait' | 'error' | 'idle';
@@ -37,7 +39,9 @@ function ToneIcon({ tone }: { tone: Tone }) {
 
 const seconds = (iso: string, now: number) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
 
-export function SyncFooter({ state, onConnect, onDetails }: Props) {
+const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
+
+export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   const ticking = state?.kind === 'waiting' || (state?.kind === 'error' && state.retryAt !== null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -130,7 +134,16 @@ export function SyncFooter({ state, onConnect, onDetails }: Props) {
           )}
         </span>
       </span>
-      {button}
+      {(button || (onSettings && CONNECTED.has(state.kind))) && (
+        <span className="footer-actions">
+          {button}
+          {onSettings && CONNECTED.has(state.kind) && (
+            <button type="button" className="footer-link footer-settings" onClick={onSettings}>
+              GitHub settings
+            </button>
+          )}
+        </span>
+      )}
     </div>
   );
 }

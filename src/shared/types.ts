@@ -159,8 +159,8 @@ export interface SpecVaultApi {
   setSidebarWidth(px: number): Promise<void>;
   /** Only opens a file page inside the connected repo. */
   openOnGitHub(id: string): Promise<void>;
-  /** Only opens github.com/new, the device sign-in page or the app install page. */
-  openExternalGithub(kind: 'new-repo' | 'device' | 'install'): Promise<void>;
+  /** Only opens github.com/new, the device sign-in page, the app install page or the connected repo. */
+  openExternalGithub(kind: 'new-repo' | 'device' | 'install' | 'repo'): Promise<void>;
 }
 
 declare global {

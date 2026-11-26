@@ -46,6 +46,7 @@ beforeEach(() => {
     confirmTakeover: vi.fn(async () => undefined),
     disconnectGithub: vi.fn(async () => undefined),
     pushNow: vi.fn(async () => undefined),
+    openExternalGithub: vi.fn(async () => undefined),
   };
   window.specVault = api as unknown as SpecVaultApi;
 });
@@ -149,5 +150,30 @@ describe('App connect wiring', () => {
     openSpec();
     await setState({ kind: 'waiting', repo: 'you/lib', pushAt: '2026-11-25T12:00:30.000Z', count: 1, locked: 0, lastPushAt: null });
     expect(screen.getByRole('button', { name: 'Push now' })).toBeTruthy();
+  });
+  it.each<[string, GithubState]>([
+    ['idle', { kind: 'idle', repo: 'you/lib', lastPushAt: null }],
+    ['error', { kind: 'error', repo: 'you/lib', message: 'x', signInAgain: false, retryAt: null, lastPushAt: null }],
+  ])('GitHub settings offers Disconnect (after a confirm) from %s', async (_name, state) => {
+    await boot();
+    await setState(state);
+    expect(screen.queryByRole('button', { name: 'GitHub settings' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
+    expect(screen.getByRole('dialog', { name: 'GitHub backup' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open repo on GitHub' }));
+    expect(api.openExternalGithub).toHaveBeenCalledWith('repo');
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect GitHub' }));
+    expect(api.disconnectGithub).not.toHaveBeenCalled();
+    expect(screen.getByText('Stop backing up to you/lib? Your specs stay on this Mac.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    });
+    expect(api.disconnectGithub).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('no GitHub settings control while disconnected', async () => {
+    await boot();
+    expect(screen.queryByRole('button', { name: 'GitHub settings' })).toBeNull();
   });
 });
