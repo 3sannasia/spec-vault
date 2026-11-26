@@ -169,6 +169,8 @@ Names follow the source files. If two specs would land on the same path (two add
 - After a successful push, each pushed spec shows a **check mark**.
 - Before each push the app checks the repo is still private. If it has been made public, syncing pauses with a plain message until it is private again or another repo is connected (owner's decision, 2026-11-25).
 - If GitHub can't be reached (offline, expired sign-in, repo removed), the specs show an **✗** and the sidebar footer says why in plain words. Commits wait in the library and are pushed when GitHub is reachable again, retrying with backoff. An expired or revoked sign-in asks the developer to sign in again.
+- Retries after GitHub can't be reached come 30 seconds, 1 minute, then every 5 minutes, and the footer says "Can't reach GitHub. Retrying in <n>s." Each GitHub request gives up after 60 seconds. An expired or revoked sign-in says "Sign in to GitHub again to keep backing up." and does not retry on its own. A repo made public is checked again every 5 minutes (builder's call).
+- If GitHub refuses a push because it has new commits, Spec Vault fetches and rebuilds once at once; if the push is refused again (for example by branch protection), it stops with "GitHub refused the push. Check the repo's branch protection settings." and does not retry on its own (builder's call).
 - Before each push, Spec Vault fetches the repo. Commits made elsewhere that touch no file Spec Vault manages (for example the developer adding a file on github.com) are kept, and the library builds on top of them. If an outside commit changed a file Spec Vault manages, it pauses and shows that file with one choice, "Use my Mac's version", which adds a new commit on top so nothing on GitHub is lost; the developer can also disconnect. It never force-pushes (builder's call).
 
 **Locking a spec (Always local)** (owner's decision, 2026-11-25: one lock, which also replaces a separate per-push "leave out" choice):
@@ -181,7 +183,7 @@ Names follow the source files. If two specs would land on the same path (two add
 
 **Open on GitHub.** The viewer shows "Open on GitHub" for a spec that has been pushed. It opens the spec's file in the repo in the default browser. Hidden for Always-local specs and when no repo is connected.
 
-**Disconnecting** stops pushes and forgets the sign-in. The local vault and library stay; reconnecting to the same repo resumes.
+**Disconnecting** stops pushes and forgets the sign-in. The local vault and library stay, and so does the record of what was last pushed; reconnecting to the same repo resumes from there, while connecting a different repo starts its record fresh (builder's call).
 
 ### Visual design
 
