@@ -503,6 +503,26 @@ button:focus-visible {
 .banner-btn:hover {
   background: #fff;
 }
+.banner-row + .banner-row {
+  margin-top: 6px;
+}
+.banner-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--accent-ink);
+  cursor: pointer;
+  padding: 0;
+}
+.banner-close:hover {
+  background: rgba(143, 63, 34, 0.1);
+}
 .notice {
   display: flex;
   align-items: center;

@@ -107,11 +107,6 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
       title = 'Uploading your library';
       sub = state.repo;
       break;
-    case 'idle':
-      tone = 'ok';
-      title = 'Backed up to GitHub';
-      sub = state.lastPushAt ? `${relativeTime(state.lastPushAt, new Date(now))} · ${state.repo}` : state.repo;
-      break;
     case 'waiting': {
       tone = 'wait';
       const n = state.count;
