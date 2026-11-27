@@ -62,7 +62,7 @@ function GroupIcon({
 
 function noteFor(s: SpecSummary): string | undefined {
   if (s.syncStatus === 'local' && s.removing)
-    return 'Removing from GitHub on next backup';
+    return "New edits aren't pushed to GitHub · current copy removed on next backup";
   if (s.syncStatus === 'error') return "Couldn't back up";
   return undefined;
 }

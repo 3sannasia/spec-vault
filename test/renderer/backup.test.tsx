@@ -351,15 +351,32 @@ describe('Backup view groups', () => {
       spec('bad', { syncStatus: 'error' }),
     ]);
     expect(
-      screen.getAllByText('Removing from GitHub on next backup'),
+      screen.getAllByText(
+        "New edits aren't pushed to GitHub · current copy removed on next backup",
+      ),
     ).toHaveLength(1);
     expect(screen.getByText("Couldn't back up")).toBeTruthy();
-    const note = screen.getByText('Removing from GitHub on next backup');
+    const note = screen.getByText(
+      "New edits aren't pushed to GitHub · current copy removed on next backup",
+    );
     expect(
       screen
         .getByRole('button', { name: 'gone' })
         .getAttribute('aria-describedby'),
     ).toBe(note.id);
+  });
+
+  it('[LOCK-11] a locked spec still on GitHub says new edits are not pushed and the current copy goes next backup', async () => {
+    await open([
+      spec('gone', { syncStatus: 'local', removing: true }),
+      spec('kept', { syncStatus: 'local' }),
+    ]);
+    expect(
+      screen.getAllByText(
+        "New edits aren't pushed to GitHub · current copy removed on next backup",
+      ),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/Removing from GitHub/)).toBeNull();
   });
 
   it('[LOCK-02] status switches in the Backup view ask first, then lock or unlock', async () => {

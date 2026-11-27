@@ -243,7 +243,7 @@ export function Viewer({ spec, onOpened }: Props) {
             </label>
             <p className="hint">
               {locked
-                ? "Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."
+                ? "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history."
                 : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
             </p>
           </div>

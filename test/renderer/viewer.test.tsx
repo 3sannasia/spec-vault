@@ -294,7 +294,7 @@ describe('Viewer', () => {
     ).toBe(true);
     expect(
       screen.getByText(
-        "Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there.",
+        "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history.", // [LOCK-11]
       ),
     ).toBeTruthy();
     await act(async () => {
