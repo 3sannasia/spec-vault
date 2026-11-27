@@ -12,18 +12,17 @@ Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructio
 
 Spec Vault only reads. It never changes, moves or deletes anything in a tool's folders. You can also back your library up to a private GitHub repo you own (see [Back up to GitHub](#back-up-to-github)).
 
-<table>
-  <tr>
-    <td width="33%"><a href="docs/screenshots/home-search.webp"><img src="docs/screenshots/home-search.webp" alt="The home page, filtered by a search for claude"></a></td>
-    <td width="33%"><a href="docs/screenshots/viewer.webp"><img src="docs/screenshots/viewer.webp" alt="A spec open in the viewer, with its version history on the right"></a></td>
-    <td width="33%"><a href="docs/screenshots/history-highlight.webp"><img src="docs/screenshots/history-highlight.webp" alt="An earlier version with removed lines in red and added lines in green"></a></td>
-  </tr>
-  <tr>
-    <td align="center">Find any spec</td>
-    <td align="center">Every version, by day</td>
-    <td align="center">See exactly what changed</td>
-  </tr>
-</table>
+### Find any spec
+
+Every spec from every tool is in one sidebar, grouped by tool and type. Search the Recent page to find one in a second.
+
+![Typing "claude" in the search box narrows the Recent page to the Claude Code specs](docs/screenshots/find-a-spec.gif)
+
+### See exactly what changed
+
+Open a spec and pick an earlier version in Version history. Removed lines are shown in red and added lines in green.
+
+![Opening the react spec, then choosing its earlier version: the old lines are highlighted in red and the new ones in green](docs/screenshots/see-what-changed.gif)
 
 ## What it reads
 
@@ -139,7 +138,7 @@ The DMG is written to `out/make/`.
 During development you can point the app at scratch folders instead of your real ones:
 
 - `SPEC_VAULT_DIR`: the vault folder (default `~/SpecVault`)
-- `SPEC_VAULT_HOME`: the folder treated as your home when looking for `.claude`, `.cursor`, `.codex` and `.agents` (default your home folder)
+- `SPEC_VAULT_HOME`: the folder treated as your home when looking for `.claude`, `.cursor`, `.codex`, `.agents` and Devin's folders (default your home folder)
 
 ```sh
 SPEC_VAULT_DIR=/tmp/test-vault SPEC_VAULT_HOME=/tmp/test-home npm start
