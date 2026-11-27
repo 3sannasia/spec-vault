@@ -353,6 +353,11 @@ Other earlier scenarios that name "No longer in use" (SB-01, SB-03, SB-05, SB-24
 
 The approved mockup is [`docs/design/v4/index.html`](../../design/v4/index.html), with its rules in [`docs/design/v4/README.md`](../../design/v4/README.md) (owner's approval, 2026-11-27). Where it and this document differ, this document wins. The differences are the unlock title, and "Reduce motion" stopping the spinner instead of slowing it.
 
+The mockup draws three screens more simply than the app. These are shortcuts, not changes, and the app keeps its current look for them (owner's decision, 2026-11-27):
+- **The search page's list** stays one white card with rounded corners (v1/v2 `.rows`). Only the heading, the tags and the matching line are new.
+- **The spec's text** stays on the white page with a soft shadow (v1's document-style viewer). Only the toolbar, the title line and the notes above the text are new.
+- **Version history entries** stay as v2 built them: grouped under day headings, each showing the time, a ✓ when pushed and "· Current", with the label below, on the white panel.
+
 Look and feel are otherwise v2's (colors, fonts, sizes). SAFE-03 now checks against this mockup.
 
 ### README
