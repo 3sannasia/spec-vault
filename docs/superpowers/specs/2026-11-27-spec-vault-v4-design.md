@@ -135,7 +135,7 @@ The how was proposed by the builder. The owner approves it with this document.
   - A thin line separates the footer from the folder tree.
   - While backing up, the footer's "Backing up" adds its dots one at a time (".", "..", "...", then starts over), each step about 0.4 seconds, as many apps show work in progress (owner's decision, 2026-11-27). Space for three dots is kept, so the centered words don't shift. Screen readers hear "Backing up…" once, not each dot. With "Reduce motion" on, it shows a still "Backing up…" (builder's call).
   - The backup status is centered text with no box around it: "Backing up…", or "Backed up to GitHub" with the check mark and the last backup time below. **GitHub settings** is an underlined link under it.
-  - **Add folder** is a full-width outline button, not the solid clay pill: a 1 px dashed border (#c9c4b5), 8 px corners, no fill, a folder icon before the label, 12 px text.
+  - **Add folder** is a full-width outline button, not the solid clay pill: a 1 px dashed border in the app's clay (#b5562f, the color of its other outline buttons such as Connect GitHub; owner's decision, 2026-11-27), 8 px corners, no fill, a folder icon before the label, 12 px text.
   - Footer states that need attention (errors, a pause, sign in again, not connected) keep their colored box from v2, so a problem still stands out (builder's call).
 - **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's toolbar and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
 
