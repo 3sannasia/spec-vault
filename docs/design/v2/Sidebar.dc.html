@@ -1,1112 +1,332 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Spec Vault sidebar</title>
-    <script src="./support.js"></script>
-  </head>
-  <body>
-    <x-dc>
-      <helmet>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap"
-          rel="stylesheet"
-        />
-        <style>
-          body {
-            margin: 0;
-          }
-        </style>
-      </helmet>
-      <div style="position: relative; display: flex; min-height: 860px">
-        <nav aria-label="Specs" style="{{ navStyle }}">
-          <div
-            style="display: flex; align-items: center; gap: 8px; padding: 0 8px"
-          >
-            <span
-              aria-hidden="true"
-              style="
-                width: 9px;
-                height: 9px;
-                border-radius: 50%;
-                background: #d97757;
-              "
-            ></span>
-            <span
-              style="
-                font-family: 'Newsreader', Georgia, serif;
-                font-size: 24px;
-                font-weight: 500;
-              "
-              >Spec Vault</span
-            >
-          </div>
-          <div style="display: flex; gap: 6px">
-            <a
-              href="Main.dc.html"
-              aria-current="{{ recentCurrent }}"
-              style="{{ recentStyle }}"
-              >Recent</a
-            >
-            <div
-              role="group"
-              aria-label="Sidebar view"
-              style="
-                flex: 2;
-                display: flex;
-                padding: 2px;
-                gap: 2px;
-                background: #e7e4d9;
-                border-radius: 8px;
-              "
-            >
-              <button
-                type="button"
-                onClick="{{ showFolders }}"
-                aria-pressed="{{ foldersPressed }}"
-                style="{{ foldersStyle }}"
-              >
-                Folders
-              </button>
-              <button
-                type="button"
-                onClick="{{ showBackup }}"
-                aria-pressed="{{ backupPressed }}"
-                aria-label="{{ backupLabel }}"
-                style="{{ backupStyle }}"
-              >
-                <span>Backup</span
-                ><sc-if value="{{ hasDot }}" hint-placeholder-val="{{ false }}"
-                  ><span aria-hidden="true" style="{{ dotStyle }}"></span
-                ></sc-if>
-              </button>
-            </div>
-          </div>
-          <sc-if value="{{ isSyncView }}" hint-placeholder-val="{{ false }}">
-            <div
-              style="flex: 1; display: flex; flex-direction: column; gap: 2px"
-            >
-              <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
-                <div>
-                  <div style="display: flex; align-items: center">
-                    <button
-                      type="button"
-                      onClick="{{ g.toggle }}"
-                      aria-expanded="{{ g.expanded }}"
-                      style="
-                        flex: 0 1 auto;
-                        min-width: 0;
-                        display: flex;
-                        align-items: center;
-                        gap: 6px;
-                        min-height: 30px;
-                        padding: 4px 0 4px 4px;
-                        border: 0;
-                        border-radius: 6px;
-                        background: none;
-                        cursor: pointer;
-                        font: inherit;
-                        font-size: 12px;
-                        font-weight: 700;
-                        letter-spacing: 0.06em;
-                        text-transform: uppercase;
-                        color: #3d3b35;
-                        text-align: left;
-                      "
-                    >
-                      <svg
-                        aria-hidden="true"
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.4"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        style="{{ g.chevron }}"
-                      >
-                        <path d="M9 6l6 6-6 6"></path>
-                      </svg>
-                      <span aria-hidden="true" style="{{ g.iconWrap }}">
-                        <sc-if
-                          value="{{ g.isLock }}"
-                          hint-placeholder-val="{{ false }}"
-                          ><svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.6"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          >
-                            <rect
-                              x="5"
-                              y="11"
-                              width="14"
-                              height="10"
-                              rx="2"
-                            ></rect>
-                            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg
-                        ></sc-if>
-                        <sc-if
-                          value="{{ g.isUp }}"
-                          hint-placeholder-val="{{ true }}"
-                          ><svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2.8"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          >
-                            <path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg
-                        ></sc-if>
-                        <sc-if
-                          value="{{ g.isDone }}"
-                          hint-placeholder-val="{{ false }}"
-                          ><svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="3"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                          >
-                            <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg
-                        ></sc-if>
-                      </span>
-                      <span
-                        style="
-                          min-width: 0;
-                          overflow: hidden;
-                          text-overflow: ellipsis;
-                          white-space: nowrap;
-                        "
-                        >{{ g.name }}</span
-                      >
-                    </button>
-                    <sc-if
-                      value="{{ g.hasPushAll }}"
-                      hint-placeholder-val="{{ false }}"
-                      ><button
-                        type="button"
-                        onClick="{{ pushAll }}"
-                        aria-label="Back up all now"
-                        title="Back up all now"
-                        style="
-                          flex: none;
-                          margin-left: 4px;
-                          width: 28px;
-                          height: 28px;
-                          display: inline-flex;
-                          align-items: center;
-                          justify-content: center;
-                          border: 0;
-                          border-radius: 6px;
-                          background: none;
-                          color: #b5562f;
-                          cursor: pointer;
-                          padding: 0;
-                        "
-                      >
-                        <svg
-                          aria-hidden="true"
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2.4"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path>
-                        </svg></button
-                    ></sc-if>
-                  </div>
-                  <sc-if value="{{ g.open }}" hint-placeholder-val="{{ true }}">
-                    <div style="{{ g.guideStyle }}">
-                      <sc-for
-                        list="{{ g.tools }}"
-                        as="t"
-                        hint-placeholder-count="2"
-                      >
-                        <div>
-                          <button
-                            type="button"
-                            onClick="{{ t.toggle }}"
-                            aria-expanded="{{ t.expanded }}"
-                            style="
-                              width: 100%;
-                              display: flex;
-                              align-items: center;
-                              gap: 6px;
-                              min-height: 28px;
-                              padding: 3px 8px 3px 2px;
-                              border: 0;
-                              border-radius: 6px;
-                              background: none;
-                              cursor: pointer;
-                              font: inherit;
-                              font-size: 13px;
-                              font-weight: 500;
-                              color: #3d3b35;
-                              text-align: left;
-                            "
-                          >
-                            <svg
-                              aria-hidden="true"
-                              width="12"
-                              height="12"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              stroke-width="2.4"
-                              stroke-linecap="round"
-                              stroke-linejoin="round"
-                              style="{{ t.chevron }}"
-                            >
-                              <path d="M9 6l6 6-6 6"></path>
-                            </svg>
-                            <sc-if
-                              value="{{ t.hasBadge }}"
-                              hint-placeholder-val="{{ true }}"
-                              ><span
-                                aria-hidden="true"
-                                style="{{ t.badgeStyle }}"
-                                >{{ t.mark }}</span
-                              ></sc-if
-                            >
-                            <sc-if
-                              value="{{ t.isPlain }}"
-                              hint-placeholder-val="{{ false }}"
-                              ><svg
-                                aria-hidden="true"
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="#7a776d"
-                                stroke-width="2"
-                                stroke-linejoin="round"
-                                style="flex: none"
-                              >
-                                <path
-                                  d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-                                ></path></svg
-                            ></sc-if>
-                            <span style="flex: 1">{{ t.name }}</span>
-                          </button>
-                          <sc-if
-                            value="{{ t.open }}"
-                            hint-placeholder-val="{{ true }}"
-                          >
-                            <div style="{{ t.listStyle }}">
-                              <sc-for
-                                list="{{ t.items }}"
-                                as="it"
-                                hint-placeholder-count="2"
-                              >
-                                <div>
-                                  <div style="{{ it.style }}">
-                                    <a
-                                      href="Viewer.dc.html"
-                                      aria-label="{{ it.linkLabel }}"
-                                      style="{{ it.nameStyle }}"
-                                      >{{ it.name }}</a
-                                    >
-                                    <button
-                                      type="button"
-                                      onClick="{{ it.toggle }}"
-                                      aria-label="{{ it.toggleLabel }}"
-                                      title="{{ it.toggleLabel }}"
-                                      style="{{ it.iconStyleTight }}"
-                                    >
-                                      <sc-if
-                                        value="{{ it.isOk }}"
-                                        hint-placeholder-val="{{ true }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.6"
-                                          stroke-linecap="round"
-                                          stroke-linejoin="round"
-                                        >
-                                          <path
-                                            d="M5 12.5l4.5 4.5L19 7.5"
-                                          ></path></svg
-                                      ></sc-if>
-                                      <sc-if
-                                        value="{{ it.isPending }}"
-                                        hint-placeholder-val="{{ false }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.6"
-                                          stroke-linecap="round"
-                                        >
-                                          <path
-                                            d="M12 3a9 9 0 1 1-9 9"
-                                          ></path></svg
-                                      ></sc-if>
-                                      <sc-if
-                                        value="{{ it.isError }}"
-                                        hint-placeholder-val="{{ false }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.6"
-                                          stroke-linecap="round"
-                                        >
-                                          <path
-                                            d="M6 6l12 12M18 6L6 18"
-                                          ></path></svg
-                                      ></sc-if>
-                                      <sc-if
-                                        value="{{ it.isLocal }}"
-                                        hint-placeholder-val="{{ false }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.2"
-                                          stroke-linecap="round"
-                                          stroke-linejoin="round"
-                                        >
-                                          <rect
-                                            x="5"
-                                            y="11"
-                                            width="14"
-                                            height="10"
-                                            rx="2"
-                                          ></rect>
-                                          <path
-                                            d="M8 11V7a4 4 0 0 1 8 0v4"
-                                          ></path></svg
-                                      ></sc-if>
-                                    </button>
-                                    <sc-if
-                                      value="{{ it.canPush }}"
-                                      hint-placeholder-val="{{ false }}"
-                                      ><button
-                                        type="button"
-                                        onClick="{{ it.push }}"
-                                        aria-label="{{ it.pushLabel }}"
-                                        title="{{ it.pushLabel }}"
-                                        style="
-                                          flex: none;
-                                          margin-left: -5px;
-                                          width: 18px;
-                                          height: 28px;
-                                          display: inline-flex;
-                                          align-items: center;
-                                          justify-content: center;
-                                          border: 0;
-                                          border-radius: 6px;
-                                          background: none;
-                                          color: #b5562f;
-                                          cursor: pointer;
-                                          padding: 0;
-                                        "
-                                      >
-                                        <svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.4"
-                                          stroke-linecap="round"
-                                          stroke-linejoin="round"
-                                        >
-                                          <path
-                                            d="M12 16V5M7 10l5-5 5 5M5 19h14"
-                                          ></path>
-                                        </svg></button
-                                    ></sc-if>
-                                  </div>
-                                  <sc-if
-                                    value="{{ it.hasNote }}"
-                                    hint-placeholder-val="{{ false }}"
-                                    ><div
-                                      style="
-                                        padding: 0 0 4px 6px;
-                                        font-size: 11px;
-                                        color: #8f3f22;
-                                      "
-                                    >
-                                      {{ it.note }}
-                                    </div></sc-if
-                                  >
-                                </div>
-                              </sc-for>
-                            </div>
-                          </sc-if>
-                        </div>
-                      </sc-for>
-                    </div>
-                  </sc-if>
-                </div>
-              </sc-for>
-            </div>
-          </sc-if>
-          <sc-if value="{{ isFolderView }}" hint-placeholder-val="{{ true }}">
-            <div
-              style="flex: 1; display: flex; flex-direction: column; gap: 2px"
-            >
-              <sc-for list="{{ folders }}" as="f" hint-placeholder-count="6">
-                <div>
-                  <button
-                    type="button"
-                    onClick="{{ f.toggle }}"
-                    aria-expanded="{{ f.expanded }}"
-                    style="
-                      width: 100%;
-                      display: flex;
-                      align-items: center;
-                      gap: 6px;
-                      min-height: 30px;
-                      padding: 4px 8px 4px 4px;
-                      border: 0;
-                      border-radius: 6px;
-                      background: none;
-                      cursor: pointer;
-                      font: inherit;
-                      font-size: 12px;
-                      font-weight: 700;
-                      letter-spacing: 0.06em;
-                      text-transform: uppercase;
-                      color: #3d3b35;
-                      text-align: left;
-                    "
-                  >
-                    <svg
-                      aria-hidden="true"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.4"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      style="{{ f.chevron }}"
-                    >
-                      <path d="M9 6l6 6-6 6"></path>
-                    </svg>
-                    <sc-if
-                      value="{{ f.hasBadge }}"
-                      hint-placeholder-val="{{ true }}"
-                      ><span aria-hidden="true" style="{{ f.badgeStyle }}"
-                        >{{ f.mark }}</span
-                      ></sc-if
-                    >
-                    <sc-if
-                      value="{{ f.isPlain }}"
-                      hint-placeholder-val="{{ false }}"
-                      ><svg
-                        aria-hidden="true"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#7a776d"
-                        stroke-width="2"
-                        stroke-linejoin="round"
-                        style="flex: none"
-                      >
-                        <path
-                          d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-                        ></path></svg
-                    ></sc-if>
-                    <span style="flex: 1">{{ f.name }}</span>
-                  </button>
-                  <sc-if value="{{ f.open }}" hint-placeholder-val="{{ true }}">
-                    <div style="{{ f.guideStyle }}">
-                      <sc-for
-                        list="{{ f.types }}"
-                        as="t"
-                        hint-placeholder-count="2"
-                      >
-                        <div>
-                          <sc-if
-                            value="{{ t.hasHeader }}"
-                            hint-placeholder-val="{{ true }}"
-                          >
-                            <button
-                              type="button"
-                              onClick="{{ t.toggle }}"
-                              aria-expanded="{{ t.expanded }}"
-                              style="
-                                width: 100%;
-                                display: flex;
-                                align-items: center;
-                                gap: 6px;
-                                min-height: 28px;
-                                padding: 3px 8px 3px 2px;
-                                border: 0;
-                                border-radius: 6px;
-                                background: none;
-                                cursor: pointer;
-                                font: inherit;
-                                font-size: 13px;
-                                font-weight: 500;
-                                color: #3d3b35;
-                                text-align: left;
-                              "
-                            >
-                              <svg
-                                aria-hidden="true"
-                                width="12"
-                                height="12"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2.4"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                style="{{ t.chevron }}"
-                              >
-                                <path d="M9 6l6 6-6 6"></path>
-                              </svg>
-                              <svg
-                                aria-hidden="true"
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="{{ t.tint }}"
-                                stroke="{{ t.color }}"
-                                stroke-width="2"
-                                stroke-linejoin="round"
-                                style="flex: none"
-                              >
-                                <path
-                                  d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
-                                ></path>
-                              </svg>
-                              <span style="flex: 1">{{ t.name }}</span>
-                            </button>
-                          </sc-if>
-                          <sc-if
-                            value="{{ t.open }}"
-                            hint-placeholder-val="{{ true }}"
-                          >
-                            <div style="{{ t.listStyle }}">
-                              <sc-for
-                                list="{{ t.items }}"
-                                as="it"
-                                hint-placeholder-count="2"
-                              >
-                                <div style="{{ it.style }}">
-                                  <a
-                                    href="Viewer.dc.html"
-                                    aria-label="{{ it.linkLabel }}"
-                                    style="{{ it.nameStyle }}"
-                                    >{{ it.name }}</a
-                                  >
-                                  <sc-if
-                                    value="{{ it.hasStatus }}"
-                                    hint-placeholder-val="{{ true }}"
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick="{{ it.toggle }}"
-                                      aria-label="{{ it.toggleLabel }}"
-                                      title="{{ it.toggleLabel }}"
-                                      style="{{ it.iconStyle }}"
-                                    >
-                                      <sc-if
-                                        value="{{ it.isOk }}"
-                                        hint-placeholder-val="{{ true }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.6"
-                                          stroke-linecap="round"
-                                          stroke-linejoin="round"
-                                        >
-                                          <path
-                                            d="M5 12.5l4.5 4.5L19 7.5"
-                                          ></path></svg
-                                      ></sc-if>
-                                      <sc-if
-                                        value="{{ it.isPending }}"
-                                        hint-placeholder-val="{{ false }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.6"
-                                          stroke-linecap="round"
-                                        >
-                                          <path
-                                            d="M12 3a9 9 0 1 1-9 9"
-                                          ></path></svg
-                                      ></sc-if>
-                                      <sc-if
-                                        value="{{ it.isError }}"
-                                        hint-placeholder-val="{{ false }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.6"
-                                          stroke-linecap="round"
-                                        >
-                                          <path
-                                            d="M6 6l12 12M18 6L6 18"
-                                          ></path></svg
-                                      ></sc-if>
-                                      <sc-if
-                                        value="{{ it.isLocal }}"
-                                        hint-placeholder-val="{{ false }}"
-                                        ><svg
-                                          aria-hidden="true"
-                                          width="14"
-                                          height="14"
-                                          viewBox="0 0 24 24"
-                                          fill="none"
-                                          stroke="currentColor"
-                                          stroke-width="2.2"
-                                          stroke-linecap="round"
-                                          stroke-linejoin="round"
-                                        >
-                                          <rect
-                                            x="5"
-                                            y="11"
-                                            width="14"
-                                            height="10"
-                                            rx="2"
-                                          ></rect>
-                                          <path
-                                            d="M8 11V7a4 4 0 0 1 8 0v4"
-                                          ></path></svg
-                                      ></sc-if>
-                                    </button>
-                                  </sc-if>
-                                </div>
-                              </sc-for>
-                            </div>
-                          </sc-if>
-                        </div>
-                      </sc-for>
-                    </div>
-                  </sc-if>
-                </div>
-              </sc-for>
-            </div>
-          </sc-if>
-          <div style="{{ footerStyle }}">
-            <sc-if value="{{ isSynced }}" hint-placeholder-val="{{ true }}">
-              <span
-                style="
-                  display: flex;
-                  flex-direction: column;
-                  align-items: center;
-                  text-align: center;
-                  gap: 2px;
-                "
-                ><span style="position: relative; display: inline-block"
-                  ><strong style="font-weight: 600; color: #2b2a27"
-                    >Backed up to GitHub</strong
-                  ><svg
-                    aria-hidden="true"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="#3f6b2a"
-                    stroke-width="2.6"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    style="
-                      position: absolute;
-                      left: 100%;
-                      top: 50%;
-                      margin-left: 6px;
-                      transform: translateY(-50%);
-                    "
-                  >
-                    <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
-                ><span style="color: #5f5c54">2 min ago</span
-                ><a href="#" style="color: #3f6b2a">GitHub settings</a></span
-              >
-            </sc-if>
-            <sc-if value="{{ isBatch }}" hint-placeholder-val="{{ false }}">
-              <span
-                style="
-                  display: flex;
-                  flex-direction: column;
-                  align-items: center;
-                  text-align: center;
-                  gap: 2px;
-                "
-                ><strong style="font-weight: 600; color: #2b2a27"
-                  >Backing up…</strong
-                ><a href="#" style="color: #5f5c54">GitHub settings</a></span
-              >
-            </sc-if>
-            <sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
-              <span style="display: flex; align-items: center; gap: 8px"
-                ><svg
-                  aria-hidden="true"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#a2321a"
-                  stroke-width="2.6"
-                  stroke-linecap="round"
-                >
-                  <path d="M6 6l12 12M18 6L6 18"></path></svg
-                ><span
-                  ><strong style="font-weight: 600">Sync paused</strong
-                  ><br /><span style="color: #5f5c54"
-                    >2 changes waiting · see details</span
-                  ></span
-                ></span
-              >
-            </sc-if>
-          </div>
-          <button
-            type="button"
-            style="
-              font: inherit;
-              font-weight: 600;
-              color: #fff;
-              background: #b5562f;
-              border: 0;
-              border-radius: 22px;
-              padding: 11px 16px;
-              min-height: 44px;
-              cursor: pointer;
-            "
-          >
-            Add folder
-          </button>
-        </nav>
-        <sc-if value="{{ hasConfirm }}" hint-placeholder-val="{{ false }}">
-          <div
-            style="
-              position: fixed;
-              inset: 0;
-              z-index: 20;
-              background: rgba(43, 42, 39, 0.28);
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              font-family:
-                -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial,
-                sans-serif;
-            "
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="lock-confirm-title"
-              style="
-                width: 300px;
-                box-sizing: border-box;
-                background: #fdfcf8;
-                border: 1px solid #ddd9cc;
-                border-radius: 12px;
-                box-shadow: 0 12px 32px rgba(43, 42, 39, 0.2);
-                padding: 18px 18px 14px;
-                color: #2b2a27;
-              "
-            >
-              <h2
-                id="lock-confirm-title"
-                style="
-                  margin: 0;
-                  font-family: 'Newsreader', Georgia, serif;
-                  font-size: 19px;
-                  font-weight: 500;
-                "
-              >
-                {{ confirmTitle }}
-              </h2>
-              <p style="margin: 4px 0 0; font-size: 12px; color: #5f5c54">
-                {{ confirmSpec }}
-              </p>
-              <p style="margin: 10px 0 0; font-size: 13px; line-height: 1.45">
-                {{ confirmBody }}
-              </p>
-              <div
-                style="
-                  display: flex;
-                  justify-content: flex-end;
-                  gap: 8px;
-                  margin-top: 16px;
-                "
-              >
-                <button
-                  type="button"
-                  onClick="{{ confirmCancel }}"
-                  style="
-                    font: inherit;
-                    font-size: 13px;
-                    color: #2b2a27;
-                    background: none;
-                    border: 1px solid #ddd9cc;
-                    border-radius: 18px;
-                    padding: 6px 14px;
-                    min-height: 34px;
-                    cursor: pointer;
-                  "
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick="{{ confirmGo }}"
-                  style="
-                    font: inherit;
-                    font-size: 13px;
-                    font-weight: 600;
-                    color: #fff;
-                    background: #b5562f;
-                    border: 0;
-                    border-radius: 18px;
-                    padding: 6px 14px;
-                    min-height: 34px;
-                    cursor: pointer;
-                  "
-                >
-                  {{ confirmAction }}
-                </button>
-              </div>
-            </div>
-          </div>
-        </sc-if>
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize sidebar"
-          aria-valuemin="200"
-          aria-valuemax="420"
-          aria-valuenow="{{ width }}"
-          tabindex="0"
-          title="Drag to resize. Double-click to reset."
-          onPointerDown="{{ dragStart }}"
-          onPointerMove="{{ dragMove }}"
-          onPointerUp="{{ dragEnd }}"
-          onDoubleClick="{{ resetWidth }}"
-          onKeyDown="{{ keyResize }}"
-          style="{{ handleStyle }}"
-        ></div>
-      </div>
-    </x-dc>
-    <script
-      type="text/x-dc"
-      data-dc-script
-      data-props='{"mode":{"editor":"enum","options":["synced","batch","error"],"default":"synced"},"active":{"editor":"text","default":"home"},"view":{"editor":"enum","options":["folders","sync"],"default":"folders"},"$preview":{"width":260,"height":860}}'
-    >
-      class Component extends DCLogic {
-      constructor(props) {
-      super(props);
-      const locked = { 'devin-rules': true };
-      if ((props.mode ?? 'synced') === 'batch') locked['claude-md'] = true;
-      this.state = { confirm: null, pushed: {}, view: props.view ?? 'folders', locked, unlocked: {}, closed: { 'b:backed': true, 'f:Cursor': true, 'f:No longer in use': true, 't:Projects/docs-site': true }, width: 260, dragging: false };
-      this.dragX = 0;
-      this.dragW = 260;
-      }
-      clampWidth(w) {
-      return Math.max(200, Math.min(420, Math.round(w)));
-      }
-      renderVals() {
-      const mode = this.props.mode ?? 'synced';
-      const active = this.props.active ?? 'home';
-      const { locked, unlocked, closed, pushed } = this.state;
-      const rowBase = 'display: flex; align-items: center; gap: 4px; border-radius: 6px; color: #2b2a27; min-height: 28px';
-      const rowSel = rowBase + '; background: #f6e2d8; color: #6e2f18; font-weight: 500';
-      const homeBase = 'display: flex; align-items: center; padding: 6px 8px; border-radius: 6px; color: #2b2a27; text-decoration: none';
-      const iconBase = 'flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; cursor: pointer; padding: 0; color: ';
-      const colors = { ok: '#3f6b2a', pending: '#b5562f', error: '#a2321a', local: '#4a4740' };
-      const labels = { ok: 'On GitHub. Click to lock it to this Mac', pending: 'Waiting to push. Click to lock it to this Mac', error: 'Couldn’t push. Click to lock it to this Mac', local: 'Locked to this Mac. Click to push it' };
-      const statusFor = (id) => {
-      if (locked[id]) return 'local';
-      if (pushed[id]) return 'ok';
-      if (unlocked[id]) return 'pending';
-      if (mode === 'batch' && (id === 'review' || id === 'release-notes')) return 'pending';
-      if (mode === 'error' && (id === 'review' || id === 'release-notes')) return 'error';
-      return 'ok';
-      };
-      const flip = (key) => this.setState({ closed: { ...closed, [key]: !closed[key] } });
-      const chevron = (open) => 'flex: none; transition: transform 0.15s; transform: rotate(' + (open ? 90 : 0) + 'deg)';
-      let pending = 0;
-      const item = (id, name, opts) => {
-      const o = opts || {};
-      const s = o.removed ? 'none' : statusFor(id);
-      if (s === 'pending') pending += 1;
-      const toggle = () => this.setState({ confirm: { id, name, toLock: s !== 'local' } });
-      const push = () => this.setState({ pushed: { ...pushed, [id]: true } });
-      const nameStyle = 'flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; padding: 4px 0 4px 6px; font-weight: ' + (o.unread ? '700' : 'inherit');
-      return { name, nameStyle, linkLabel: o.unread ? name + ', changed since you last opened it' : name, style: active === id ? rowSel : rowBase, hasStatus: s !== 'none', iconStyle: iconBase + (colors[s] || '#5f5c54'), iconStyleTight: iconBase.replace('width: 28px', 'width: 22px').replace('flex: none;', 'flex: none; margin-left: 3px;') + (colors[s] || '#5f5c54'), toggle, toggleLabel: labels[s] || '', isOk: s === 'ok', isPending: s === 'pending', isError: s === 'error', isLocal: s === 'local', id, push, canPush: s === 'pending' || s === 'error', pushLabel: 'Back up ' + name + ' now' };
-      };
-      const listFlat = 'margin-left: 4px; display: flex; flex-direction: column; gap: 1px';
-      // Placeholder brand accents; the app uses each company's official colors and logos.
-      const brands = {
-      'Claude Code': { mark: 'CC', bg: '#d97757', fg: '#ffffff', line: '#e8b4a0', tint: '#fbe7de' },
-      'Codex': { mark: 'Cx', bg: '#0f8a68', fg: '#ffffff', line: '#9fd3c2', tint: '#dff2ea' },
-      'Cursor': { mark: 'Cu', bg: '#26251e', fg: '#ffffff', line: '#bdbab0', tint: '#ebe9e2' },
-      'Devin': { mark: 'Dv', bg: '#3b6fd8', fg: '#ffffff', line: '#aec4ef', tint: '#e2eafa' }
-      };
-      const plain = { line: '#cfcabd', tint: '#ebe9e2', bg: '#7a776d' };
-      const folder = (name, types) => {
-      const fKey = 'f:' + name;
-      const open = !closed[fKey];
-      const b = brands[name];
-      const c = b || plain;
-      const guideStyle = 'margin-left: 13px; padding-left: 10px; border-left: 2px solid ' + c.line + '; display: flex; flex-direction: column; gap: 1px';
-      const listIndented = 'margin-left: 26px; padding-left: 14px; border-left: 2px solid ' + c.line + '; display: flex; flex-direction: column; gap: 1px';
-      let count = 0;
-      const ts = types.map((t) => {
-      count += t.items.length;
-      if (t.flat) return { hasHeader: false, open: true, listStyle: listFlat, items: t.items, name: '', count: '', chevron: '', expanded: 'true', toggle: () => {}, color: c.bg, tint: c.tint };
-      const tKey = 't:' + name + '/' + t.name;
-      const tOpen = !closed[tKey];
-      return { hasHeader: true, name: t.name, count: String(t.items.length), open: tOpen, expanded: tOpen ? 'true' : 'false', chevron: chevron(tOpen), toggle: () => flip(tKey), listStyle: listIndented, items: t.items, color: c.bg, tint: c.tint };
-      });
-      return {
-      name, count: String(count), open, expanded: open ? 'true' : 'false', chevron: chevron(open), toggle: () => flip(fKey), types: ts, guideStyle,
-      hasBadge: !!b, isPlain: !b, mark: b ? b.mark : '',
-      badgeStyle: b ? 'flex: none; width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: 0; text-transform: none; background: ' + b.bg + '; color: ' + b.fg : ''
-      };
-      };
-      const folders = [
-      folder('Claude Code', [
-      { name: 'Slash workflows', items: [item('release-notes', 'release-notes'), item('review', 'review', { unread: true })] },
-      { name: 'Instructions', items: [item('claude-md', 'CLAUDE.md')] }
-      ]),
-      folder('Codex', [
-      { name: 'Slash workflows', items: [item('deploy', 'deploy-checklist')] },
-      { name: 'Instructions', items: [item('agents-md', 'AGENTS.md')] }
-      ]),
-      folder('Cursor', [
-      { name: 'Instructions', items: [item('react', 'react')] }
-      ]),
-      folder('Devin', [
-      { name: 'Slash workflows', items: [item('triage', 'triage')] },
-      { name: 'Instructions', items: [item('devin-rules', 'global_rules.md')] }
-      ]),
-      folder('Projects', [
-      { name: 'my-app', items: [item('p-review', 'review'), item('p-claude', 'CLAUDE.md'), item('p-agents', 'AGENTS.md')] },
-      { name: 'docs-site', items: [item('d-style', 'style-guide'), item('d-claude', 'CLAUDE.md')] }
-      ]),
-      folder('No longer in use', [
-      { flat: true, items: [item('old', 'old-migration', { removed: true })] }
-      ])
-      ];
-      const footerBase = 'border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.4; border: 1px solid ';
-      const footerStyle = footerBase + (mode === 'error' ? '#e7b4a6; background: #f8e3dc' : mode === 'batch' ? '#ddd9cc; background: #fdfcf8' : '#cfdcc0; background: #eef4e6');
-      const sync = this.state.view === 'sync';
-      const segBase = 'flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; border-radius: 6px; border: 0; font: inherit; font-size: 12px; cursor: pointer; text-align: center; ';
-      const segOn = segBase + 'background: #fdfcf8; color: #2b2a27; font-weight: 600; box-shadow: 0 1px 2px rgba(43,42,39,0.12)';
-      const segOff = segBase + 'background: none; color: #5f5c54';
-      const dotColor = mode === 'batch' ? '#9b968a' : mode === 'error' ? '#a2321a' : null;
-      const all = [];
-      for (const f of folders) for (const t of f.types) for (const it of t.items) all.push({ ...it, tool: f.name });
-      const groupDefs = [
-      { key: 'locked', name: 'Locked to this Mac', test: (x) => x.isLocal, kind: 'lock', color: '#4a4740', line: '#c9c4b5' },
-      { key: 'needs', name: 'Needs backing up', test: (x) => x.isPending || x.isError, kind: 'up', color: '#b5562f', line: '#ecc9b8' },
-      { key: 'backed', name: 'Backed up', test: (x) => x.isOk, kind: 'done', color: '#3f6b2a', line: '#cfdcc0' }
-      ];
-      const groups = groupDefs.map((d) => {
-      const gKey = 'b:' + d.key;
-      const gOpen = !closed[gKey];
-      const members = all.filter(d.test);
-      const toolNames = [];
-      for (const x of members) if (!toolNames.includes(x.tool)) toolNames.push(x.tool);
-      const tools = toolNames.map((tn) => {
-      const b = brands[tn];
-      const tKey = 'bt:' + d.key + '/' + tn;
-      const tOpen = !closed[tKey];
-      const items = members.filter((x) => x.tool === tn).map((x) => ({ ...x, hasNote: d.key === 'locked' ? (x.name === 'CLAUDE.md' && mode === 'batch') : x.isError, note: d.key === 'locked' ? 'Removing from GitHub on next backup' : 'Couldn’t back up. Retrying soon.' }));
-      return { name: tn, open: tOpen, expanded: tOpen ? 'true' : 'false', chevron: chevron(tOpen), toggle: () => flip(tKey), items, listStyle: 'margin-left: 26px; padding-left: 14px; border-left: 2px solid ' + d.line + '; display: flex; flex-direction: column; gap: 1px', hasBadge: !!b, isPlain: !b, mark: b ? b.mark : '', badgeStyle: b ? 'flex: none; width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; background: ' + b.bg + '; color: ' + b.fg : '' };
-      });
-      return { key: d.key, name: d.name + (d.key === 'backed' ? ' · ' + members.length : ''), count: members.length, open: gOpen, expanded: gOpen ? 'true' : 'false', chevron: chevron(gOpen), toggle: () => flip(gKey), tools, guideStyle: 'margin-left: 13px; padding-left: 10px; border-left: 2px solid ' + d.line + '; display: flex; flex-direction: column; gap: 1px', isLock: d.kind === 'lock', isUp: d.kind === 'up', isDone: d.kind === 'done', iconWrap: 'flex: none; width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: ' + d.color, hasPushAll: d.key === 'needs' && members.length > 0 };
-      }).filter((g) => g.count > 0);
-      const conf = this.state.confirm;
-      const confItem = conf ? all.find((x) => x.id === conf.id) : null;
-      const width = this.state.width;
-      const dragging = this.state.dragging;
-      return {
-      width: String(width),
-      navStyle: 'width: ' + width + 'px; min-height: 860px; box-sizing: border-box; padding: 20px 10px 16px; background: #f0eee6; display: flex; flex-direction: column; gap: 10px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Arial, sans-serif; font-size: 13px; color: #2b2a27; line-height: 1.4',
-      handleStyle: 'flex: none; width: 6px; margin-left: -3px; margin-right: -3px; position: relative; z-index: 1; cursor: col-resize; touch-action: none; background: linear-gradient(to right, transparent 2px, ' + (dragging ? '#b5562f' : '#ddd9cc') + ' 2px, ' + (dragging ? '#b5562f' : '#ddd9cc') + ' 4px, transparent 4px)',
-      dragStart: (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.dragX = e.clientX; this.dragW = width; this.setState({ dragging: true }); },
-      dragMove: (e) => { if (this.state.dragging) this.setState({ width: this.clampWidth(this.dragW + e.clientX - this.dragX) }); },
-      dragEnd: () => this.setState({ dragging: false }),
-      resetWidth: () => this.setState({ width: 260 }),
-      keyResize: (e) => {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); this.setState({ width: this.clampWidth(width - 16) }); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); this.setState({ width: this.clampWidth(width + 16) }); }
-      },
-      folders,
-      recentStyle: 'flex: 1; display: flex; align-items: center; justify-content: center; padding: 7px 6px; border-radius: 8px; text-decoration: none; font-size: 12px; text-align: center; ' + (active === 'home' ? 'color: #6e2f18; font-weight: 600; box-shadow: inset 0 -2px 0 #d97757' : 'color: #2b2a27'),
-      recentCurrent: active === 'home' ? 'page' : 'false',
-      showFolders: () => this.setState({ view: 'folders' }),
-      showBackup: () => this.setState({ view: 'sync' }),
-      foldersPressed: sync ? 'false' : 'true',
-      backupPressed: sync ? 'true' : 'false',
-      foldersStyle: sync ? segOff : segOn,
-      backupStyle: sync ? segOn : segOff,
-      backupLabel: 'Backup' + (mode === 'batch' ? ', backing up' : mode === 'error' ? ', needs attention' : ''),
-      hasDot: !!dotColor,
-      dotStyle: 'width: 7px; height: 7px; border-radius: 50%; flex: none; background: ' + (dotColor || 'transparent'),
-      groups,
-      pushAll: () => { const next = { ...pushed }; for (const x of all) if (x.isPending || x.isError) next[x.id] = true; this.setState({ pushed: next }); },
-      hasConfirm: !!conf,
-      confirmTitle: conf ? (conf.toLock ? 'Lock to this Mac?' : 'Back up to GitHub?') : '',
-      confirmSpec: conf ? conf.name + (confItem ? ' · ' + confItem.tool : '') : '',
-      confirmBody: conf ? (conf.toLock ? 'This spec stays on this Mac and won’t be backed up. If it’s already on GitHub, it’s removed on the next backup; earlier versions stay in the repo’s history.' : 'This spec will be backed up to GitHub with the next backup, in about a minute.') : '',
-      confirmAction: conf ? (conf.toLock ? 'Lock' : 'Back up') : '',
-      confirmCancel: () => this.setState({ confirm: null }),
-      confirmGo: () => { if (!conf) return; if (conf.toLock) this.setState({ confirm: null, locked: { ...locked, [conf.id]: true }, unlocked: { ...unlocked, [conf.id]: false } }); else this.setState({ confirm: null, locked: { ...locked, [conf.id]: false }, unlocked: { ...unlocked, [conf.id]: true }, pushed: { ...pushed, [conf.id]: false } }); },
-      isSyncView: sync,
-      isFolderView: !sync,
-      footerStyle,
-      isSynced: mode === 'synced',
-      isBatch: mode === 'batch',
-      isError: mode === 'error'
-      };
-      }
-      }
-    </script>
-  </body>
+<head>
+<meta charset="utf-8">
+<title>Spec Vault sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; display: flex; min-height: 860px">
+<nav aria-label="Specs" style="{{ navStyle }}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 8px">
+<span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #d97757"></span>
+<span style="font-family: 'Newsreader', Georgia, serif; font-size: 24px; font-weight: 500">Spec Vault</span>
+</div>
+<div style="display: flex; gap: 6px">
+<a href="Main.dc.html" aria-current="{{ recentCurrent }}" style="{{ recentStyle }}">Recent</a>
+<div role="group" aria-label="Sidebar view" style="flex: 2; display: flex; padding: 2px; gap: 2px; background: #e7e4d9; border-radius: 8px">
+<button type="button" onClick="{{ showFolders }}" aria-pressed="{{ foldersPressed }}" style="{{ foldersStyle }}">Folders</button>
+<button type="button" onClick="{{ showBackup }}" aria-pressed="{{ backupPressed }}" aria-label="{{ backupLabel }}" style="{{ backupStyle }}"><span>Backup</span><sc-if value="{{ hasDot }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="{{ dotStyle }}"></span></sc-if></button>
+</div>
+</div>
+<sc-if value="{{ isSyncView }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div>
+<div style="display: flex; align-items: center">
+<button type="button" onClick="{{ g.toggle }}" aria-expanded="{{ g.expanded }}" style="flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 0 4px 4px; border: 0; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #3d3b35; text-align: left">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="{{ g.chevron }}"><path d="M9 6l6 6-6 6"></path></svg>
+<span aria-hidden="true" style="{{ g.iconWrap }}">
+<sc-if value="{{ g.isLock }}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></sc-if>
+<sc-if value="{{ g.isUp }}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg></sc-if>
+<sc-if value="{{ g.isDone }}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+</span>
+<span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ g.name }}</span>
+</button>
+<sc-if value="{{ g.hasPushAll }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ pushAll }}" aria-label="Back up all now" title="Back up all now" style="flex: none; margin-left: 4px; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; color: #b5562f; cursor: pointer; padding: 0"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg></button></sc-if>
+</div>
+<sc-if value="{{ g.open }}" hint-placeholder-val="{{ true }}">
+<div style="{{ g.guideStyle }}">
+<sc-for list="{{ g.tools }}" as="t" hint-placeholder-count="2">
+<div>
+<button type="button" onClick="{{ t.toggle }}" aria-expanded="{{ t.expanded }}" style="width: 100%; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 8px 3px 2px; border: 0; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; color: #3d3b35; text-align: left">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="{{ t.chevron }}"><path d="M9 6l6 6-6 6"></path></svg>
+<sc-if value="{{ t.hasBadge }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="{{ t.badgeStyle }}">{{ t.mark }}</span></sc-if>
+<sc-if value="{{ t.isPlain }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#7a776d" stroke-width="2" stroke-linejoin="round" style="flex: none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></sc-if>
+<span style="flex: 1">{{ t.name }}</span>
+</button>
+<sc-if value="{{ t.open }}" hint-placeholder-val="{{ true }}">
+<div style="{{ t.listStyle }}">
+<sc-for list="{{ t.items }}" as="it" hint-placeholder-count="2">
+<div>
+<div style="{{ it.style }}">
+<a href="Viewer.dc.html" aria-label="{{ it.linkLabel }}" style="{{ it.nameStyle }}">{{ it.name }}</a>
+<button type="button" onClick="{{ it.toggle }}" aria-label="{{ it.toggleLabel }}" title="{{ it.toggleLabel }}" style="{{ it.iconStyleTight }}">
+<sc-if value="{{ it.isOk }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+<sc-if value="{{ it.isPending }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg></sc-if>
+<sc-if value="{{ it.isError }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></sc-if>
+<sc-if value="{{ it.isLocal }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></sc-if>
+</button>
+<sc-if value="{{ it.canPush }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ it.push }}" aria-label="{{ it.pushLabel }}" title="{{ it.pushLabel }}" style="flex: none; margin-left: -5px; width: 18px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; color: #b5562f; cursor: pointer; padding: 0"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"></path></svg></button></sc-if>
+</div>
+<sc-if value="{{ it.hasNote }}" hint-placeholder-val="{{ false }}"><div style="padding: 0 0 4px 6px; font-size: 11px; color: #8f3f22">{{ it.note }}</div></sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isFolderView }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{ folders }}" as="f" hint-placeholder-count="6">
+<div>
+<button type="button" onClick="{{ f.toggle }}" aria-expanded="{{ f.expanded }}" style="width: 100%; display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 8px 4px 4px; border: 0; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #3d3b35; text-align: left">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="{{ f.chevron }}"><path d="M9 6l6 6-6 6"></path></svg>
+<sc-if value="{{ f.hasBadge }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="{{ f.badgeStyle }}">{{ f.mark }}</span></sc-if>
+<sc-if value="{{ f.isPlain }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7a776d" stroke-width="2" stroke-linejoin="round" style="flex: none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></sc-if>
+<span style="flex: 1">{{ f.name }}</span>
+</button>
+<sc-if value="{{ f.open }}" hint-placeholder-val="{{ true }}">
+<div style="{{ f.guideStyle }}">
+<sc-for list="{{ f.types }}" as="t" hint-placeholder-count="2">
+<div>
+<sc-if value="{{ t.hasHeader }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ t.toggle }}" aria-expanded="{{ t.expanded }}" style="width: 100%; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 8px 3px 2px; border: 0; border-radius: 6px; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 500; color: #3d3b35; text-align: left">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="{{ t.chevron }}"><path d="M9 6l6 6-6 6"></path></svg>
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="{{ t.tint }}" stroke="{{ t.color }}" stroke-width="2" stroke-linejoin="round" style="flex: none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+<span style="flex: 1">{{ t.name }}</span>
+</button>
+</sc-if>
+<sc-if value="{{ t.open }}" hint-placeholder-val="{{ true }}">
+<div style="{{ t.listStyle }}">
+<sc-for list="{{ t.items }}" as="it" hint-placeholder-count="2">
+<div style="{{ it.style }}">
+<a href="Viewer.dc.html" aria-label="{{ it.linkLabel }}" style="{{ it.nameStyle }}">{{ it.name }}</a>
+<sc-if value="{{ it.hasStatus }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ it.toggle }}" aria-label="{{ it.toggleLabel }}" title="{{ it.toggleLabel }}" style="{{ it.iconStyle }}">
+<sc-if value="{{ it.isOk }}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+<sc-if value="{{ it.isPending }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3a9 9 0 1 1-9 9"></path></svg></sc-if>
+<sc-if value="{{ it.isError }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></sc-if>
+<sc-if value="{{ it.isLocal }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></sc-if>
+</button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="{{ footerStyle }}">
+<sc-if value="{{ isSynced }}" hint-placeholder-val="{{ true }}">
+<span style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px"><span style="position: relative; display: inline-block"><strong style="font-weight: 600; color: #2b2a27">Backed up to GitHub</strong><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="position: absolute; left: 100%; top: 50%; margin-left: 6px; transform: translateY(-50%)"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span style="color: #5f5c54">2 min ago</span><a href="#" style="color: #3f6b2a">GitHub settings</a></span>
+</sc-if>
+<sc-if value="{{ isBatch }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px"><strong style="font-weight: 600; color: #2b2a27">Backing up…</strong><a href="#" style="color: #5f5c54">GitHub settings</a></span>
+</sc-if>
+<sc-if value="{{ isError }}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#a2321a" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg><span><strong style="font-weight: 600">Sync paused</strong><br><span style="color: #5f5c54">2 changes waiting · see details</span></span></span>
+</sc-if>
+</div>
+<button type="button" style="font: inherit; font-weight: 600; color: #fff; background: #b5562f; border: 0; border-radius: 22px; padding: 11px 16px; min-height: 44px; cursor: pointer">Add folder</button>
+</nav>
+<sc-if value="{{ hasConfirm }}" hint-placeholder-val="{{ false }}">
+<div style="position: fixed; inset: 0; z-index: 20; background: rgba(43,42,39,0.28); display: flex; align-items: center; justify-content: center; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif">
+<div role="dialog" aria-modal="true" aria-labelledby="lock-confirm-title" style="width: 300px; box-sizing: border-box; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 12px; box-shadow: 0 12px 32px rgba(43,42,39,0.2); padding: 18px 18px 14px; color: #2b2a27">
+<h2 id="lock-confirm-title" style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 19px; font-weight: 500">{{ confirmTitle }}</h2>
+<p style="margin: 4px 0 0; font-size: 12px; color: #5f5c54">{{ confirmSpec }}</p>
+<p style="margin: 10px 0 0; font-size: 13px; line-height: 1.45">{{ confirmBody }}</p>
+<div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px">
+<button type="button" onClick="{{ confirmCancel }}" style="font: inherit; font-size: 13px; color: #2b2a27; background: none; border: 1px solid #ddd9cc; border-radius: 18px; padding: 6px 14px; min-height: 34px; cursor: pointer">Cancel</button>
+<button type="button" onClick="{{ confirmGo }}" style="font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: #b5562f; border: 0; border-radius: 18px; padding: 6px 14px; min-height: 34px; cursor: pointer">{{ confirmAction }}</button>
+</div>
+</div>
+</div>
+</sc-if>
+<div role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="200" aria-valuemax="420" aria-valuenow="{{ width }}" tabindex="0" title="Drag to resize. Double-click to reset." onPointerDown="{{ dragStart }}" onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onDoubleClick="{{ resetWidth }}" onKeyDown="{{ keyResize }}" style="{{ handleStyle }}"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["synced","batch","error"],"default":"synced"},"active":{"editor":"text","default":"home"},"view":{"editor":"enum","options":["folders","sync"],"default":"folders"},"$preview":{"width":260,"height":860}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+const locked = { 'devin-rules': true };
+if ((props.mode ?? 'synced') === 'batch') locked['claude-md'] = true;
+this.state = { confirm: null, pushed: {}, view: props.view ?? 'folders', locked, unlocked: {}, closed: { 'b:backed': true, 'f:Cursor': true, 'f:No longer in use': true, 't:Projects/docs-site': true }, width: 260, dragging: false };
+this.dragX = 0;
+this.dragW = 260;
+}
+clampWidth(w) {
+return Math.max(200, Math.min(420, Math.round(w)));
+}
+renderVals() {
+const mode = this.props.mode ?? 'synced';
+const active = this.props.active ?? 'home';
+const { locked, unlocked, closed, pushed } = this.state;
+const rowBase = 'display: flex; align-items: center; gap: 4px; border-radius: 6px; color: #2b2a27; min-height: 28px';
+const rowSel = rowBase + '; background: #f6e2d8; color: #6e2f18; font-weight: 500';
+const homeBase = 'display: flex; align-items: center; padding: 6px 8px; border-radius: 6px; color: #2b2a27; text-decoration: none';
+const iconBase = 'flex: none; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: none; cursor: pointer; padding: 0; color: ';
+const colors = { ok: '#3f6b2a', pending: '#b5562f', error: '#a2321a', local: '#4a4740' };
+const labels = { ok: 'On GitHub. Click to lock it to this Mac', pending: 'Waiting to push. Click to lock it to this Mac', error: 'Couldn’t push. Click to lock it to this Mac', local: 'Locked to this Mac. Click to push it' };
+const statusFor = (id) => {
+if (locked[id]) return 'local';
+if (pushed[id]) return 'ok';
+if (unlocked[id]) return 'pending';
+if (mode === 'batch' && (id === 'review' || id === 'release-notes')) return 'pending';
+if (mode === 'error' && (id === 'review' || id === 'release-notes')) return 'error';
+return 'ok';
+};
+const flip = (key) => this.setState({ closed: { ...closed, [key]: !closed[key] } });
+const chevron = (open) => 'flex: none; transition: transform 0.15s; transform: rotate(' + (open ? 90 : 0) + 'deg)';
+let pending = 0;
+const item = (id, name, opts) => {
+const o = opts || {};
+const s = o.removed ? 'none' : statusFor(id);
+if (s === 'pending') pending += 1;
+const toggle = () => this.setState({ confirm: { id, name, toLock: s !== 'local' } });
+const push = () => this.setState({ pushed: { ...pushed, [id]: true } });
+const nameStyle = 'flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; padding: 4px 0 4px 6px; font-weight: ' + (o.unread ? '700' : 'inherit');
+return { name, nameStyle, linkLabel: o.unread ? name + ', changed since you last opened it' : name, style: active === id ? rowSel : rowBase, hasStatus: s !== 'none', iconStyle: iconBase + (colors[s] || '#5f5c54'), iconStyleTight: iconBase.replace('width: 28px', 'width: 22px').replace('flex: none;', 'flex: none; margin-left: 3px;') + (colors[s] || '#5f5c54'), toggle, toggleLabel: labels[s] || '', isOk: s === 'ok', isPending: s === 'pending', isError: s === 'error', isLocal: s === 'local', id, push, canPush: s === 'pending' || s === 'error', pushLabel: 'Back up ' + name + ' now' };
+};
+const listFlat = 'margin-left: 4px; display: flex; flex-direction: column; gap: 1px';
+// Placeholder brand accents; the app uses each company's official colors and logos.
+const brands = {
+'Claude Code': { mark: 'CC', bg: '#d97757', fg: '#ffffff', line: '#e8b4a0', tint: '#fbe7de' },
+'Codex': { mark: 'Cx', bg: '#0f8a68', fg: '#ffffff', line: '#9fd3c2', tint: '#dff2ea' },
+'Cursor': { mark: 'Cu', bg: '#26251e', fg: '#ffffff', line: '#bdbab0', tint: '#ebe9e2' },
+'Devin': { mark: 'Dv', bg: '#3b6fd8', fg: '#ffffff', line: '#aec4ef', tint: '#e2eafa' }
+};
+const plain = { line: '#cfcabd', tint: '#ebe9e2', bg: '#7a776d' };
+const folder = (name, types) => {
+const fKey = 'f:' + name;
+const open = !closed[fKey];
+const b = brands[name];
+const c = b || plain;
+const guideStyle = 'margin-left: 13px; padding-left: 10px; border-left: 2px solid ' + c.line + '; display: flex; flex-direction: column; gap: 1px';
+const listIndented = 'margin-left: 26px; padding-left: 14px; border-left: 2px solid ' + c.line + '; display: flex; flex-direction: column; gap: 1px';
+let count = 0;
+const ts = types.map((t) => {
+count += t.items.length;
+if (t.flat) return { hasHeader: false, open: true, listStyle: listFlat, items: t.items, name: '', count: '', chevron: '', expanded: 'true', toggle: () => {}, color: c.bg, tint: c.tint };
+const tKey = 't:' + name + '/' + t.name;
+const tOpen = !closed[tKey];
+return { hasHeader: true, name: t.name, count: String(t.items.length), open: tOpen, expanded: tOpen ? 'true' : 'false', chevron: chevron(tOpen), toggle: () => flip(tKey), listStyle: listIndented, items: t.items, color: c.bg, tint: c.tint };
+});
+return {
+name, count: String(count), open, expanded: open ? 'true' : 'false', chevron: chevron(open), toggle: () => flip(fKey), types: ts, guideStyle,
+hasBadge: !!b, isPlain: !b, mark: b ? b.mark : '',
+badgeStyle: b ? 'flex: none; width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: 0; text-transform: none; background: ' + b.bg + '; color: ' + b.fg : ''
+};
+};
+const folders = [
+folder('Claude Code', [
+{ name: 'Slash workflows', items: [item('release-notes', 'release-notes'), item('review', 'review', { unread: true })] },
+{ name: 'Instructions', items: [item('claude-md', 'CLAUDE.md')] }
+]),
+folder('Codex', [
+{ name: 'Slash workflows', items: [item('deploy', 'deploy-checklist')] },
+{ name: 'Instructions', items: [item('agents-md', 'AGENTS.md')] }
+]),
+folder('Cursor', [
+{ name: 'Instructions', items: [item('react', 'react')] }
+]),
+folder('Devin', [
+{ name: 'Slash workflows', items: [item('triage', 'triage')] },
+{ name: 'Instructions', items: [item('devin-rules', 'global_rules.md')] }
+]),
+folder('Projects', [
+{ name: 'my-app', items: [item('p-review', 'review'), item('p-claude', 'CLAUDE.md'), item('p-agents', 'AGENTS.md')] },
+{ name: 'docs-site', items: [item('d-style', 'style-guide'), item('d-claude', 'CLAUDE.md')] }
+]),
+folder('No longer in use', [
+{ flat: true, items: [item('old', 'old-migration', { removed: true })] }
+])
+];
+const footerBase = 'border-radius: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.4; border: 1px solid ';
+const footerStyle = footerBase + (mode === 'error' ? '#e7b4a6; background: #f8e3dc' : mode === 'batch' ? '#ddd9cc; background: #fdfcf8' : '#cfdcc0; background: #eef4e6');
+const sync = this.state.view === 'sync';
+const segBase = 'flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; border-radius: 6px; border: 0; font: inherit; font-size: 12px; cursor: pointer; text-align: center; ';
+const segOn = segBase + 'background: #fdfcf8; color: #2b2a27; font-weight: 600; box-shadow: 0 1px 2px rgba(43,42,39,0.12)';
+const segOff = segBase + 'background: none; color: #5f5c54';
+const dotColor = mode === 'batch' ? '#9b968a' : mode === 'error' ? '#a2321a' : null;
+const all = [];
+for (const f of folders) for (const t of f.types) for (const it of t.items) all.push({ ...it, tool: f.name });
+const groupDefs = [
+{ key: 'locked', name: 'Locked to this Mac', test: (x) => x.isLocal, kind: 'lock', color: '#4a4740', line: '#c9c4b5' },
+{ key: 'needs', name: 'Needs backing up', test: (x) => x.isPending || x.isError, kind: 'up', color: '#b5562f', line: '#ecc9b8' },
+{ key: 'backed', name: 'Backed up', test: (x) => x.isOk, kind: 'done', color: '#3f6b2a', line: '#cfdcc0' }
+];
+const groups = groupDefs.map((d) => {
+const gKey = 'b:' + d.key;
+const gOpen = !closed[gKey];
+const members = all.filter(d.test);
+const toolNames = [];
+for (const x of members) if (!toolNames.includes(x.tool)) toolNames.push(x.tool);
+const tools = toolNames.map((tn) => {
+const b = brands[tn];
+const tKey = 'bt:' + d.key + '/' + tn;
+const tOpen = !closed[tKey];
+const items = members.filter((x) => x.tool === tn).map((x) => ({ ...x, hasNote: d.key === 'locked' ? (x.name === 'CLAUDE.md' && mode === 'batch') : x.isError, note: d.key === 'locked' ? 'Removing from GitHub on next backup' : 'Couldn’t back up. Retrying soon.' }));
+return { name: tn, open: tOpen, expanded: tOpen ? 'true' : 'false', chevron: chevron(tOpen), toggle: () => flip(tKey), items, listStyle: 'margin-left: 26px; padding-left: 14px; border-left: 2px solid ' + d.line + '; display: flex; flex-direction: column; gap: 1px', hasBadge: !!b, isPlain: !b, mark: b ? b.mark : '', badgeStyle: b ? 'flex: none; width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; background: ' + b.bg + '; color: ' + b.fg : '' };
+});
+return { key: d.key, name: d.name + (d.key === 'backed' ? ' · ' + members.length : ''), count: members.length, open: gOpen, expanded: gOpen ? 'true' : 'false', chevron: chevron(gOpen), toggle: () => flip(gKey), tools, guideStyle: 'margin-left: 13px; padding-left: 10px; border-left: 2px solid ' + d.line + '; display: flex; flex-direction: column; gap: 1px', isLock: d.kind === 'lock', isUp: d.kind === 'up', isDone: d.kind === 'done', iconWrap: 'flex: none; width: 20px; height: 20px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; color: #fff; background: ' + d.color, hasPushAll: d.key === 'needs' && members.length > 0 };
+}).filter((g) => g.count > 0);
+const conf = this.state.confirm;
+const confItem = conf ? all.find((x) => x.id === conf.id) : null;
+const width = this.state.width;
+const dragging = this.state.dragging;
+return {
+width: String(width),
+navStyle: 'width: ' + width + 'px; min-height: 860px; box-sizing: border-box; padding: 20px 10px 16px; background: #f0eee6; display: flex; flex-direction: column; gap: 10px; font-family: -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, Arial, sans-serif; font-size: 13px; color: #2b2a27; line-height: 1.4',
+handleStyle: 'flex: none; width: 6px; margin-left: -3px; margin-right: -3px; position: relative; z-index: 1; cursor: col-resize; touch-action: none; background: linear-gradient(to right, transparent 2px, ' + (dragging ? '#b5562f' : '#ddd9cc') + ' 2px, ' + (dragging ? '#b5562f' : '#ddd9cc') + ' 4px, transparent 4px)',
+dragStart: (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.dragX = e.clientX; this.dragW = width; this.setState({ dragging: true }); },
+dragMove: (e) => { if (this.state.dragging) this.setState({ width: this.clampWidth(this.dragW + e.clientX - this.dragX) }); },
+dragEnd: () => this.setState({ dragging: false }),
+resetWidth: () => this.setState({ width: 260 }),
+keyResize: (e) => {
+if (e.key === 'ArrowLeft') { e.preventDefault(); this.setState({ width: this.clampWidth(width - 16) }); }
+if (e.key === 'ArrowRight') { e.preventDefault(); this.setState({ width: this.clampWidth(width + 16) }); }
+},
+folders,
+recentStyle: 'flex: 1; display: flex; align-items: center; justify-content: center; padding: 7px 6px; border-radius: 8px; text-decoration: none; font-size: 12px; text-align: center; ' + (active === 'home' ? 'color: #6e2f18; font-weight: 600; box-shadow: inset 0 -2px 0 #d97757' : 'color: #2b2a27'),
+recentCurrent: active === 'home' ? 'page' : 'false',
+showFolders: () => this.setState({ view: 'folders' }),
+showBackup: () => this.setState({ view: 'sync' }),
+foldersPressed: sync ? 'false' : 'true',
+backupPressed: sync ? 'true' : 'false',
+foldersStyle: sync ? segOff : segOn,
+backupStyle: sync ? segOn : segOff,
+backupLabel: 'Backup' + (mode === 'batch' ? ', backing up' : mode === 'error' ? ', needs attention' : ''),
+hasDot: !!dotColor,
+dotStyle: 'width: 7px; height: 7px; border-radius: 50%; flex: none; background: ' + (dotColor || 'transparent'),
+groups,
+pushAll: () => { const next = { ...pushed }; for (const x of all) if (x.isPending || x.isError) next[x.id] = true; this.setState({ pushed: next }); },
+hasConfirm: !!conf,
+confirmTitle: conf ? (conf.toLock ? 'Lock to this Mac?' : 'Back up to GitHub?') : '',
+confirmSpec: conf ? conf.name + (confItem ? ' · ' + confItem.tool : '') : '',
+confirmBody: conf ? (conf.toLock ? 'This spec stays on this Mac and won’t be backed up. If it’s already on GitHub, it’s removed on the next backup; earlier versions stay in the repo’s history.' : 'This spec will be backed up to GitHub with the next backup, in about a minute.') : '',
+confirmAction: conf ? (conf.toLock ? 'Lock' : 'Back up') : '',
+confirmCancel: () => this.setState({ confirm: null }),
+confirmGo: () => { if (!conf) return; if (conf.toLock) this.setState({ confirm: null, locked: { ...locked, [conf.id]: true }, unlocked: { ...unlocked, [conf.id]: false } }); else this.setState({ confirm: null, locked: { ...locked, [conf.id]: false }, unlocked: { ...unlocked, [conf.id]: true }, pushed: { ...pushed, [conf.id]: false } }); },
+isSyncView: sync,
+isFolderView: !sync,
+footerStyle,
+isSynced: mode === 'synced',
+isBatch: mode === 'batch',
+isError: mode === 'error'
+};
+}
+}
+</script>
+</body>
 </html>

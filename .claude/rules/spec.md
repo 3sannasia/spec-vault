@@ -1,7 +1,7 @@
 ---
 paths:
-  - 'docs/superpowers/specs/**'
-  - 'docs/superpowers/plans/**'
+  - "docs/superpowers/specs/**"
+  - "docs/superpowers/plans/**"
 ---
 
 # Writing the spec

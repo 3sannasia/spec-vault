@@ -9,10 +9,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Spec Vault logo placements</title>
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap"
-    />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500&display=swap" />
     <style>
       :root {
         --bg: #f0eee6;
@@ -25,11 +22,7 @@
         padding: 32px 16px;
         background: #e7e4d9;
         color: var(--text);
-        font:
-          14px/1.5 -apple-system,
-          BlinkMacSystemFont,
-          'Segoe UI',
-          sans-serif;
+        font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       }
       main {
         max-width: 680px;
@@ -50,58 +43,21 @@
         border: 1px solid #ddd9cc;
       }
       @keyframes drop {
-        0% {
-          transform: translateY(-34px);
-          opacity: 0;
-        }
-        15% {
-          opacity: 1;
-        }
-        70% {
-          transform: translateY(3px);
-        }
-        100% {
-          transform: translateY(0);
-        }
+        0% { transform: translateY(-34px); opacity: 0; }
+        15% { opacity: 1; }
+        70% { transform: translateY(3px); }
+        100% { transform: translateY(0); }
       }
       @keyframes rise {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0);
-        }
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
       }
-      .play .pg {
-        animation: drop 0.6s cubic-bezier(0.3, 0.7, 0.4, 1) both;
-      }
-      .play .wm {
-        animation: rise 0.6s ease-out both;
-      }
-      #splash {
-        position: relative;
-        overflow: hidden;
-      }
-      .appview {
-        position: absolute;
-        inset: 0;
-        display: grid;
-        grid-template-columns: 160px 1fr;
-        background: var(--bg);
-        opacity: 0;
-        transform: scale(0.98);
-      }
-      .play .appview {
-        animation: enter 0.3s ease-out 0.6s both;
-      }
-      @keyframes enter {
-        to {
-          opacity: 1;
-          transform: scale(1);
-        }
-      }
+      .play .pg { animation: drop 0.6s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+      .play .wm { animation: rise 0.6s ease-out both; }
+      #splash { position: relative; overflow: hidden; }
+      .appview { position: absolute; inset: 0; display: grid; grid-template-columns: 160px 1fr; background: var(--bg); opacity: 0; transform: scale(0.98); }
+      .play .appview { animation: enter 0.3s ease-out 0.6s both; }
+      @keyframes enter { to { opacity: 1; transform: scale(1); } }
     </style>
   </head>
   <body>
@@ -109,193 +65,50 @@
       <defs>
         <symbol id="tile" viewBox="0 0 100 100">
           <rect width="100" height="100" rx="22" fill="#f3efe6" />
-          <path
-            d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z"
-            fill="#eab49d"
-          />
+          <path d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z" fill="#eab49d" />
           <g transform="rotate(-7 51 42)">
-            <rect
-              x="35"
-              y="17"
-              width="32"
-              height="42"
-              rx="3"
-              fill="#fffdf8"
-              stroke="#d26b47"
-              stroke-width="2.5"
-            />
-            <path
-              d="M41 27H61M41 34H55"
-              stroke="#d26b47"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
+            <rect x="35" y="17" width="32" height="42" rx="3" fill="#fffdf8" stroke="#d26b47" stroke-width="2.5" />
+            <path d="M41 27H61M41 34H55" stroke="#d26b47" stroke-width="2.5" stroke-linecap="round" />
           </g>
-          <path
-            d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z"
-            fill="#d26b47"
-          />
+          <path d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z" fill="#d26b47" />
         </symbol>
       </defs>
     </svg>
     <main>
       <h2>1 · README header (as GitHub shows it)</h2>
-      <div
-        class="card"
-        style="
-          background: #fff;
-          padding: 28px 24px 20px;
-          text-align: center;
-          color: #1f2328;
-        "
-      >
-        <svg width="96" height="96" role="img" aria-label="Spec Vault icon">
-          <use href="#tile" />
-        </svg>
-        <div style="font-size: 30px; font-weight: 600; margin: 6px 0 4px">
-          Spec Vault
-        </div>
-        <div style="font-size: 15px; color: #59636e">
-          Every version of your AI specs, saved in a vault <b>you</b> own.
-        </div>
-        <div style="margin-top: 12px; font-size: 13px">
-          <a href="#" style="color: #0969da; font-weight: 600"
-            >Download for Mac</a
-          >
-        </div>
+      <div class="card" style="background: #fff; padding: 28px 24px 20px; text-align: center; color: #1f2328">
+        <svg width="96" height="96" role="img" aria-label="Spec Vault icon"><use href="#tile" /></svg>
+        <div style="font-size: 30px; font-weight: 600; margin: 6px 0 4px">Spec Vault</div>
+        <div style="font-size: 15px; color: #59636e">Every version of your AI specs, saved in a vault <b>you</b> own.</div>
+        <div style="margin-top: 12px; font-size: 13px"><a href="#" style="color: #0969da; font-weight: 600">Download for Mac</a></div>
       </div>
 
       <h2>2 · GitHub share image (1280 × 640, shown at half size)</h2>
-      <div
-        class="card"
-        style="
-          aspect-ratio: 2 / 1;
-          background: var(--bg);
-          display: flex;
-          align-items: center;
-          gap: 6%;
-          padding: 0 8%;
-          box-sizing: border-box;
-        "
-      >
-        <svg
-          style="width: 28%; height: auto; flex: none"
-          viewBox="0 0 100 100"
-          role="img"
-          aria-label="Spec Vault icon"
-        >
-          <use href="#tile" />
-        </svg>
+      <div class="card" style="aspect-ratio: 2 / 1; background: var(--bg); display: flex; align-items: center; gap: 6%; padding: 0 8%; box-sizing: border-box">
+        <svg style="width: 28%; height: auto; flex: none" viewBox="0 0 100 100" role="img" aria-label="Spec Vault icon"><use href="#tile" /></svg>
         <div>
-          <div class="nr" style="font-size: 44px; line-height: 1.05">
-            Spec Vault
-          </div>
-          <div
-            style="
-              font-size: 16px;
-              line-height: 1.4;
-              color: var(--muted);
-              margin-top: 10px;
-              max-width: 300px;
-            "
-          >
-            Every version of your AI specs, saved in a vault
-            <b style="color: var(--text)">you</b> own.
-          </div>
-          <div
-            style="
-              font-size: 12px;
-              color: var(--clay);
-              margin-top: 14px;
-              letter-spacing: 0.02em;
-            "
-          >
-            For Claude, Codex, and More · Free for Mac
-          </div>
+          <div class="nr" style="font-size: 44px; line-height: 1.05">Spec Vault</div>
+          <div style="font-size: 16px; line-height: 1.4; color: var(--muted); margin-top: 10px; max-width: 300px">Every version of your AI specs, saved in a vault <b style="color: var(--text)">you</b> own.</div>
+          <div style="font-size: 12px; color: var(--clay); margin-top: 14px; letter-spacing: 0.02em">For Claude, Codex, and More · Free for Mac</div>
         </div>
       </div>
 
-      <h2>
-        3 · Splash screen: page and name together (0.6 s), then a 0.3 s
-        crossfade into the app (click to replay)
-      </h2>
-      <div
-        id="splash"
-        class="card play"
-        style="
-          height: 300px;
-          background: var(--bg);
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          gap: 10px;
-          cursor: pointer;
-        "
-      >
-        <svg
-          width="120"
-          height="124"
-          viewBox="15 10 70 72"
-          role="img"
-          aria-label="Spec Vault"
-        >
-          <path
-            d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z"
-            fill="#eab49d"
-          />
+      <h2>3 · Splash screen: page and name together (0.6 s), then a 0.3 s crossfade into the app (click to replay)</h2>
+      <div id="splash" class="card play" style="height: 300px; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer">
+        <svg width="120" height="124" viewBox="15 10 70 72" role="img" aria-label="Spec Vault">
+          <path d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z" fill="#eab49d" />
           <g class="pg">
             <g transform="rotate(-7 51 42)">
-              <rect
-                x="35"
-                y="17"
-                width="32"
-                height="42"
-                rx="3"
-                fill="#fffdf8"
-                stroke="#d26b47"
-                stroke-width="2.5"
-              />
-              <path
-                d="M41 27H61M41 34H55"
-                stroke="#d26b47"
-                stroke-width="2.5"
-                stroke-linecap="round"
-              />
+              <rect x="35" y="17" width="32" height="42" rx="3" fill="#fffdf8" stroke="#d26b47" stroke-width="2.5" />
+              <path d="M41 27H61M41 34H55" stroke="#d26b47" stroke-width="2.5" stroke-linecap="round" />
             </g>
           </g>
-          <path
-            d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z"
-            fill="#d26b47"
-          />
+          <path d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z" fill="#d26b47" />
         </svg>
         <div class="nr wm" style="font-size: 34px">Spec Vault</div>
         <div class="appview" aria-hidden="true">
-          <div
-            style="
-              border-right: 1px solid #ddd9cc;
-              padding: 14px 10px;
-              font-family: 'Newsreader', Georgia, serif;
-              font-size: 18px;
-            "
-          >
-            <span
-              style="
-                display: inline-block;
-                width: 8px;
-                height: 8px;
-                border-radius: 50%;
-                background: #d97757;
-                margin-right: 6px;
-              "
-            ></span
-            >Spec Vault
-          </div>
-          <div style="padding: 20px">
-            <div
-              style="background: #fdfcf8; border-radius: 8px; height: 100%"
-            ></div>
-          </div>
+          <div style="border-right: 1px solid #ddd9cc; padding: 14px 10px; font-family: 'Newsreader', Georgia, serif; font-size: 18px"><span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d97757; margin-right: 6px"></span>Spec Vault</div>
+          <div style="padding: 20px"><div style="background: #fdfcf8; border-radius: 8px; height: 100%"></div></div>
         </div>
       </div>
     </main>

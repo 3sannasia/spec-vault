@@ -1,243 +1,47 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>Spec viewer with GitHub actions</title>
-    <script src="./support.js"></script>
-  </head>
-  <body>
-    <x-dc>
-      <helmet>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap"
-          rel="stylesheet"
-        />
-        <style>
-          body {
-            margin: 0;
-            background: #f0eee6;
-          }
-          a {
-            color: #8f3f22;
-          }
-          a:hover {
-            color: #6e2f18;
-          }
-        </style>
-      </helmet>
-      <div
-        style="
-          display: flex;
-          flex-wrap: wrap;
-          min-height: 860px;
-          background: #f0eee6;
-          color: #2b2a27;
-          font-family:
-            -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial,
-            sans-serif;
-          font-size: 14px;
-          line-height: 1.5;
-        "
-      >
-        <dc-import
-          name="Sidebar"
-          mode="synced"
-          active="deploy"
-          hint-size="260px,860px"
-        ></dc-import>
-        <main
-          style="
-            flex: 999 1 560px;
-            min-width: 0;
-            display: flex;
-            flex-wrap: wrap;
-          "
-        >
-          <div
-            style="
-              flex: 999 1 520px;
-              min-width: 0;
-              box-sizing: border-box;
-              padding: 32px 36px;
-            "
-          >
-            <article
-              style="
-                background: #fdfcf8;
-                border: 1px solid #ddd9cc;
-                border-radius: 8px;
-                box-shadow: 0 1px 3px rgba(43, 42, 39, 0.06);
-                padding: 40px 48px;
-                display: flex;
-                flex-direction: column;
-                gap: 16px;
-              "
-            >
-              <div
-                style="
-                  display: flex;
-                  flex-wrap: wrap;
-                  align-items: flex-start;
-                  gap: 12px;
-                "
-              >
-                <div style="flex: 1 1 260px; min-width: 0">
-                  <h1
-                    style="
-                      margin: 0;
-                      font-family: 'Newsreader', Georgia, serif;
-                      font-size: 34px;
-                      font-weight: 500;
-                      letter-spacing: -0.01em;
-                    "
-                  >
-                    deploy-checklist
-                  </h1>
-                  <p style="margin: 6px 0 0; font-size: 13px; color: #5f5c54">
-                    Slash workflows · Codex · Updated 1 hour ago
-                  </p>
-                  <div
-                    style="
-                      display: flex;
-                      flex-wrap: wrap;
-                      gap: 6px;
-                      margin-top: 10px;
-                    "
-                  >
-                    <span
-                      style="
-                        font-size: 11px;
-                        color: #8f3f22;
-                        background: #f6e2d8;
-                        border-radius: 10px;
-                        padding: 2px 9px;
-                      "
-                      >Also used by Devin</span
-                    >
-                    <sc-if
-                      value="{{ isLocal }}"
-                      hint-placeholder-val="{{ false }}"
-                      ><span
-                        style="
-                          font-size: 11px;
-                          color: #4a4740;
-                          background: #e7e4d9;
-                          border-radius: 10px;
-                          padding: 2px 9px;
-                        "
-                        >Local only</span
-                      ></sc-if
-                    >
-                    <sc-if
-                      value="{{ isSynced }}"
-                      hint-placeholder-val="{{ true }}"
-                      ><span
-                        style="
-                          font-size: 11px;
-                          color: #2f5320;
-                          background: #e3eed7;
-                          border-radius: 10px;
-                          padding: 2px 9px;
-                        "
-                        >On GitHub · up to date</span
-                      ></sc-if
-                    >
-                  </div>
-                </div>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px">
-                  <button
-                    type="button"
-                    style="
-                      font: inherit;
-                      color: #2b2a27;
-                      background: #fdfcf8;
-                      border: 1px solid #ddd9cc;
-                      border-radius: 22px;
-                      padding: 8px 16px;
-                      min-height: 44px;
-                      cursor: pointer;
-                    "
-                  >
-                    Copy
-                  </button>
-                  <sc-if
-                    value="{{ isSynced }}"
-                    hint-placeholder-val="{{ true }}"
-                  >
-                    <a
-                      href="https://github.com"
-                      style="
-                        display: inline-flex;
-                        align-items: center;
-                        gap: 6px;
-                        color: #2b2a27;
-                        background: #fdfcf8;
-                        border: 1px solid #ddd9cc;
-                        border-radius: 22px;
-                        padding: 8px 16px;
-                        min-height: 44px;
-                        box-sizing: border-box;
-                        text-decoration: none;
-                      "
-                      >Open on GitHub<svg
-                        aria-hidden="true"
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path
-                          d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"
-                        ></path></svg
-                    ></a>
-                  </sc-if>
-                </div>
-              </div>
-              <div
-                style="
-                  display: flex;
-                  align-items: center;
-                  gap: 12px;
-                  padding: 12px 14px;
-                  background: #f6f4ec;
-                  border-radius: 8px;
-                "
-              >
-                <input
-                  id="always-local"
-                  type="checkbox"
-                  checked="{{ isLocal }}"
-                  onChange="{{ toggleLocal }}"
-                  style="
-                    width: 20px;
-                    height: 20px;
-                    accent-color: #b5562f;
-                    margin: 0;
-                  "
-                />
-                <label for="always-local" style="flex: 1; min-width: 0"
-                  ><strong style="font-weight: 600">Always local</strong
-                  ><span style="display: block; font-size: 12px; color: #5f5c54"
-                    >{{ localHint }}</span
-                  ></label
-                >
-              </div>
-              <pre
-                style="
-                  margin: 8px 0 0;
-                  font-family:
-                    ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-                  font-size: 14px;
-                  line-height: 1.7;
-                  white-space: pre-wrap;
-                "
-              >
----
+<head>
+<meta charset="utf-8">
+<title>Spec viewer with GitHub actions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f0eee6}
+a{color:#8f3f22}a:hover{color:#6e2f18}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #f0eee6; color: #2b2a27; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5">
+<dc-import name="Sidebar" mode="synced" active="deploy" hint-size="260px,860px"></dc-import>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-wrap: wrap">
+<div style="flex: 999 1 520px; min-width: 0; box-sizing: border-box; padding: 32px 36px">
+<article style="background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 8px; box-shadow: 0 1px 3px rgba(43,42,39,0.06); padding: 40px 48px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px">
+<div style="flex: 1 1 260px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Newsreader', Georgia, serif; font-size: 34px; font-weight: 500; letter-spacing: -0.01em">deploy-checklist</h1>
+<p style="margin: 6px 0 0; font-size: 13px; color: #5f5c54">Slash workflows · Codex · Updated 1 hour ago</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px">
+<span style="font-size: 11px; color: #8f3f22; background: #f6e2d8; border-radius: 10px; padding: 2px 9px">Also used by Devin</span>
+<sc-if value="{{ isLocal }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #4a4740; background: #e7e4d9; border-radius: 10px; padding: 2px 9px">Local only</span></sc-if>
+<sc-if value="{{ isSynced }}" hint-placeholder-val="{{ true }}"><span style="font-size: 11px; color: #2f5320; background: #e3eed7; border-radius: 10px; padding: 2px 9px">On GitHub · up to date</span></sc-if>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="font: inherit; color: #2b2a27; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 22px; padding: 8px 16px; min-height: 44px; cursor: pointer">Copy</button>
+<sc-if value="{{ isSynced }}" hint-placeholder-val="{{ true }}">
+<a href="https://github.com" style="display: inline-flex; align-items: center; gap: 6px; color: #2b2a27; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 22px; padding: 8px 16px; min-height: 44px; box-sizing: border-box; text-decoration: none">Open on GitHub<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a>
+</sc-if>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: #f6f4ec; border-radius: 8px">
+<input id="always-local" type="checkbox" checked="{{ isLocal }}" onChange="{{ toggleLocal }}" style="width: 20px; height: 20px; accent-color: #b5562f; margin: 0">
+<label for="always-local" style="flex: 1; min-width: 0"><strong style="font-weight: 600">Always local</strong><span style="display: block; font-size: 12px; color: #5f5c54">{{ localHint }}</span></label>
+</div>
+<pre style="margin: 8px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.7; white-space: pre-wrap">---
 name: deploy-checklist
 description: Walk through the release checklist before deploying.
 ---
@@ -245,198 +49,59 @@ description: Walk through the release checklist before deploying.
 1. Confirm the changelog has an entry for this release.
 2. Run the full test suite and the smoke test.
 3. Run scripts/check-env.sh and stop if it reports anything missing.
-4. Deploy to staging, then production.</pre
-              >
-              <section
-                aria-label="Files in this skill"
-                style="border-top: 1px solid #ddd9cc; padding-top: 14px"
-              >
-                <h2 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">
-                  Files in this skill
-                </h2>
-                <ul
-                  style="
-                    list-style: none;
-                    margin: 0;
-                    padding: 0;
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                    font-size: 13px;
-                  "
-                >
-                  <li
-                    style="
-                      display: flex;
-                      justify-content: space-between;
-                      gap: 12px;
-                    "
-                  >
-                    <span style="font-family: ui-monospace, Menlo, monospace"
-                      >SKILL.md</span
-                    ><span style="color: #5f5c54">shown above</span>
-                  </li>
-                  <li
-                    style="
-                      display: flex;
-                      justify-content: space-between;
-                      gap: 12px;
-                    "
-                  >
-                    <a
-                      href="#"
-                      style="font-family: ui-monospace, Menlo, monospace"
-                      >scripts/check-env.sh</a
-                    ><span style="color: #5f5c54">2 KB</span>
-                  </li>
-                  <li
-                    style="
-                      display: flex;
-                      justify-content: space-between;
-                      gap: 12px;
-                    "
-                  >
-                    <a
-                      href="#"
-                      style="font-family: ui-monospace, Menlo, monospace"
-                      >templates/changelog.md</a
-                    ><span style="color: #5f5c54">1 KB</span>
-                  </li>
-                  <li
-                    style="
-                      display: flex;
-                      justify-content: space-between;
-                      gap: 12px;
-                    "
-                  >
-                    <span
-                      style="
-                        font-family: ui-monospace, Menlo, monospace;
-                        color: #5f5c54;
-                      "
-                      >diagram.png</span
-                    ><span style="color: #8f3f22">Not saved: binary file</span>
-                  </li>
-                </ul>
-              </section>
-            </article>
-          </div>
-          <aside
-            aria-label="Version history"
-            style="
-              flex: 1 1 260px;
-              box-sizing: border-box;
-              padding: 24px 16px;
-              background: #fdfcf8;
-              border-left: 1px solid #ddd9cc;
-              display: flex;
-              flex-direction: column;
-              gap: 8px;
-            "
-          >
-            <h2
-              style="
-                margin: 0 4px 8px;
-                font-family: 'Newsreader', Georgia, serif;
-                font-size: 24px;
-                font-weight: 500;
-              "
-            >
-              Version history
-            </h2>
-            <p style="margin: 0 4px; font-size: 12px; color: #5f5c54">Today</p>
-            <sc-for list="{{ versions }}" as="v" hint-placeholder-count="3">
-              <button type="button" style="{{ v.style }}">
-                <span
-                  style="
-                    display: flex;
-                    justify-content: space-between;
-                    gap: 8px;
-                  "
-                  ><span
-                    >{{ v.time }}<span style="color: #b5562f"
-                      >{{ v.current }}</span
-                    ></span
-                  >
-                  <sc-if
-                    value="{{ v.pushed }}"
-                    hint-placeholder-val="{{ true }}"
-                    ><span
-                      role="img"
-                      aria-label="On GitHub"
-                      style="display: inline-flex; color: #3f6b2a"
-                      ><svg
-                        aria-hidden="true"
-                        width="14"
-                        height="14"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.6"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
-                  ></sc-if>
-                </span>
-                <span style="font-size: 12px; color: #5f5c54"
-                  >{{ v.label }}</span
-                >
-              </button>
-            </sc-for>
-            <p style="margin: 8px 4px 0; font-size: 12px; color: #5f5c54">
-              Nov 12
-            </p>
-            <button
-              type="button"
-              style="
-                text-align: left;
-                font: inherit;
-                color: #2b2a27;
-                background: none;
-                border: 0;
-                border-radius: 8px;
-                padding: 8px 10px;
-                cursor: pointer;
-              "
-            >
-              <span style="display: block">4:02 PM</span
-              ><span style="font-size: 12px; color: #5f5c54"
-                >Added from Codex</span
-              >
-            </button>
-          </aside>
-        </main>
-      </div>
-    </x-dc>
-    <script
-      type="text/x-dc"
-      data-dc-script
-      data-props='{"$preview":{"width":1280,"height":860}}'
-    >
-      class Component extends DCLogic {
-      constructor(props) {
-      super(props);
-      this.state = { local: false };
-      }
-      renderVals() {
-      const local = this.state.local;
-      const btn = 'text-align: left; font: inherit; color: #2b2a27; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column';
-      const versions = [
-      { time: '11:48 AM', current: ' · Current', label: 'Updated in Codex', style: btn + '; background: #f6e2d8', pushed: !local },
-      { time: '9:15 AM', current: '', label: 'Updated in Codex', style: btn + '; background: none', pushed: !local }
-      ];
-      return {
-      isLocal: local,
-      isSynced: !local,
-      versions,
-      localHint: local
-      ? 'Not pushed to GitHub. Earlier versions already pushed stay in the repo’s history there.'
-      : 'Keep this spec on this Mac only. It will never be pushed to GitHub.',
-      toggleLocal: () => this.setState({ local: !local })
-      };
-      }
-      }
-    </script>
-  </body>
+4. Deploy to staging, then production.</pre>
+<section aria-label="Files in this skill" style="border-top: 1px solid #ddd9cc; padding-top: 14px">
+<h2 style="margin: 0 0 8px; font-size: 13px; font-weight: 600">Files in this skill</h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px">
+<li style="display: flex; justify-content: space-between; gap: 12px"><span style="font-family: ui-monospace, Menlo, monospace">SKILL.md</span><span style="color: #5f5c54">shown above</span></li>
+<li style="display: flex; justify-content: space-between; gap: 12px"><a href="#" style="font-family: ui-monospace, Menlo, monospace">scripts/check-env.sh</a><span style="color: #5f5c54">2 KB</span></li>
+<li style="display: flex; justify-content: space-between; gap: 12px"><a href="#" style="font-family: ui-monospace, Menlo, monospace">templates/changelog.md</a><span style="color: #5f5c54">1 KB</span></li>
+<li style="display: flex; justify-content: space-between; gap: 12px"><span style="font-family: ui-monospace, Menlo, monospace; color: #5f5c54">diagram.png</span><span style="color: #8f3f22">Not saved: binary file</span></li>
+</ul>
+</section>
+</article>
+</div>
+<aside aria-label="Version history" style="flex: 1 1 260px; box-sizing: border-box; padding: 24px 16px; background: #fdfcf8; border-left: 1px solid #ddd9cc; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0 4px 8px; font-family: 'Newsreader', Georgia, serif; font-size: 24px; font-weight: 500">Version history</h2>
+<p style="margin: 0 4px; font-size: 12px; color: #5f5c54">Today</p>
+<sc-for list="{{ versions }}" as="v" hint-placeholder-count="3">
+<button type="button" style="{{ v.style }}">
+<span style="display: flex; justify-content: space-between; gap: 8px"><span>{{ v.time }}<span style="color: #b5562f">{{ v.current }}</span></span>
+<sc-if value="{{ v.pushed }}" hint-placeholder-val="{{ true }}"><span role="img" aria-label="On GitHub" style="display: inline-flex; color: #3f6b2a"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
+</span>
+<span style="font-size: 12px; color: #5f5c54">{{ v.label }}</span>
+</button>
+</sc-for>
+<p style="margin: 8px 4px 0; font-size: 12px; color: #5f5c54">Nov 12</p>
+<button type="button" style="text-align: left; font: inherit; color: #2b2a27; background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer"><span style="display: block">4:02 PM</span><span style="font-size: 12px; color: #5f5c54">Added from Codex</span></button>
+</aside>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { local: false };
+}
+renderVals() {
+const local = this.state.local;
+const btn = 'text-align: left; font: inherit; color: #2b2a27; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column';
+const versions = [
+{ time: '11:48 AM', current: ' · Current', label: 'Updated in Codex', style: btn + '; background: #f6e2d8', pushed: !local },
+{ time: '9:15 AM', current: '', label: 'Updated in Codex', style: btn + '; background: none', pushed: !local }
+];
+return {
+isLocal: local,
+isSynced: !local,
+versions,
+localHint: local
+? 'Not pushed to GitHub. Earlier versions already pushed stay in the repo’s history there.'
+: 'Keep this spec on this Mac only. It will never be pushed to GitHub.',
+toggleLocal: () => this.setState({ local: !local })
+};
+}
+}
+</script>
+</body>
 </html>
