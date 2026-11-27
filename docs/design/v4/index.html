@@ -168,6 +168,10 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <button data-k="busy" data-v="1">Backing up</button>
     <button data-k="busy" data-v="0">Backed up</button>
     <button data-k="busy" data-v="err">Failed</button></div>
+  <div class="grp"><b>Projects icon</b>
+    <button data-k="projIcon" data-v="code">Code &lt;/&gt;</button>
+    <button data-k="projIcon" data-v="briefcase">Briefcase</button>
+    <button data-k="projIcon" data-v="stack">Stack</button></div>
   <div class="grp"><b>Window</b>
     <button data-k="width" data-v="wide">Wide</button>
     <button data-k="width" data-v="narrow">Narrowest (760 px)</button></div>
@@ -199,7 +203,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 </div>
 
 <script>
-const S = { nav:'B', logo:'right', busy:'1', guides:'0', hist:true, lw:260, rw:270, width:'wide', histOver:false, copied:false,
+const S = { nav:'B', logo:'right', busy:'1', guides:'0', projIcon:'code', hist:true, lw:260, rw:270, width:'wide', histOver:false, copied:false,
   sideView:'folders', page:'search', sel:null, q:'', dialog:null,
   closed:new Set(), deleted:new Set(), searchFocus:false };
 
@@ -245,6 +249,11 @@ const ico = {
   trash:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   logo:(s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z" fill="#eab49d"/><g transform="rotate(-7 51 42)"><rect x="35" y="17" width="32" height="42" rx="3" fill="#fffdf8" stroke="#d26b47" stroke-width="3.5"/><path d="M41 27H61M41 34H55" stroke="#d26b47" stroke-width="3.5" stroke-linecap="round"/></g><path d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z" fill="#d26b47"/></svg>`,
 };
+const PROJ_ICONS = {
+  code:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>',
+  briefcase:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linejoin="round" style="flex:none"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg>',
+  stack:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+};
 const statIcon = (st)=> st==='ok'?ico.check : st==='wait'?ico.spin() : st==='local'?ico.lock() : ico.err;
 const statLabel = (st)=> st==='ok'?'Backed up. Click to lock it to this Mac' : st==='wait'?'Waiting to back up. Click to lock it to this Mac' : st==='local'?'Locked to this Mac. Click to back it up again':'Couldn’t back up. Click to lock it to this Mac';
 const esc = s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -277,7 +286,7 @@ function foldersView(){
   if(projs.length){
     const kids='<ul class="fold">'+[...new Set(projs.map(s=>s.project))].map(p=>folder('p-'+p,p,ico.folder(13,'#8a867b'),projs.filter(s=>s.project===p).map(s=>specRow(s)).join(''),
       {extra:`<button class="x" title="Remove folder" aria-label="Remove ${p} from Spec Vault" data-rmproj="${p}">${ico.trash}</button>`})).join('')+'</ul>';
-    h+=folder('projects','Projects',ico.folder(15,'#8a867b'),kids,{top:true});
+    h+=folder('projects','Projects',PROJ_ICONS[S.projIcon],kids,{top:true});
   }
   const gone=L.filter(s=>s.gone);
   if(gone.length){
