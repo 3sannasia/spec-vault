@@ -1,6 +1,6 @@
 # Spec Vault v3: fixes from the v2 end-to-end test
 
-Status: draft for approval. Date: 2026-11-26. Builds on the v1 and v2 designs; everything in them still holds unless this document changes it.
+Status: draft for approval. Date: 2026-11-26. Builds on the v1 and v2 designs: what they established still holds unless this document changes it. Read them only when you need that earlier behavior.
 
 ## Intent and why
 
@@ -105,4 +105,5 @@ The pull request goes to the owner only when every check it touches passes, or t
 - `npm ci` warns that `fs-xattr`, `fsevents` and `macos-alias` have install scripts not covered by `allowScripts`, and `npm audit` reports issues. Review both when the build tooling is next touched.
 - The first `npm start` of a fresh clone once showed a blank window: Vite's dependency hashes didn't match, and a reload fixed it. It didn't happen again with the cache cleared. Watch for it.
 - `test/specScenarios.test.ts` reads only the v2 spec, so SB-14 to SB-16 aren't enforced yet. Make it read this spec too when building v3.
+- The app's current behavior is spread across the v1, v2 and v3 specs, and each agent reads only the spec it is implementing (owner's decision, 2026-11-26, as in GitHub Spec Kit and Kiro). If piecing behavior together across versions starts to cost more than it saves, merge them into one current spec, as OpenSpec does.
 - **Owner:** make the GitHub test workflow a required check on `main` (repo Settings → Branches), so failing checks block the merge.
