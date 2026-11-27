@@ -11,7 +11,7 @@ v4 covers only these (owner's decision, 2026-11-27):
 1. **Search inside a spec's text**, showing the matching line under each result. Until now, search covered only names, tools and types.
 2. **Backing up one spec on its own**, for "I just made an important edit and want it safe now". The other waiting specs keep their usual timer (owner's decision, 2026-11-27).
 3. **The owner's list from using the app:**
-   - no bold names in the sidebar
+   - no bold names (unread marks)
    - "No longer in use" becomes **Deleted**, with a way to delete specs from Spec Vault
    - status icons at the right edge of the sidebar
    - icons on the tiles
@@ -100,7 +100,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **Order and opening.** Results stay newest first. Clicking a result opens the spec.
 - **No match.** The page says "No specs match “<query>”."
 - **Speed.** Results update as the user types, within about 200 ms for a library of 1,000 specs (builder's call). Typing waits for a short pause (about 100 ms) before searching (builder's call).
-- **Unread.** Unread specs keep their **bold** names on this page (see Sidebar).
+- **No unread marks.** Names are never bold here either (see Sidebar).
 
 **Scenarios: search**
 
@@ -128,7 +128,7 @@ The how was proposed by the builder. The owner approves it with this document.
   - A long name is shortened with an ellipsis before it reaches the icons.
   - Icon sizes are unchanged from v2.
   - The trash icon on a Projects folder and the x on Deleted rows sit at the same right edge.
-- **No bold in the sidebar** (owner's decision, 2026-11-27). The sidebar no longer shows unread names in bold, and screen readers no longer hear "changed since you last opened it" there (builder's call: the sidebar no longer shows unread at all, for anyone). The search page still shows unread specs in bold, with the screen-reader text. The rules for what counts as unread are unchanged.
+- **No unread marks anywhere** (owner's decision, 2026-11-27). No spec name is bold, in the sidebar or on the search page, and screen readers no longer hear "changed since you last opened it". The search page is newest first, so recent changes are already at the top, and the bold read as noise. This retires v1's unread rules (reversed, owner's decision, 2026-11-27). The builder removes the code that tracks read state (builder's call).
 - **Spinning waiting icon** (owner's decision, 2026-11-27). The waiting icon is a clay arc that turns once about every 0.9 seconds, wherever it appears (sidebar, search page, Backup tile). When macOS's "Reduce motion" setting is on, it stays still (builder's call: Reduce motion is a choice the user made). The footer stays calm text ("Backing up…") as in v2.
 - **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's spec title row and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
 
@@ -137,7 +137,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **SB-27 Search box replaces Recent.** Given the sidebar, then it shows the search box above a Folders | Backup switch and no Recent tile. When Folders or Backup is clicked, then exactly that part is pressed and the scroll area swaps views. The view is back to Folders after a restart.
 - **SB-28 Tile icons and Backup state.** Given the switch, then Folders shows a folder icon and Backup an upload arrow. Given changes waiting or pushing, then the Backup tile shows the spinning icon and no dot. Given not connected, then a clay dot shows. Given an error or pause, then a red dot shows. Given everything backed up, then it shows no dot. In each case, its accessible name says the state in words ("Backup, backing up").
 - **SB-29 Icons at the right edge.** Given the sidebar in Folders and in Backup, then every spec row's status icon, every Projects folder's trash icon and every Deleted row's x end at the scroll area's right edge (within 4 px), and a long name ends in an ellipsis before them. This is checked in a real browser (`test/layout/`).
-- **SB-30 No bold in the sidebar.** Given an unread spec, then its sidebar name is regular weight with no "changed since you last opened it" text. On the search page, it is bold with that text. When the spec is opened, then it is regular there too.
+- **SB-30 No unread marks.** Given a spec that changed since it was last opened, then its name is regular weight in the sidebar and on the search page, and nothing says "changed since you last opened it".
 - **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
 - **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the spec title row and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
 - **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
@@ -180,17 +180,17 @@ The how was proposed by the builder. The owner approves it with this document.
 - **The dialog.**
   - title: “Delete “<name>” from Spec Vault?”
   - subtitle: "Spec" or "Project and its specs"
-  - body: see the wording question under Open items
+  - body: “It’s removed from Spec Vault.” then, while GitHub is connected, “The copy on GitHub stays as it is.” (owner's decision, 2026-11-27)
   - buttons: **Delete**, in red, and **Cancel**, the default.
 - **On Delete.** The spec, or every spec in that project folder, is removed:
   - The sidebar, the search page and search results no longer show it.
-  - Its files are removed from the vault in a new vault commit, and its read state and lock setting are forgotten (builder's call).
+  - Its files are removed from the vault in a new vault commit. Its earlier versions stay in the vault's own git history, because erasing them would mean rewriting that history and risking every other spec's (owner's decision, 2026-11-27). Its lock setting is forgotten (builder's call).
   - A project folder under Deleted disappears when its last spec is deleted.
 - **GitHub keeps its copy** (owner's decision, 2026-11-27).
   - Nothing is committed to the library repo for this.
   - The file on GitHub stays exactly as it is, and Spec Vault stops managing it. If someone later edits it on github.com, the edit is kept like any outside file, with no pause.
   - The generated library README keeps listing it while the file is in the repo (builder's call).
-- **If the original comes back.** If the deleted file reappears in its tool later, Spec Vault finds it as a new spec. It starts unread, as v1 says for specs found after the first scan (builder's call).
+- **If the original comes back.** If the deleted file reappears in its tool later, Spec Vault finds it again at the same path, so it returns with its earlier versions in Version history (owner's decision, 2026-11-27: a consequence of keeping the history).
 
 **Scenarios: deleted**
 
@@ -199,7 +199,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **DEL-03 Deleting a spec.** Given a spec under Deleted, then an x shows on hover and focus. When the user clicks it, then a dialog asks “Delete “<name>” from Spec Vault?” with Cancel as the default. On Delete, the spec is gone from the sidebar, the search page and results, and its files leave the vault. The library repo gets no commit, and the spec's file on GitHub is unchanged.
 - **DEL-04 Deleting a project.** Given a removed project under Deleted, when the user clicks its x and confirms, then every spec in it is deleted as in DEL-03, and the folder disappears.
 - **DEL-05 After the x, GitHub's copy is outside Spec Vault.** Given a spec deleted with the x that was on GitHub, when someone edits that file on github.com, then the next backup keeps the edit and doesn't pause.
-- **DEL-06 The original comes back.** Given a spec deleted with the x, when its source file reappears, then Spec Vault records it as a new, unread spec.
+- **DEL-06 The original comes back.** Given a spec deleted with the x, when its source file reappears, then the spec shows again in its normal folder with its earlier versions and the new one in Version history.
 - **DEL-07 Library folder.** Given a pushed spec whose source file is deleted, when the next backup runs, then its last version moves to `deleted/`. Given an existing library with a `no-longer-in-use/` folder, then the first v4 backup moves it to `deleted/` in one commit.
 
 ### Locking keeps GitHub's copy
@@ -333,9 +333,5 @@ The README changes with v4, and its screenshots are updated to match the new sid
 
 ## Open items
 
-- **Owner, wording of the x dialog.** The approved mockup says "Its saved versions are deleted from this Mac. This can’t be undone. The copy on GitHub stays as it is."
-  - Spec Vault keeps versions as a git repo in `~/SpecVault`. Removing a spec there makes a new commit, but its old versions stay in that folder's git history.
-  - Truly erasing them would mean rewriting the vault's history, which puts every other spec's history at risk.
-  - Builder's recommendation: keep the history and say "It’s removed from Spec Vault. The copy on GitHub stays as it is." Awaiting the owner.
 - Jumping to the matching line when a search result is opened: a possible later step.
 - Still open from v2 and v3 (GitHub App registration, tool logos, real installs, releases, the required check): unchanged.

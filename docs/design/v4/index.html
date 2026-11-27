@@ -151,7 +151,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 <div class="notes">
   <h3>What this mockup shows (v4, your list)</h3>
   <ol>
-    <li>No bold names in the sidebar. The Search page still bolds specs that changed.</li>
+    <li>No bold names anywhere (owner's pick, 2026-11-27).</li>
     <li><b>Deleted</b> replaces No longer in use. It holds specs whose file was deleted and project folders you removed. The x deletes from Spec Vault only and GitHub keeps its copy.</li>
     <li>Status icons sit at the right edge of the sidebar, away from the name.</li>
     <li>Tiles have icons: search, folder, backup.</li>
@@ -309,7 +309,7 @@ function searchPage(){
     : '';
   return `<div class="page"><h1 class="h1">${q?`Results for “${esc(S.q.trim())}”`:'Recent'}</h1>${box}
     ${list.length?`<ul class="res">${list.map(s=>`<li data-open="${s.id}"><div style="flex:1;min-width:0">
-      <div class="t" style="${s.unread?'font-weight:600':''}">${esc(s.name)}${s.gone?'<span class="tag del">Deleted</span>':''}${s.st==='local'?'<span class="tag">Locked</span>':''}</div>
+      <div class="t">${esc(s.name)}${s.gone?'<span class="tag del">Deleted</span>':''}${s.st==='local'?'<span class="tag">Locked</span>':''}</div>
       <div class="m">${s.type} · ${s.tool}</div>${q?hitLine(s,q):''}</div>
       <span class="time">${s.t}</span><button class="stat" data-lock="${s.id}" title="${statLabel(s.st)}">${s.gone?'':statIcon(s.st)}</button></li>`).join('')}</ul>`
       :`<p class="empty">No specs match “${esc(S.q.trim())}”.</p>`}</div>`;
@@ -341,7 +341,7 @@ function dialog(){
     body='<p>Spec Vault stops watching this folder. Nothing in the folder changes.</p><p>Its specs move to Deleted, and their history stays on GitHub.</p>';btn='Remove';}
   if(d.kind==='del'||d.kind==='delproj'){const nm=d.kind==='del'?spec(d.id).name:d.p;
     h=`Delete “${esc(nm)}” from Spec Vault?`;sub=d.kind==='del'?'Spec':'Project and its specs';danger=true;
-    body='<p>Its saved versions are deleted from this Mac. This can’t be undone.</p><p>The copy on GitHub stays as it is.</p>';btn='Delete';}
+    body='<p>It’s removed from Spec Vault.</p><p>The copy on GitHub stays as it is.</p>';btn='Delete';}
   return `<div class="scrim"><div class="dlg" role="dialog" aria-modal="true"><h3>${h}</h3><p class="sub">${sub}</p>${body}
     <div class="btns"><button class="sec" data-cancel="1">Cancel</button><button class="pri ${danger?'danger':''}" data-ok="1">${btn}</button></div></div></div>`;
 }
