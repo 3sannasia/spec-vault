@@ -389,6 +389,22 @@ describe('SyncEngine', () => {
     );
   });
 
+  it('[SB-09] the follow-up rescan after adding a folder skips it once it is removed', async () => {
+    const ctx = await setup();
+    const engine = await startEngine(ctx, 50, 300);
+    const proj = path.join(await makeTmpDir(), 'proj');
+    await writeAt(proj, 'AGENTS.md', '# agents\n');
+    await engine.addRoot({ path: proj, scope: 'project', userAdded: true });
+    const { id } = (await byName(ctx.vault, 'AGENTS.md (proj)'))!;
+    await engine.removeRoot(proj);
+    await writeFile(path.join(proj, 'AGENTS.md'), '# agents v2\n');
+    await sleep(600); // past the 300 ms follow-up rescan
+    expect(await versionCount(ctx.vault, id)).toBe(1);
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(
+      true,
+    );
+  });
+
   it('[SB-10] a spec also found through another watched folder stays when one folder is removed', async () => {
     const ctx = await setup();
     const engine = await startEngine(ctx);
