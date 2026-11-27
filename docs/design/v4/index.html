@@ -81,6 +81,8 @@ button{font:inherit;color:inherit}
 .dots::after{content:'...';animation:dots 1.6s steps(1,end) infinite}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:'…'}}
+.ftxt.good{color:#3f6b2a;font-weight:600}
+.ftxt.bad{color:#a2321a;font-weight:600;text-align:center}
 .gnote{font-size:11.5px;color:var(--muted);padding:0 8px 6px 8px;line-height:1.35}
 /* backup view */
 .bhead{display:flex;align-items:center;gap:7px;min-height:30px;padding:4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#3d3b35;cursor:pointer;border-radius:6px}
@@ -161,7 +163,8 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 <div class="ctl" role="toolbar" aria-label="Mockup controls">
   <div class="grp"><b>Backup state</b>
     <button data-k="busy" data-v="1">Backing up</button>
-    <button data-k="busy" data-v="0">Backed up</button></div>
+    <button data-k="busy" data-v="0">Backed up</button>
+    <button data-k="busy" data-v="err">Failed</button></div>
   <div class="grp"><b>Window</b>
     <button data-k="width" data-v="wide">Wide</button>
     <button data-k="width" data-v="narrow">Narrowest (760 px)</button></div>
@@ -313,9 +316,11 @@ function nav(){
     <div class="tiles">${foldersTile}${backupTile}</div></div>`;
 }
 function footer(){
-  const busy=S.busy==='1';
-  return `<div class="foot">
-    ${busy?`<div aria-label="Backing up…">Backing up<span class="dots" aria-hidden="true"></span></div>`:`<div style="display:flex;gap:6px;align-items:center">Backed up to GitHub ${ico.check}</div><div style="color:var(--muted)">Just now</div>`}
+  let status;
+  if(S.busy==='1') status=`<div aria-label="Backing up…">Backing up<span class="dots" aria-hidden="true"></span></div>`;
+  else if(S.busy==='err') status=`<div class="ftxt bad">Can’t reach GitHub. Retrying in 30s.</div>`;
+  else status=`<div class="ftxt good" style="display:flex;gap:6px;align-items:center">Backed up to GitHub ${ico.check}</div><div style="color:var(--muted)">Just now</div>`;
+  return `<div class="foot">${status}
     <a href="#">GitHub settings</a>
     <button class="add">${ico.folder(13)} Add folder</button></div>`;
 }
