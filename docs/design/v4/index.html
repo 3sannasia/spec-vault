@@ -81,7 +81,7 @@ button{font:inherit;color:inherit}
 .dots::after{content:'...';animation:dots 1.6s steps(1,end) infinite}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:'…'}}
-.ftxt.good{color:#3f6b2a;font-weight:600}
+.ftxt.good{color:var(--text)}
 .ftxt.bad{color:#a2321a;font-weight:600;text-align:center}
 .gnote{font-size:11.5px;color:var(--muted);padding:0 8px 6px 8px;line-height:1.35}
 /* backup view */
