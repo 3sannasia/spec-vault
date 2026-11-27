@@ -352,12 +352,12 @@ describe('Backup view groups', () => {
     ]);
     expect(
       screen.getAllByText(
-        "New edits aren't pushed to GitHub · current copy removed on next backup",
+        "New edits aren't pushed to GitHub, and the current copy is removed on the next backup",
       ),
     ).toHaveLength(1);
     expect(screen.getByText("Couldn't back up")).toBeTruthy();
     const note = screen.getByText(
-      "New edits aren't pushed to GitHub · current copy removed on next backup",
+      "New edits aren't pushed to GitHub, and the current copy is removed on the next backup",
     );
     expect(
       screen
@@ -373,7 +373,7 @@ describe('Backup view groups', () => {
     ]);
     expect(
       screen.getAllByText(
-        "New edits aren't pushed to GitHub · current copy removed on next backup",
+        "New edits aren't pushed to GitHub, and the current copy is removed on the next backup",
       ),
     ).toHaveLength(1);
     expect(screen.queryByText(/Removing from GitHub/)).toBeNull();
