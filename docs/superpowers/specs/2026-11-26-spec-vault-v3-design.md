@@ -52,16 +52,47 @@ GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which co
 
 - **SB-16 Sidebar fits the window, in a real browser.** Given the built main page with more specs than fit, in a window 440 px tall, then the folder tree scrolls and the backup footer and Add folder are fully inside the window. This replaces the "checked by hand" part of SB-07.
 
-## Checking the running app
+## Verify: Claude tests the app end to end
 
-Before a pull request, the "(checked by hand)" scenarios the change touches are checked in the running app, as CLAUDE.md requires. These are only what a script can't judge (builder's call):
+**Where it sits.** Verify is the last part of Build in the feature loop: after the code review, before the pull request goes to the owner. It runs once per pull request, on its final state, not after every commit (owner's decision, 2026-11-26: Claude tests the app itself before anything merges to `main`).
 
-- **Splash (BRAND-01 to BRAND-04):** quit and reopen the app.
-  - The page drops into the folder while the name fades in (about 0.6 s), then about 0.3 s of crossfade into the main page.
-  - A click or key press during the drop skips the rest of it.
-  - With Reduce motion on, the splash is replaced without a fade.
-- **Packaged app:** after `npm run package`, the packaged app opens to the main page and shows the Spec Vault icon in the Dock.
-- **Status icons (LOCK-01):** when a change touches sync or locking, check how each icon looks: check, loading, ✗, lock and outline lock.
+**Why.** Before v3, a pull request could go to the owner with hand checks still open: v2 merged with "Still to check by hand: … SB-07 …" in its description. Even when done, a hand check on the developer's own data proves little. Four specs in a 720 px window never overflow the sidebar, so the footer bug couldn't show. Verify closes both gaps: the checks are always done, and always against data built to expose edge cases.
+
+**How it works.** A project skill, `/test-app`, packages the steps the 2026-11-26 test used, so each run repeats a script rather than rediscovering it (builder's call):
+
+1. **Clean build.** A fresh checkout of the branch: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run check:layout`, `npm run package`. The output is one line per command.
+2. **Fixture home, never the owner's data.** The app starts with `SPEC_VAULT_HOME`, `SPEC_VAULT_DIR` and a temporary settings folder pointing at fixtures in `test/fixtures/verify/`, and with GitHub replaced by the local test git server. The fixtures include the edge cases that hid bugs:
+   - specs for every tool, and more specs than fit;
+   - a project folder that has been deleted;
+   - stored specs from a folder that is no longer added;
+   - a locked spec and an unread spec.
+   Nothing the owner uses is read or written, and the owner's own copy of Spec Vault keeps running.
+3. **Drive the app through scripts.** The app starts on a debugging port, with background throttling off so timings are real even when the window is hidden. Scripts in `scripts/verify/` take screenshots, record the splash timeline, measure layout at 440 px tall, and run main-process checks. Each prints a short result.
+4. **Walk the list.** The agent checks a fixed smoke list on every run, plus the "(checked by hand)" scenarios the change touches. It opens a screenshot only where judgment is needed (does this match the mockup?), not to re-check what a script already measured.
+5. **Report.** The pull request description lists each scenario as pass, fail or not checked, with the reason for "not checked". Anything only the owner can see (the Dock icon, how motion feels) is listed for the owner.
+
+**Smoke list (every run):** the app launches and lists the fixture specs with no errors logged; the splash timings (about 0.6 s drop, 0.3 s fade, click and key skip, reduced motion); the sidebar at 440 px tall and with more specs than fit; the lock dialog's Cancel leaves the spec unchanged; the backup footer after a push to the test server; the packaged app opens.
+
+**Rules.**
+- A pull request doesn't go to the owner while a touched "(checked by hand)" scenario is unchecked, unless the reason is something no one can check yet (for example the GitHub App isn't registered).
+- A failing check means the code is wrong. Verify reports it and the fix goes in the code; Verify never changes the spec or what a check expects.
+- When Verify finds a bug that an automated check could have caught, the fix adds that check, so Verify doesn't have to find it twice.
+
+**When Verify finds a bug.** The agent first sorts it (builder's call):
+
+- **The change broke something, or doesn't meet its spec.** Fix it in the same pull request, test first:
+  1. Write a failing test for it. Use a unit test or a layout check where one can catch it; otherwise make it a "(checked by hand)" step with exact instructions.
+  2. Fix the code until that test passes.
+  3. Rerun the failed check and the smoke list, not the whole of Verify.
+  4. If the bug is still there after two fix attempts, stop and report it to the owner rather than keep spending on it.
+- **The spec is unclear, wrong, or doesn't cover what the app does.** Stop and ask the owner. If they change the intent, the spec changes first in a `docs:` commit, then the test, then the code.
+- **The bug was already on `main`** (like the two the 2026-11-26 test found). Don't fix it in this pull request. Record it in the current spec's Fixes or Open items, or as a follow-up task, and list it in the pull request. It blocks the merge only if this change made it worse.
+
+The pull request goes to the owner only when every check it touches passes, or the owner has agreed to what is left.
+
+**What stays the owner's.** The Dock icon, how motion looks and feels, real GitHub App sign-in (CONN-13) and real tool installs (DISC-15).
+
+**Cost.** Scripts do the repeated work; the agent reads short output and a few screenshots. One run per pull request, scoped to the change, aims at a few minutes of agent time (builder's call).
 
 ## Open items
 
