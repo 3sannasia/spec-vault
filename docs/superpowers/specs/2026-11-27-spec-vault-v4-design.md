@@ -133,6 +133,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **Spinning waiting icon** (owner's decision, 2026-11-27). The waiting icon is a clay arc that turns once about every 0.9 seconds, wherever it appears (sidebar, search page, Backup tile). When macOS's "Reduce motion" setting is on, it stays still (builder's call: Reduce motion is a choice the user made). The footer stays calm text ("Backing up…") as in v2.
 - **Lighter footer** (owner's decision, 2026-11-27, chosen from the mockup).
   - A thin line separates the footer from the folder tree.
+  - While backing up, the footer's "Backing up" adds its dots one at a time (".", "..", "...", then starts over), each step about 0.4 seconds, as many apps show work in progress (owner's decision, 2026-11-27). Space for three dots is kept, so the centered words don't shift. Screen readers hear "Backing up…" once, not each dot. With "Reduce motion" on, it shows a still "Backing up…" (builder's call).
   - The backup status is centered text with no box around it: "Backing up…", or "Backed up to GitHub" with the check mark and the last backup time below. **GitHub settings** is an underlined link under it.
   - **Add folder** is a full-width outline button, not the solid clay pill: a 1 px dashed border (#c9c4b5), 8 px corners, no fill, a folder icon before the label, 12 px text.
   - Footer states that need attention (errors, a pause, sign in again, not connected) keep their colored box from v2, so a problem still stands out (builder's call).
@@ -146,6 +147,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **SB-30 No unread marks.** Given a spec that changed since it was last opened, then its name is regular weight in the sidebar and on the search page, and nothing says "changed since you last opened it".
 - **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
 - **SB-33 Lighter footer.** Given everything backed up or backing up, then the footer's status is centered text with no box, and Add folder is a dashed outline button with a folder icon. Given an error, a pause, sign in again or not connected, then the status keeps its colored box. How it looks is also checked by hand.
+- **ANIM-02 Backing up dots.** Given changes waiting or pushing, then the footer shows "Backing up" with dots added one at a time, the words don't move, and its accessible text is "Backing up…". Given "Reduce motion" is on, then it shows a still "Backing up…". How it moves is also checked by hand.
 - **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the viewer's toolbar and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
 - **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
 

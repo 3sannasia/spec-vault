@@ -77,6 +77,10 @@ button{font:inherit;color:inherit}
 .spin{animation:spin .9s linear infinite;transform-origin:50% 50%}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.dots{display:inline-block;width:1.1em;text-align:left}
+.dots::after{content:'...';animation:dots 1.6s steps(1,end) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+@media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:'…'}}
 .gnote{font-size:11.5px;color:var(--muted);padding:0 8px 6px 8px;line-height:1.35}
 /* backup view */
 .bhead{display:flex;align-items:center;gap:7px;min-height:30px;padding:4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#3d3b35;cursor:pointer;border-radius:6px}
@@ -177,7 +181,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <li>Tiles have icons: search, folder, backup.</li>
     <li>A search box at the top of the sidebar (⌘K) replaces the Recent tile, so Folders and Backup only switch the sidebar (owner's pick, 2026-11-27). With nothing typed, the page shows Recent.</li>
     <li>The search title, a spec's title and Version history start on the same line as the first sidebar row (turn on Alignment line).</li>
-    <li>Waiting specs show a spinning icon.</li>
+    <li>Waiting specs show a spinning icon. The footer's "Backing up" adds its dots one at a time.</li>
     <li>While backing up, the Backup tile spins instead of showing a dot.</li>
     <li>Locking keeps GitHub's copy and only stops new edits. The group is called <b>Locked</b>. No semicolons in any wording.</li>
     <li>The app logo sits right of the name, in place of the orange dot (owner's pick, 2026-11-27).</li>
@@ -311,7 +315,7 @@ function nav(){
 function footer(){
   const busy=S.busy==='1';
   return `<div class="foot">
-    ${busy?`<div>Backing up…</div>`:`<div style="display:flex;gap:6px;align-items:center">Backed up to GitHub ${ico.check}</div><div style="color:var(--muted)">Just now</div>`}
+    ${busy?`<div aria-label="Backing up…">Backing up<span class="dots" aria-hidden="true"></span></div>`:`<div style="display:flex;gap:6px;align-items:center">Backed up to GitHub ${ico.check}</div><div style="color:var(--muted)">Just now</div>`}
     <a href="#">GitHub settings</a>
     <button class="add">${ico.folder(13)} Add folder</button></div>`;
 }
