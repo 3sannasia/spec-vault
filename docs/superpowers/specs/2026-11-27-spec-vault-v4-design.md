@@ -201,7 +201,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **GitHub keeps its copy** (owner's decision, 2026-11-27).
   - Nothing is committed to the library repo for this.
   - The file on GitHub stays exactly as it is, and Spec Vault stops managing it. If someone later edits it on github.com, the edit is kept like any outside file, with no pause.
-  - The generated library README keeps listing it while the file is in the repo (builder's call).
+  - The generated library README stops listing it, since Spec Vault no longer manages it. The file itself stays (builder's call: the README lists what Spec Vault manages).
 - **If the original comes back.** If the deleted file reappears in its tool later, Spec Vault finds it again at the same path, so it returns with its earlier versions in Version history (owner's decision, 2026-11-27: a consequence of keeping the history).
 
 **Scenarios: deleted**
