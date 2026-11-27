@@ -112,7 +112,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .vtitle{margin:0 0 12px;overflow-wrap:anywhere}
 .hist.over{position:absolute;top:0;right:0;bottom:0;width:var(--rw,270px);background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
 .frame.narrow{max-width:760px}
-.hist h2{height:32px;line-height:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hist h2{height:32px;line-height:32px;white-space:nowrap}
 .ver small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .viewer.nohist{grid-template-columns:minmax(0,1fr)}
 .histbtn{display:inline-flex;align-items:center;gap:6px}
@@ -432,7 +432,7 @@ app.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.histOver){S.histOver=false;render();return;}if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
 // Resizing both panels. Widths are remembered (the app keeps them across launches).
-const LIM={left:[200,420,260], right:[140,420,270]};
+const LIM={left:[200,420,260], right:[164,420,270]};
 try{const w=JSON.parse(localStorage.getItem('sv4-widths')||'{}'); if(w.lw)S.lw=w.lw; if(w.rw)S.rw=w.rw;}catch(e){}
 const saveW=()=>{try{localStorage.setItem('sv4-widths',JSON.stringify({lw:S.lw,rw:S.rw}));}catch(e){}};
 let drag=null;
