@@ -22,6 +22,7 @@ v4 covers only these (owner's decision, 2026-11-27):
    - a lock that keeps GitHub's copy
    - no semicolons in anything the user reads
    - the app logo beside the name
+   - a button to hide Version history
 
 Merging the v1 to v3 specs and the spec-drift CI check are not part of v4 (owner's decision, 2026-11-27).
 
@@ -260,6 +261,19 @@ The how was proposed by the builder. The owner approves it with this document.
 - **ONE-02 Back up all now.** Given specs waiting, when the user clicks the upload icon after "Needs backing up", then everything waiting is pushed at once.
 - **ONE-03 During a push.** Given a push is running, when the user backs up one spec that isn't in it, then that spec is pushed right after, on its own.
 - **ONE-04 Backup view groups.** Given locked, waiting, failed and backed-up specs, when the Backup view opens, then the groups are Locked, Needs backing up and Backed up · N, in that order, each hidden when empty. Backed up starts collapsed. A deleted spec appears only while it has versions waiting.
+
+### Version history panel
+
+**The user can hide it** (owner's decision, 2026-11-27). A **History** button with a clock icon sits in the viewer's title row, after Copy and Open on GitHub. It shows or hides the Version history panel on the right.
+- While the panel shows, the button looks pressed and its tooltip says "Hide version history". Otherwise the tooltip says "Show version history".
+- With the panel hidden, the spec's text takes the full width.
+- The choice applies to every spec and is remembered across launches. The panel shows by default, so new users still find the history, which is the app's core value (builder's call).
+- If an older version is open when the panel is hidden, the viewer goes back to the current version (builder's call: an older version shown without the panel that picked it would be confusing).
+
+**Scenarios: version history panel**
+
+- **VIEW-05 Hide version history.** Given the viewer, when the user clicks History, then the Version history panel hides and the button is no longer pressed. When they click it again, then the panel shows. After a restart, then the panel is as they left it. On first launch, then it shows.
+- **VIEW-06 Hiding while an older version is open.** Given an older version is shown, when the user hides the panel, then the viewer shows the current version.
 
 ### Wording: no semicolons
 

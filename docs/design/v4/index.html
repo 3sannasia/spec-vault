@@ -97,6 +97,9 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;padding-top:4px}
 .empty{color:var(--muted);font-size:13px;margin-top:16px}
 .viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px}
+.viewer.nohist{grid-template-columns:minmax(0,1fr)}
+.histbtn{display:inline-flex;align-items:center;gap:6px}
+.histbtn[aria-pressed=true]{background:var(--hover);border-color:#c9c4b5}
 .vpage{overflow:auto;padding:var(--top) 32px 32px}
 .titlerow{display:flex;align-items:flex-start;gap:16px}
 .titlerow .h1{flex:1;margin-bottom:6px}
@@ -158,13 +161,14 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <li>While backing up, the Backup tile spins instead of showing a dot.</li>
     <li>Locking keeps GitHub's copy and only stops new edits. The group is called <b>Locked</b>. No semicolons in any wording.</li>
     <li>The app logo sits right of the name, in place of the orange dot (owner's pick, 2026-11-27).</li>
+    <li>The History button in a spec's title row shows or hides Version history. Spec Vault remembers the choice.</li>
     <li>Search finds text inside specs and shows the matching line. Try "tests".</li>
     <li>In Needs backing up, a spec's upload icon backs up only that spec now. The group's icon backs up everything.</li>
   </ol>
 </div>
 
 <script>
-const S = { nav:'B', logo:'right', busy:'1', guides:'0',
+const S = { nav:'B', logo:'right', busy:'1', guides:'0', hist:true,
   sideView:'folders', page:'search', sel:null, q:'', dialog:null,
   closed:new Set(), deleted:new Set(), searchFocus:false };
 
@@ -313,17 +317,18 @@ function searchPage(){
 function viewer(){
   const s=spec(S.sel);
   const gone=s.gone, locked=s.st==='local';
-  return `<div class="viewer"><div class="vpage">
-    <div class="titlerow"><h1 class="h1">${esc(s.name)}</h1><button class="btn">Copy</button>${!locked&&!gone?'<button class="btn">Open on GitHub</button>':''}</div>
+  const histBtn=`<button class="btn histbtn" aria-pressed="${S.hist}" title="${S.hist?'Hide':'Show'} version history" data-hist="1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History</button>`;
+  return `<div class="viewer ${S.hist?'':'nohist'}"><div class="vpage">
+    <div class="titlerow"><h1 class="h1">${esc(s.name)}</h1><button class="btn">Copy</button>${!locked&&!gone?'<button class="btn">Open on GitHub</button>':''}${histBtn}</div>
     <p class="meta">${s.type} · ${s.tool}${s.project?' · '+esc(s.project):''}</p>
     ${gone?`<div class="note warn">${gone==='file'?'The original file was deleted.':'You removed this project folder.'} Every saved version is still here. Use Copy to get it back.</div>`:''}
     ${!gone?`<div class="bar"><label><input type="checkbox" ${locked?'checked':''} data-lock="${s.id}"> Always local</label>
       ${locked?'<span style="color:var(--muted)">New edits stay on this Mac. GitHub keeps the last backed-up copy.</span>':''}</div>`:''}
     <div class="doc">${esc(s.text)}</div></div>
-    <aside class="hist"><h2>Version history</h2>
+    ${S.hist?`<aside class="hist"><h2>Version history</h2>
       <div class="ver on">Current<small>${s.t}</small></div>
       <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
-      <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside></div>`;
+      <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside>`:''}</div>`;
 }
 function dialog(){
   const d=S.dialog; if(!d) return '';
@@ -361,7 +366,7 @@ document.querySelector('.ctl').addEventListener('click',e=>{const b=e.target.clo
 const app=document.getElementById('app');
 app.addEventListener('input',e=>{if(e.target.id==='mainq'||e.target.id==='sideq'){S.q=e.target.value;S.page='search';S.searchFocus=true;render();}});
 app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-open],[data-tog],[data-side],[data-page]');
+  const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-hist],[data-open],[data-tog],[data-side],[data-page]');
   if(!t) return; S.searchFocus=false;
   const d=t.dataset;
   if(d.cancel){S.dialog=null;}
@@ -379,6 +384,7 @@ app.addEventListener('click',e=>{
   else if(d.upall){e.stopPropagation();live().forEach(s=>{if(s.st==='wait')s.st='ok';});}
   else if(d.open){S.sel=d.open;S.page='viewer';}
   else if(d.tog){S.closed.has(d.tog)?S.closed.delete(d.tog):S.closed.add(d.tog);}
+  else if(d.hist){S.hist=!S.hist;}
   else if(d.side){S.sideView=d.side;}
   else if(d.page){S.page='search';S.searchFocus=true;}
   render();
