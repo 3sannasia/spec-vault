@@ -1,4 +1,12 @@
-# Spec Vault
+<p align="center">
+  <img src="assets/icon/icon.png" width="128" alt="Spec Vault icon: a coral folder with a page dropping into it">
+</p>
+
+<h1 align="center">Spec Vault</h1>
+
+<p align="center">Every version of your AI specs, saved in a vault <b>you</b> own.</p>
+
+<p align="center"><a href="https://github.com/3sannasia/spec-vault/releases"><b>Download for Mac</b></a></p>
 
 Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructions you write for AI coding tools (Claude Code, Cursor, Codex and Devin), with every version saved. It watches the tools' folders in the background, and each time a spec changes it saves a new version into a folder you own. You can browse or search every spec, see its history, highlight what changed between versions, and copy any version out. Your work stays with you even if you cancel a subscription, switch tools or delete the original file.
 
