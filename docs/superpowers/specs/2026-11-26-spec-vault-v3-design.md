@@ -69,7 +69,12 @@ GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which co
    Nothing the owner uses is read or written, and the owner's own copy of Spec Vault keeps running.
 3. **Drive the app through scripts.** The app starts on a debugging port, with background throttling off so timings are real even when the window is hidden. Scripts in `scripts/verify/` take screenshots, record the splash timeline, measure layout at 440 px tall, and run main-process checks. Each prints a short result.
 4. **Walk the list.** The agent checks a fixed smoke list on every run, plus the "(checked by hand)" scenarios the change touches. It opens a screenshot only where judgment is needed (does this match the mockup?), not to re-check what a script already measured.
-5. **Report exceptions only.** The pull request description names, on one line, the "(checked by hand)" scenario IDs that were verified. It then lists only exceptions: a scenario that couldn't be checked and why, a bug already on `main` and where it's recorded, and anything only the owner can see (the Dock icon, how motion feels). Everything else passed, since a pull request with a failing check doesn't go to the owner. Listing every pass would make the description long and bury what needs the owner's attention (owner's decision, 2026-11-26).
+5. **Report what needs the owner.** The pull request follows `.github/pull_request_template.md`:
+   - **What and why**, with a link to the spec section.
+   - **For you to check:** a GitHub task list of the steps only the owner can do (the Dock icon, how motion feels), each with exactly how.
+   - **Not checked:** anything that couldn't be checked and why, and bugs already on `main` with where they're recorded, in plain language.
+
+   Passes aren't listed and scenario IDs aren't named. Required checks show the passes, and an agent can find the touched scenarios from the diff and the spec. Listing them would bury what needs the owner's attention (owner's decision, 2026-11-26). Past pull requests show why the checklist matters: PR #8 merged with "Still to check by hand: … SB-07 …" in its prose, and unticked boxes are harder to miss.
 
 **Smoke list (every run):** the app launches and lists the fixture specs with no errors logged; the splash timings (about 0.6 s drop, 0.3 s fade, click and key skip, reduced motion); the sidebar at 440 px tall and with more specs than fit; the lock dialog's Cancel leaves the spec unchanged; the backup footer after a push to the test server; the packaged app opens.
 

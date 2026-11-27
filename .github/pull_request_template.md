@@ -1,15 +1,13 @@
 ## What and why
 
-<!-- Title: a short imperative summary, e.g. "Keep the sidebar footer in view".
-     Here: the problem and its user-visible impact, the approach, and any limits.
-     Link the spec section that describes the behavior. -->
+<!-- Title: short imperative summary. Here: the problem, what users notice, the approach, any limits, and a link to the spec section. -->
 
-## Verified
+## For you to check
 
-<!-- One line: the "(checked by hand)" scenario IDs Verify checked, e.g. "SB-07, BRAND-01".
-     Add a screenshot only where a judgment was made. Everything passed; a PR with a failing check doesn't go to the owner. -->
+<!-- Steps only you can do, each with exactly how. Tick them off before merging. Example:
+- [ ] Run `npm start` and check the Dock shows the coral folder icon
+- [ ] Quit and reopen: the page drops into the folder, then fades into the main page -->
 
-## Not checked, or for the owner
+## Not checked
 
-<!-- Exceptions only: a scenario that couldn't be checked and why, a bug already on main and where it's recorded,
-     or something only the owner can check (Dock icon, how motion feels). Usually "None". -->
+<!-- Plain language and why, e.g. "Real GitHub App sign-in: the App isn't registered yet". Usually "None". -->
