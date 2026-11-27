@@ -139,6 +139,7 @@ During development you can point the app at scratch folders instead of your real
 
 - `SPEC_VAULT_DIR`: the vault folder (default `~/SpecVault`)
 - `SPEC_VAULT_HOME`: the folder treated as your home when looking for `.claude`, `.cursor`, `.codex`, `.agents` and Devin's folders (default your home folder)
+- `SPEC_VAULT_DEVTOOLS=1`: open the developer tools with the app window (`npm start` leaves them closed)
 
 ```sh
 SPEC_VAULT_DIR=/tmp/test-vault SPEC_VAULT_HOME=/tmp/test-home npm start

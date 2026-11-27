@@ -59,7 +59,8 @@ function createWindow(): BrowserWindow {
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
     void win.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-    win.webContents.openDevTools();
+    // Developers opt in with SPEC_VAULT_DEVTOOLS=1, so `npm start` opens just the app window.
+    if (process.env.SPEC_VAULT_DEVTOOLS === '1') win.webContents.openDevTools();
   } else {
     void win.loadFile(
       path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
