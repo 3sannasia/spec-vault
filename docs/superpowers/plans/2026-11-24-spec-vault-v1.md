@@ -21,7 +21,7 @@
 - Folder access prompts happen only when the user clicks "Add folder", never during background scanning.
 - No real token, key or personal path is ever committed, including tests. Fake tokens are built at runtime in tests (for example `'ghp_' + 'FAKE'.repeat(9)`), never written as literals.
 - v1 has no editing, no Restore, no MCP configs, no GitHub push, no menu bar icon, no Grok Bot / Claude Duet.
-- Visual reference: `design/index.html` (mockup). Palette tokens: `--bg:#f0eee6; --paper:#fdfcf8; --line:#ddd9cc; --text:#2b2a27; --muted:#7a776d; --accent:#d97757; --accent-dark:#c0613f; --accent-soft:#f6e2d8; --accent-ink:#8f3f22; --add:#dce8c8; --del:#f5d6cc`. Serif: Newsreader. Where the mockup and the spec differ, follow the spec.
+- Visual reference: `docs/design/v1/index.html` (mockup). Palette tokens: `--bg:#f0eee6; --paper:#fdfcf8; --line:#ddd9cc; --text:#2b2a27; --muted:#7a776d; --accent:#d97757; --accent-dark:#c0613f; --accent-soft:#f6e2d8; --accent-ink:#8f3f22; --add:#dce8c8; --del:#f5d6cc`. Serif: Newsreader. Where the mockup and the spec differ, follow the spec.
 - Dev/test overrides: `SPEC_VAULT_DIR` (vault folder) and `SPEC_VAULT_HOME` (base for user-level tool folders). Both default to the real locations.
 
 ## Review Focus
@@ -66,7 +66,7 @@ README.md
 ### Task 1: Scaffold the Electron Forge + Vite + Preact app
 
 **Files:**
-- Create: everything the Forge `vite-typescript` template generates, at the repo root (keep `README.md` and `design/`)
+- Create: everything the Forge `vite-typescript` template generates, at the repo root (keep `README.md` and `docs/design/v1/`)
 - Create: `vitest.config.ts`, `test/helpers/tmp.ts`, `test/smoke.test.ts`
 - Modify: `package.json`, `tsconfig.json`, `vite.renderer.config.ts`, `.gitignore`
 
@@ -74,7 +74,7 @@ README.md
 - Produces: `npm test` (Vitest), `npm start` (dev app), `npm run make` (Forge make); `makeTmpDir(): Promise<string>` and `writeAt(base: string, rel: string, content: string): Promise<string>` (returns absolute path, creates parent dirs) in `test/helpers/tmp.ts`.
 
 - [ ] **Step 1: Check Forge's Vite support today.** Read the Electron Forge docs page for the Vite plugin and the `vite-typescript` template. Record in the commit message whether it is still marked experimental. If it is broken for current Electron (template fails to start), use the `webpack-typescript` template instead and build the renderer with Vite separately; the rest of the plan does not change except the config file names.
-- [ ] **Step 2: Generate the template** in a temp dir with `npx create-electron-app@latest spec-vault --template=vite-typescript` and copy its files into the repo root without overwriting `README.md` or `design/`.
+- [ ] **Step 2: Generate the template** in a temp dir with `npx create-electron-app@latest spec-vault --template=vite-typescript` and copy its files into the repo root without overwriting `README.md` or `docs/design/v1/`.
 - [ ] **Step 3: Add dependencies.** Runtime: `preact`, `isomorphic-git`, `chokidar@^4`, `@fontsource/newsreader`, `@fontsource/great-vibes`. Dev: `vitest`, `jsdom`, `@testing-library/preact`, `@preact/preset-vite`, `@electron-forge/maker-dmg`, `@electron-forge/publisher-github`. Add `@preact/preset-vite` to `vite.renderer.config.ts`; set `"jsx": "react-jsx", "jsxImportSource": "preact"` in `tsconfig.json`.
 - [ ] **Step 4: Write the smoke test** `test/smoke.test.ts`: `expect(1 + 1).toBe(2)` plus a test that `writeAt(await makeTmpDir(), 'a/b.txt', 'x')` creates a readable file containing `'x'`.
 - [ ] **Step 5: Run** `npm test`. Expected: 2 passed.
@@ -432,7 +432,7 @@ Copy and behavior (from the spec):
   - `home.test.tsx` (jsdom): rows are in newest-first order; only the unread spec has an element with `aria-label="Changed since you last opened it"`; clicking a row calls `onOpen` with its id; an empty list shows text starting with `No specs found yet.`
   - `splash.test.tsx` (jsdom, fake timers): with `done=false`, `onFinished` is not called after 2 s; after re-rendering with `done=true`, it is called once.
 - [ ] **Step 2: Run** `npx vitest run test/renderer`. Expected: FAIL.
-- [ ] **Step 3: Implement** the components and `styles.css` (palette from Global Constraints; layout from `design/index.html`). Import the fonts in `main.tsx`.
+- [ ] **Step 3: Implement** the components and `styles.css` (palette from Global Constraints; layout from `docs/design/v1/index.html`). Import the fonts in `main.tsx`.
 - [ ] **Step 4: Run.** Expected: PASS.
 - [ ] **Step 5: Manual check:** `npm start`. Expected: the cursive splash writes itself for about 1.5 s, then the home page lists your specs. Turn on System Settings → Accessibility → Display → Reduce motion and relaunch. Expected: the text appears with no animation.
 - [ ] **Step 6: Commit** `feat: splash screen, home page with unread dots, sidebar`.
