@@ -22,6 +22,7 @@ v4 covers only these (owner's decision, 2026-11-27):
    - a lock that keeps GitHub's copy
    - no semicolons in anything the user reads
    - the app logo beside the name
+   - a lighter sidebar footer
    - a slim viewer toolbar with icon buttons, and a Version history panel that can be hidden and resized
 
 Merging the v1 to v3 specs and the spec-drift CI check are not part of v4 (owner's decision, 2026-11-27).
@@ -130,6 +131,11 @@ The how was proposed by the builder. The owner approves it with this document.
   - The trash icon on a Projects folder and the x on Deleted rows sit at the same right edge.
 - **No unread marks anywhere** (owner's decision, 2026-11-27). No spec name is bold, in the sidebar or on the search page, and screen readers no longer hear "changed since you last opened it". The search page is newest first, so recent changes are already at the top, and the bold read as noise. This retires v1's unread rules (reversed, owner's decision, 2026-11-27). The builder removes the code that tracks read state (builder's call).
 - **Spinning waiting icon** (owner's decision, 2026-11-27). The waiting icon is a clay arc that turns once about every 0.9 seconds, wherever it appears (sidebar, search page, Backup tile). When macOS's "Reduce motion" setting is on, it stays still (builder's call: Reduce motion is a choice the user made). The footer stays calm text ("Backing up…") as in v2.
+- **Lighter footer** (owner's decision, 2026-11-27, chosen from the mockup).
+  - A thin line separates the footer from the folder tree.
+  - The backup status is centered text with no box around it: "Backing up…", or "Backed up to GitHub" with the check mark and the last backup time below. **GitHub settings** is an underlined link under it.
+  - **Add folder** is a full-width outline button, not the solid clay pill: a 1 px dashed border (#c9c4b5), 8 px corners, no fill, a folder icon before the label, 12 px text.
+  - Footer states that need attention (errors, a pause, sign in again, not connected) keep their colored box from v2, so a problem still stands out (builder's call).
 - **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's toolbar and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
 
 **Scenarios: sidebar**
@@ -139,6 +145,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **SB-29 Icons at the right edge.** Given the sidebar in Folders and in Backup, then every spec row's status icon, every Projects folder's trash icon and every Deleted row's x end at the scroll area's right edge (within 4 px), and a long name ends in an ellipsis before them. This is checked in a real browser (`test/layout/`).
 - **SB-30 No unread marks.** Given a spec that changed since it was last opened, then its name is regular weight in the sidebar and on the search page, and nothing says "changed since you last opened it".
 - **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
+- **SB-33 Lighter footer.** Given everything backed up or backing up, then the footer's status is centered text with no box, and Add folder is a dashed outline button with a folder icon. Given an error, a pause, sign in again or not connected, then the status keeps its colored box. How it looks is also checked by hand.
 - **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the viewer's toolbar and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
 - **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
 
