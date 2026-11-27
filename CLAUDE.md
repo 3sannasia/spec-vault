@@ -19,4 +19,5 @@ Each Design section of the spec ends with given/when/then **Scenarios**, each wi
 
 - **Test-driven, scenario first:** for a behavior change, update or add its scenario, write a test named `[ID] …` and watch it fail, then write the code. A new test for behavior that already exists is checked by briefly breaking that behavior and watching the test fail.
 - **Every scenario has a test** naming its ID; `test/specScenarios.test.ts` fails otherwise, so `npm test` checks the list. Scenarios marked "(checked by hand)" are checked by running the app.
+- **A failing test means the code is wrong.** Don't change what a test checks, skip it or loosen it to make it pass; if the scenario itself seems wrong, ask the owner and change the spec first.
 - **Before a pull request goes to the owner:** `npm test` and `npx tsc --noEmit` pass, every "(checked by hand)" scenario the change touches has been checked in the running app, and the PR description says what was checked by hand. The owner reviews work that already meets the spec.
