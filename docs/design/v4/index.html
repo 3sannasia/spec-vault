@@ -124,7 +124,9 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .ib:hover{background:var(--hover)}
 .ib[aria-pressed=true]{background:var(--hover);color:var(--accent-ink)}
 .vtitle{margin:0 0 12px;overflow-wrap:anywhere}
-.hist.over{position:absolute;top:0;right:0;bottom:0;width:var(--rw,270px);background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
+.hhead{display:flex;align-items:center;gap:8px}
+.hhead h2{flex:1;min-width:0}
+.hist.over{position:absolute;top:calc(var(--top) + 40px);right:0;bottom:0;border-top-left-radius:10px;padding-top:12px;width:var(--rw,270px);background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
 .frame.narrow{max-width:760px}
 .hist h2{height:32px;line-height:32px;white-space:nowrap}
 .ver small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -381,7 +383,7 @@ function viewer(){
       ${!locked&&!gone?`<button class="ib" title="Open on GitHub" aria-label="Open on GitHub">${I.gh}</button>`:''}
       <button class="ib" aria-pressed="${!!showHist}" title="${showHist?'Hide':'Show'} version history" aria-label="Version history" data-hist="1">${I.hist}</button>
     </div></div>`;
-  const panel=`<aside class="hist ${narrow?'over':''}"><h2>Version history</h2>
+  const panel=`<aside class="hist ${narrow?'over':''}"><div class="hhead"><h2>Version history</h2>${narrow?'<button class="ib hclose" title="Close version history" aria-label="Close version history" data-hist="1">'+ico.x+'</button>':''}</div>
       <div class="ver on">Current<small>${s.t}</small></div>
       <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
       <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside>`;
@@ -433,6 +435,7 @@ document.querySelector('.ctl').addEventListener('click',e=>{const b=e.target.clo
 const app=document.getElementById('app');
 app.addEventListener('input',e=>{if(e.target.id==='mainq'||e.target.id==='sideq'){S.q=e.target.value;S.page='search';S.searchFocus=true;render();}});
 app.addEventListener('click',e=>{
+  if(S.histOver && e.target.closest('.vpage') && !e.target.closest('[data-hist]')){S.histOver=false;render();return;}
   const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-hist],[data-copy],[data-open],[data-tog],[data-side],[data-page]');
   if(!t) return; S.searchFocus=false;
   const d=t.dataset;
