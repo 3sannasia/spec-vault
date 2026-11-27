@@ -13,6 +13,7 @@ import {
 import type {
   AddFolderResult,
   GithubState,
+  SearchHit,
   SpecSummary,
   SyncStatus,
   UpdateInfo,
@@ -21,7 +22,7 @@ import type {
 import { installUrl } from './github/config';
 import type { GithubSync } from './github/githubSync';
 import type { Settings } from './settings';
-import type { ReadState } from './state/readState';
+import { searchSpecs, type SearchItem } from './search';
 import { toSummaries } from './summaries';
 import type { SyncEngine } from './sync/syncEngine';
 import { checkForUpdate, isReleaseUrl } from './update';
@@ -32,7 +33,6 @@ export { toSummaries } from './summaries';
 export interface IpcDeps {
   /** null when the vault could not be opened (see `ready`'s vaultError) */
   vault: Vault | null;
-  readState: ReadState;
   /** null when the vault could not be opened; the engine is never started then */
   engine: SyncEngine | null;
   settings: Settings;
@@ -87,7 +87,7 @@ function handle(method: string, fn: (...args: unknown[]) => unknown): void {
 
 /** Registers the `spec-vault:<method>` channels behind window.specVault. */
 export function registerIpc(deps: IpcDeps): void {
-  const { vault, readState, engine, settings, githubSync, ready } = deps;
+  const { vault, engine, settings, githubSync, ready } = deps;
   const needSync = (): GithubSync => {
     if (!githubSync) throw new Error('GitHub backup is not available');
     return githubSync;
@@ -95,26 +95,37 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('whenReady', () => ready);
 
-  handle('listSpecs', async (): Promise<SpecSummary[]> => {
+  const summarize = async (): Promise<SpecSummary[]> => {
     if (!vault) return [];
     const specs = await vault.listSpecs();
     if (!githubSync) {
       const locked = new Set(settings.lockedSpecs);
-      return toSummaries(specs, readState, {
-        statuses: new Map(
-          specs.map((m) => [
-            m.id,
-            locked.has(m.id) ? ('local' as const) : ('none' as const),
-          ]),
-        ),
-        githubUrl: () => null,
-      });
+      return toSummaries(
+        specs,
+        {
+          statuses: new Map(
+            specs.map((m) => [
+              m.id,
+              locked.has(m.id) ? ('local' as const) : ('none' as const),
+            ]),
+          ),
+          githubUrl: () => null,
+          onGithub: () => false,
+        },
+        settings.addedFolders,
+      );
     }
-    return toSummaries(specs, readState, {
-      statuses: githubSync.syncStatusFor(specs),
-      githubUrl: (m) => githubSync.githubUrlFor(m),
-    });
-  });
+    return toSummaries(
+      specs,
+      {
+        statuses: githubSync.syncStatusFor(specs),
+        githubUrl: (m) => githubSync.githubUrlFor(m),
+        onGithub: (id) => githubSync.onGithub(id),
+      },
+      settings.addedFolders,
+    );
+  };
+  handle('listSpecs', summarize);
 
   handle('listVersions', async (id): Promise<VersionInfo[]> => {
     assertId(id);
@@ -129,9 +140,32 @@ export function registerIpc(deps: IpcDeps): void {
     return vault.readVersion(id, oid);
   });
 
-  handle('searchSpecs', async (): Promise<never> => {
-    throw new Error('not implemented');
+  // Latest versions by vault head: searching again costs nothing until something is saved.
+  let versionsCache: {
+    oid: string;
+    versions: Awaited<ReturnType<Vault['currentVersions']>>;
+  } | null = null;
+  handle('searchSpecs', async (query): Promise<SearchHit[]> => {
+    if (typeof query !== 'string' || query.length > 500)
+      throw new Error('Invalid search');
+    if (!vault) return [];
+    const oid = await vault.headOid();
+    if (versionsCache?.oid !== oid)
+      versionsCache = { oid, versions: await vault.currentVersions(oid) };
+    const { versions } = versionsCache;
+    const summaries = new Map(
+      (await summarize()).map((s) => [s.id, s] as const),
+    );
+    const items: SearchItem[] = [];
+    for (const v of versions) {
+      const summary = summaries.get(v.meta.id);
+      if (summary) items.push({ summary, content: v.content, files: v.files });
+    }
+    // Same order as the list: newest first.
+    items.sort((a, b) => (a.summary.updatedAt < b.summary.updatedAt ? 1 : -1));
+    return searchSpecs(items, query);
   });
+
   // Delete from Spec Vault (the x under Deleted): only specs whose original is gone.
   handle('deleteSpecs', async (ids): Promise<void> => {
     if (!Array.isArray(ids) || ids.length === 0)

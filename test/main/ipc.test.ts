@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const handlers = new Map<string, (...a: unknown[]) => unknown>();
@@ -46,9 +45,7 @@ vi.mock('electron', () => ({
 import { registerIpc } from '../../src/main/ipc';
 import { userRoot } from '../../src/main/sources/toolPaths';
 import { toSummaries } from '../../src/main/summaries';
-import { ReadState } from '../../src/main/state/readState';
 import type { StoredSpec } from '../../src/shared/types';
-import { makeTmpDir } from '../helpers/tmp';
 
 function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
   return {
@@ -71,51 +68,47 @@ function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
 }
 
 describe('toSummaries', () => {
-  it('sets unread from ReadState and sorts newest first', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
-    await rs.markSeen('b', 'hb');
-    await rs.markSeen('c', 'old');
+  it('sorts newest first', () => {
     const out = toSummaries(
       [
         spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
         spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
         spec('c', '2026-02-01T00:00:00.000Z', 'hc'),
       ],
-      rs,
+      undefined,
+      [],
     );
-    expect(
-      out.map((s) => [s.id, (s as unknown as { unread: boolean }).unread]),
-    ).toEqual([
-      ['b', false],
-      ['c', true],
-      ['a', true],
-    ]);
+    expect(out.map((s) => s.id)).toEqual(['b', 'c', 'a']);
   });
 
   it('fills GitHub status and link from the sync info, or none and null without it', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const input = [
       spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
       spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
     ];
     expect(
-      toSummaries(input, rs).map((s) => [s.id, s.syncStatus, s.githubUrl]),
+      toSummaries(input, undefined, []).map((s) => [
+        s.id,
+        s.syncStatus,
+        s.githubUrl,
+      ]),
     ).toEqual([
       ['b', 'none', null],
       ['a', 'none', null],
     ]);
-    const out = toSummaries(input, rs, {
-      statuses: new Map([
-        ['a', 'ok'],
-        ['b', 'local'],
-      ]),
-      githubUrl: (m) =>
-        m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null,
-    });
+    const out = toSummaries(
+      input,
+      {
+        statuses: new Map([
+          ['a', 'ok'],
+          ['b', 'local'],
+        ]),
+        githubUrl: (m) =>
+          m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null,
+        onGithub: (id) => id === 'a',
+      },
+      [],
+    );
     expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
       ['b', 'local', null],
       ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
@@ -123,29 +116,25 @@ describe('toSummaries', () => {
   });
 
   it('marks specs under the user root as user scope and others as project scope', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const home = {
       ...spec('h', '2026-01-01T00:00:00.000Z', 'hh'),
       rootPath: userRoot().path,
     };
     const proj = spec('p', '2026-02-01T00:00:00.000Z', 'hp');
-    expect(toSummaries([home, proj], rs).map((s) => [s.id, s.scope])).toEqual([
+    expect(
+      toSummaries([home, proj], undefined, []).map((s) => [s.id, s.scope]),
+    ).toEqual([
       ['p', 'project'],
       ['h', 'user'],
     ]);
   });
 
   it('does not mutate its input', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const input = [
       spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
       spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
     ];
-    toSummaries(input, rs);
+    toSummaries(input, undefined, []);
     expect(input.map((s) => s.id)).toEqual(['a', 'b']);
     expect('unread' in input[0]).toBe(false);
   });
@@ -160,9 +149,6 @@ async function setup(
 ) {
   handlers.clear();
   openExternal.mockClear();
-  const rs = await ReadState.load(
-    path.join(await makeTmpDir(), 'read-state.json'),
-  );
   const calls: string[] = [];
   const settings = {
     closedFolders: null as string[] | null,
@@ -188,12 +174,12 @@ async function setup(
     state: () => ({ kind: 'idle', repo: 'me/lib', lastPushAt: null }),
     syncStatusFor: () => new Map([[ID, 'ok']]),
     githubUrlFor: () => 'https://github.com/me/lib/blob/main/x.md',
+    onGithub: () => true,
     useToken: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
   };
   registerIpc({
     vault: vault as never,
-    readState: rs,
     engine: (opts.engine ?? null) as never,
     settings: settings as never,
     githubSync: opts.sync === false ? null : (sync as never),
@@ -339,9 +325,6 @@ describe('delete and back up one spec IPC', () => {
   async function setupDelete() {
     handlers.clear();
     sent.length = 0;
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const live = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
     const gone = {
       ...spec(GONE, '2026-01-01T00:00:00.000Z', 'g'),
@@ -362,7 +345,6 @@ describe('delete and back up one spec IPC', () => {
     };
     registerIpc({
       vault: vault as never,
-      readState: rs,
       engine: null,
       settings: settings as never,
       githubSync: sync as never,

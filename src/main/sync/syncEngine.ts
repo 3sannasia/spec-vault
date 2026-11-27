@@ -11,12 +11,10 @@ import type {
 import { discover, matchSpec } from '../sources/discover';
 import { extract, isIgnoredFolder } from '../sources/extract';
 import { isRelevantPath } from '../sources/toolPaths';
-import type { ReadState } from '../state/readState';
 import type { Vault } from '../vault/vault';
 
 export interface SyncEngineOptions {
   vault: Vault;
-  readState: ReadState;
   roots: Root[];
   debounceMs?: number;
   /** Delay of the one follow-up rescan after start() and addRoot() (closes the watcher-attach gap). */
@@ -49,7 +47,6 @@ async function isDir(p: string): Promise<boolean> {
  */
 export class SyncEngine extends EventEmitter {
   private readonly vault: Vault;
-  private readonly readState: ReadState;
   private readonly roots: Root[];
   private readonly debounceMs: number;
   private readonly rescanMs: number;
@@ -77,7 +74,6 @@ export class SyncEngine extends EventEmitter {
   constructor(opts: SyncEngineOptions) {
     super();
     this.vault = opts.vault;
-    this.readState = opts.readState;
     this.roots = [...opts.roots];
     this.debounceMs = opts.debounceMs ?? 500;
     this.rescanMs = opts.rescanMs ?? 1000;
@@ -140,12 +136,6 @@ export class SyncEngine extends EventEmitter {
     await this.enqueue(async () => {
       this.emitChanged(await this.retireUnwatchedProjects());
       await this.scan([...this.roots]);
-      if (this.vault.isNew && !this.stopped) {
-        const specs = await this.vault.listSpecs();
-        await this.readState.markAllSeen(
-          specs.map((s) => ({ id: s.id, contentHash: s.contentHash })),
-        );
-      }
     });
     if (this.stopped) return;
     if (this.state === 'starting') this.setState('watching');

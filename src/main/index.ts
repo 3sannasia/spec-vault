@@ -15,7 +15,6 @@ import { OPEN_AT_LOGIN_MENU_ID, openReleasePage, registerIpc } from './ipc';
 import { Library } from './library/library';
 import { Settings } from './settings';
 import { userRoot } from './sources/toolPaths';
-import { ReadState } from './state/readState';
 import { SyncEngine } from './sync/syncEngine';
 import { checkForUpdate } from './update';
 import { applyUserDataOverride } from './userDataOverride';
@@ -187,9 +186,6 @@ function buildMenu(): void {
 async function boot(): Promise<void> {
   const userData = app.getPath('userData');
   const settings = await Settings.load(path.join(userData, 'settings.json'));
-  const readState = await ReadState.load(
-    path.join(userData, 'read-state.json'),
-  );
 
   const vaultDir =
     process.env.SPEC_VAULT_DIR ?? path.join(os.homedir(), 'SpecVault');
@@ -213,7 +209,7 @@ async function boot(): Promise<void> {
       ),
     ];
     // Exactly one engine per opened vault.
-    engine = new SyncEngine({ vault, readState, roots });
+    engine = new SyncEngine({ vault, roots });
     githubSync = await startGithubSync(vault, settings, userData);
     engine.on('specs-changed', () => githubSync?.notifyVaultChanged());
     const done = { vaultError: null };
@@ -225,7 +221,7 @@ async function boot(): Promise<void> {
     ready = Promise.resolve({ vaultError });
   }
 
-  registerIpc({ vault, readState, engine, settings, githubSync, ready });
+  registerIpc({ vault, engine, settings, githubSync, ready });
   buildMenu();
   booted = true;
   showWindow();

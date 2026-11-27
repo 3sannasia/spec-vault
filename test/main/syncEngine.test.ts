@@ -8,7 +8,6 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ReadState } from '../../src/main/state/readState';
 import { SyncEngine } from '../../src/main/sync/syncEngine';
 import { Vault } from '../../src/main/vault/vault';
 import type { Root, StoredSpec } from '../../src/shared/types';
@@ -37,22 +36,17 @@ afterEach(async () => {
 interface Ctx {
   home: string;
   vaultDir: string;
-  stateFile: string;
   vault: Vault;
-  readState: ReadState;
   roots: Root[];
 }
 
 async function setup(): Promise<Ctx> {
   const home = await makeTmpDir();
   const vaultDir = path.join(await makeTmpDir(), 'vault');
-  const stateFile = path.join(await makeTmpDir(), 'read-state.json');
   return {
     home,
     vaultDir,
-    stateFile,
     vault: await Vault.open(vaultDir),
-    readState: await ReadState.load(stateFile),
     roots: [{ path: home, scope: 'user', userAdded: false }],
   };
 }
@@ -64,7 +58,6 @@ async function startEngine(
 ): Promise<SyncEngine> {
   const engine = new SyncEngine({
     vault: ctx.vault,
-    readState: ctx.readState,
     roots: ctx.roots,
     debounceMs,
     rescanMs,
@@ -106,7 +99,7 @@ const hooksJson = (token: string, cmd = 'echo hi') =>
   );
 
 describe('SyncEngine', () => {
-  it('first scan saves version 1 and marks everything seen', async () => {
+  it('first scan saves version 1', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     await writeAt(ctx.home, skill('beta'), '# beta\n');
@@ -115,7 +108,6 @@ describe('SyncEngine', () => {
     expect(specs).toHaveLength(2);
     for (const s of specs) {
       expect(await versionCount(ctx.vault, s.id)).toBe(1);
-      expect(ctx.readState.isUnread(s.id, s.contentHash)).toBe(false);
     }
     expect(engine.status().state).toBe('watching');
     expect(engine.status().problems).toEqual([]);
@@ -139,8 +131,6 @@ describe('SyncEngine', () => {
       '# alpha v2\n',
     );
     await waitFor(() => changed.some((ids) => ids.includes(before.id)));
-    const after = (await byName(ctx.vault, 'alpha'))!;
-    expect(ctx.readState.isUnread(after.id, after.contentHash)).toBe(true);
   });
 
   it("editing a skill's supporting file saves a new version", async () => {
@@ -198,7 +188,7 @@ describe('SyncEngine', () => {
     );
   });
 
-  it('a new skill appears unread', async () => {
+  it('a new skill gets its first version', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     await startWatching(ctx);
@@ -207,9 +197,6 @@ describe('SyncEngine', () => {
     await waitFor(async () => (await byName(ctx.vault, 'gamma')) !== undefined);
     const gamma = (await byName(ctx.vault, 'gamma'))!;
     expect(await versionCount(ctx.vault, gamma.id)).toBe(1);
-    expect(ctx.readState.isUnread(gamma.id, gamma.contentHash)).toBe(true);
-    const alpha = (await byName(ctx.vault, 'alpha'))!;
-    expect(ctx.readState.isUnread(alpha.id, alpha.contentHash)).toBe(false);
   });
 
   it('half-written settings.json makes no version', async () => {
@@ -297,8 +284,6 @@ describe('SyncEngine', () => {
     expect(vault.isNew).toBe(false);
     await startEngine({ ...ctx, vault });
     expect(await versionCount(vault, id)).toBe(2);
-    const spec = (await byName(vault, 'alpha'))!;
-    expect(ctx.readState.isUnread(id, spec.contentHash)).toBe(true);
   });
 
   it('an unreachable added folder is not marked removed', async () => {
@@ -460,7 +445,6 @@ describe('SyncEngine', () => {
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     const engine = new SyncEngine({
       vault: ctx.vault,
-      readState: ctx.readState,
       roots: ctx.roots,
       debounceMs: 50,
     });
@@ -501,7 +485,6 @@ describe('SyncEngine', () => {
     const statuses: string[][] = [];
     const engine = new SyncEngine({
       vault: ctx.vault,
-      readState: ctx.readState,
       roots: ctx.roots,
       debounceMs: 50,
     });
@@ -659,7 +642,6 @@ describe('SyncEngine', () => {
     const ctx = await setup();
     const engine = new SyncEngine({
       vault: ctx.vault,
-      readState: ctx.readState,
       roots: ctx.roots,
     });
     const ignored = (p: string) =>
@@ -774,7 +756,6 @@ describe('SyncEngine', () => {
     ): Promise<string[]> => {
       const engine = new SyncEngine({
         vault: ctx.vault,
-        readState: ctx.readState,
         roots,
         debounceMs: 50,
       });

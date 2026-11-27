@@ -269,6 +269,11 @@ export class GithubSync extends EventEmitter {
     return statusesFor(specs, this.view());
   }
 
+  /** A copy of this spec is in the last pushed library; false when not connected. */
+  onGithub(id: string): boolean {
+    return this.connected() && this.entries.has(id);
+  }
+
   githubUrlFor(meta: StoredSpec): string | null {
     const g = this.settings.github;
     if (!g || !this.connected() || this.lockedSet().has(meta.id)) return null;
