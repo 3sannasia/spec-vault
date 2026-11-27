@@ -123,6 +123,7 @@ export class SyncEngine extends EventEmitter {
     if (this.stopped) return;
 
     await this.enqueue(async () => {
+      this.emitChanged(await this.retireUnwatchedProjects());
       await this.scan([...this.roots]);
       if (this.vault.isNew && !this.stopped) {
         const specs = await this.vault.listSpecs();
@@ -183,6 +184,39 @@ export class SyncEngine extends EventEmitter {
       this.emitChanged(changed);
     });
     this.emitStatus();
+  }
+
+  /**
+   * On start, moves specs of project folders that are no longer added to "No longer in use"
+   * (history kept). A spec still reachable through an added folder, or whose folder is added
+   * but unreachable, is kept. Returns the IDs it moved.
+   */
+  private async retireUnwatchedProjects(): Promise<string[]> {
+    const trim = (p: string) => p.replace(/\/+$/, '');
+    // A spec's scope isn't stored: it is "user" when found under the user's own root.
+    const spots = async (scope: Root['scope']) => {
+      const set = new Set<string>();
+      for (const r of this.roots.filter((x) => x.scope === scope)) {
+        set.add(trim(r.path));
+        set.add(trim(await fs.realpath(r.path).catch(() => r.path)));
+      }
+      return set;
+    };
+    const added = await spots('project');
+    const userRoots = await spots('user');
+    const realRoots = await Promise.all(
+      this.roots.map(async (r) => ({ ...r, path: await fs.realpath(r.path).catch(() => r.path) })),
+    );
+    const retired: string[] = [];
+    for (const s of await this.vault.listSpecs()) {
+      const rootPath = trim(s.rootPath);
+      if (userRoots.has(rootPath) || s.sourceRemoved || added.has(rootPath)) continue;
+      const again = (await matchSpec(this.roots, s.resolvedPath)) ?? (await matchSpec(realRoots, s.resolvedPath));
+      if (again && again.id === s.id) continue;
+      await this.vault.setSourceRemoved(s.id, true, this.now());
+      retired.push(s.id);
+    }
+    return retired;
   }
 
   async stop(): Promise<void> {

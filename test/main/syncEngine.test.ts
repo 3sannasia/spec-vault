@@ -569,4 +569,79 @@ describe('SyncEngine', () => {
     await sleep(200);
     expect(await snapshot(ctx.home)).toEqual(before);
   });
+
+  describe('[SB-24] project folders that are no longer added', () => {
+    const proj = (path0: string): Root => ({ path: path0, scope: 'project', userAdded: true });
+    const restart = async (ctx: Ctx, roots: Root[]) => {
+      const next = { ...ctx, roots };
+      return startEngine(next);
+    };
+
+    it('[SB-24] specs of a project folder that is no longer added move to No longer in use on start', async () => {
+      const ctx = await setup();
+      const a = path.join(await makeTmpDir(), 'a');
+      await writeAt(a, 'AGENTS.md', '# agents\n');
+      ctx.roots.push(proj(a));
+      const first = await startEngine(ctx);
+      const { id } = (await byName(ctx.vault, 'AGENTS.md (a)'))!;
+      await first.stop();
+
+      await restart(ctx, [ctx.roots[0]]);
+      expect((await byName(ctx.vault, 'AGENTS.md (a)'))!.sourceRemoved).toBe(true);
+      expect(await versionCount(ctx.vault, id)).toBe(1);
+      expect(await readFile(path.join(a, 'AGENTS.md'), 'utf8')).toBe('# agents\n');
+    });
+
+    it('[SB-24] a spec also reachable through an added folder is not retired', async () => {
+      const ctx = await setup();
+      // Nesting alone doesn't make a spec reachable (a folder only finds its own tool paths), so
+      // reach it the way SB-10 does: A links to a file that B holds.
+      const a = path.join(await makeTmpDir(), 'a');
+      const b = path.join(await makeTmpDir(), 'b');
+      const real = await writeAt(b, 'AGENTS.md', '# shared\n');
+      await mkdir(a, { recursive: true });
+      await symlink(real, path.join(a, 'AGENTS.md'));
+      ctx.roots.push(proj(a));
+      const first = await startEngine(ctx);
+      const stored = (await ctx.vault.listSpecs()).find((s) => s.rootPath === a)!;
+      expect(stored).toBeDefined();
+      await first.stop();
+
+      await restart(ctx, [ctx.roots[0], proj(b)]);
+      expect((await ctx.vault.listSpecs()).find((s) => s.id === stored.id)!.sourceRemoved).toBe(false);
+    });
+
+    it('[SB-24] an added folder given through a symlink or with a trailing slash is not retired', async () => {
+      const ctx = await setup();
+      const a = path.join(await makeTmpDir(), 'a');
+      await writeAt(a, 'AGENTS.md', '# agents\n');
+      ctx.roots.push(proj(a));
+      const first = await startEngine(ctx);
+      const { id } = (await byName(ctx.vault, 'AGENTS.md (a)'))!;
+      await first.stop();
+
+      const link = path.join(await makeTmpDir(), 'link');
+      await symlink(a, link);
+      const viaLink = await restart(ctx, [ctx.roots[0], proj(link)]);
+      expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
+      await viaLink.stop();
+
+      await restart(ctx, [ctx.roots[0], proj(a + '/')]);
+      expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
+    });
+
+    it('[SB-24] an added folder that is unreachable keeps its specs', async () => {
+      const ctx = await setup();
+      const a = path.join(await makeTmpDir(), 'a');
+      await writeAt(a, 'AGENTS.md', '# agents\n');
+      ctx.roots.push(proj(a));
+      const first = await startEngine(ctx);
+      const { id } = (await byName(ctx.vault, 'AGENTS.md (a)'))!;
+      await first.stop();
+
+      await rm(a, { recursive: true, force: true });
+      await restart(ctx, [ctx.roots[0], proj(a)]);
+      expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
+    });
+  });
 });
