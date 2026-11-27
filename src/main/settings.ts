@@ -18,6 +18,8 @@ interface SettingsData {
   lockedSpecs: string[];
   /** Specs unlocked since the last push: their latest version goes up as one commit. */
   unlockedSpecs: string[];
+  /** spec id → vault oid its versions were pushed up to by a one-spec backup (ahead of lastPushedVaultOid). */
+  aheadSpecs: Record<string, string>;
   closedFolders: string[] | null;
   github: GithubSettings | null;
   sidebarWidth: number;
@@ -31,6 +33,13 @@ function strings(v: unknown): string[] | null {
   return Array.isArray(v)
     ? v.filter((x): x is string => typeof x === 'string')
     : null;
+}
+
+function stringMap(v: unknown): Record<string, string> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(v)) if (typeof x === 'string') out[k] = x;
+  return out;
 }
 
 function nullableString(v: unknown): string | null {
@@ -68,6 +77,7 @@ function defaults(): SettingsData {
     macId: randomUUID(),
     lockedSpecs: [],
     unlockedSpecs: [],
+    aheadSpecs: {},
     closedFolders: null,
     github: null,
     sidebarWidth: DEFAULT_WIDTH,
@@ -87,6 +97,7 @@ function parse(raw: string): SettingsData {
         typeof d.macId === 'string' && d.macId !== '' ? d.macId : base.macId,
       lockedSpecs: strings(d.lockedSpecs) ?? [],
       unlockedSpecs: strings(d.unlockedSpecs) ?? [],
+      aheadSpecs: stringMap(d.aheadSpecs),
       closedFolders: strings(d.closedFolders),
       github: parseGithub(d.github),
       sidebarWidth:
@@ -150,6 +161,10 @@ export class Settings {
     return [...this.data.unlockedSpecs];
   }
 
+  get aheadSpecs(): Record<string, string> {
+    return { ...this.data.aheadSpecs };
+  }
+
   /** `null` means the open/closed state was never set; the caller applies its default. */
   get closedFolders(): string[] | null {
     return this.data.closedFolders === null
@@ -202,6 +217,38 @@ export class Settings {
     return this.change((d) =>
       d.unlockedSpecs.some((x) => gone.has(x))
         ? { ...d, unlockedSpecs: d.unlockedSpecs.filter((x) => !gone.has(x)) }
+        : null,
+    );
+  }
+
+  /** A one-spec backup pushed this spec's versions up to vault oid `oid`. */
+  setAhead(id: string, oid: string): Promise<void> {
+    return this.change((d) =>
+      d.aheadSpecs[id] === oid
+        ? null
+        : { ...d, aheadSpecs: { ...d.aheadSpecs, [id]: oid } },
+    );
+  }
+
+  /** A full backup caught up with these specs' one-spec backups. */
+  clearAhead(ids: string[]): Promise<void> {
+    return this.change((d) => {
+      if (!ids.some((id) => id in d.aheadSpecs)) return null;
+      const aheadSpecs = { ...d.aheadSpecs };
+      for (const id of ids) delete aheadSpecs[id];
+      return { ...d, aheadSpecs };
+    });
+  }
+
+  /** The spec was deleted from Spec Vault: its lock setting is forgotten. */
+  forgetSpec(id: string): Promise<void> {
+    return this.change((d) =>
+      d.lockedSpecs.includes(id) || d.unlockedSpecs.includes(id)
+        ? {
+            ...d,
+            lockedSpecs: d.lockedSpecs.filter((x) => x !== id),
+            unlockedSpecs: d.unlockedSpecs.filter((x) => x !== id),
+          }
         : null,
     );
   }

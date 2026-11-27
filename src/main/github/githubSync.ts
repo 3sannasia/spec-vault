@@ -14,6 +14,8 @@ import { adopt, checkRepo, type RepoCheck, REFUSAL_COPY } from './connector';
 import {
   CycleCancelledError,
   entriesAt,
+  type PushAttempt,
+  pushedAhead,
   RepoMissingError,
   runCycle,
   withTimeout,
@@ -120,7 +122,7 @@ export class GithubSync extends EventEmitter {
   private uploading = false;
   private stopped = false;
   private conflictOid: string | null = null;
-  private attempt: { remote: string; vault: string } | null = null;
+  private attempt: PushAttempt | null = null;
 
   /** Specs with vault versions after lastPushedVaultOid. */
   private changedIds = new Set<string>();
@@ -289,7 +291,11 @@ export class GithubSync extends EventEmitter {
     } catch {
       changes = await this.vault.changesSince(null);
     }
-    this.changedIds = new Set(changes.map((c) => c.meta.id));
+    // Versions a one-spec backup already sent aren't waiting.
+    const already = await pushedAhead(this.vault, this.settings.aheadSpecs);
+    this.changedIds = new Set(
+      changes.filter((c) => !already(c)).map((c) => c.meta.id),
+    );
     this.specIds = (await this.vault.listSpecs()).map((s) => s.id);
     this.entries = await entriesAt(
       this.library.directory,
@@ -438,18 +444,32 @@ export class GithubSync extends EventEmitter {
     return this.runPush();
   }
 
+  /**
+   * Backs up one spec right away, in a push of its own after any running one. The other waiting
+   * specs keep their batch timer. While paused or failing it does what pushNow does.
+   */
+  pushSpec(id: string): Promise<void> {
+    if (!this.connected() || this.lockedSet().has(id)) return Promise.resolve();
+    return this.enqueue(() => this.cycle(new Set([id])));
+  }
+
   private runPush(): Promise<void> {
     return this.enqueue(() => this.cycle());
   }
 
   // --- the push cycle ----------------------------------------------------------------------
 
-  private async cycle(): Promise<void> {
+  private async cycle(onlyIds: Set<string> | null = null): Promise<void> {
     const token = this.token;
     const g = this.settings.github;
     if (!token || !g) return;
     const session = this.session;
-    this.clearTimers();
+    const before = this.syncState;
+    let only = onlyIds;
+    if (only && (before?.kind === 'error' || before?.kind === 'paused'))
+      only = null; // the same as Back up all now in that state
+    if (only && [...only].every((id) => this.lockedSet().has(id))) return;
+    if (!only) this.clearTimers();
     this.refreshFailing = false;
     const kind = this.uploading ? 'uploading' : 'pushing';
     this.setSyncState({ kind, repo: g.repo, lastPushAt: g.lastPushAt });
@@ -469,9 +489,10 @@ export class GithubSync extends EventEmitter {
       pushedUnlocked: (ids: Set<string>) => this.settings.clearUnlocked(ids),
       alive: () => this.session === session,
       attempt: () => this.attempt,
-      setAttempt: (a: { remote: string; vault: string } | null) => {
+      setAttempt: (a: PushAttempt | null) => {
         this.attempt = a;
       },
+      only,
     };
     let outcome;
     try {
@@ -490,6 +511,7 @@ export class GithubSync extends EventEmitter {
       }
     } catch (e) {
       if (session !== this.session) return;
+      this.clearTimers(); // the retry schedule covers everything waiting
       await this.refresh().catch(() => undefined);
       this.fail(e);
       return;
@@ -497,6 +519,7 @@ export class GithubSync extends EventEmitter {
     if (session !== this.session) return;
     await this.refresh().catch(() => undefined);
     if (outcome.kind === 'paused') {
+      this.clearTimers();
       this.conflictOid =
         outcome.reason === 'conflict' ? outcome.fetchedOid : null;
       this.setSyncState({
@@ -515,11 +538,16 @@ export class GithubSync extends EventEmitter {
     this.retryIndex = 0;
     this.uploading = false;
     this.conflictOid = null;
-    this.setSyncState({
-      kind: 'idle',
-      repo: g.repo,
-      lastPushAt: this.lastPushAt(),
-    });
+    if (only && before?.kind === 'waiting' && this.batchTimer) {
+      // The batch carries on with its original timer.
+      this.setSyncState({ ...before, lastPushAt: this.lastPushAt() });
+    } else {
+      this.setSyncState({
+        kind: 'idle',
+        repo: g.repo,
+        lastPushAt: this.lastPushAt(),
+      });
+    }
     this.maybeBatch(this.now());
   }
 

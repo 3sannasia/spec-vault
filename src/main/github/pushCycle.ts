@@ -95,8 +95,36 @@ export interface CycleDeps {
   /** False once the connection was dropped. */
   alive(): boolean;
   /** The last push started but not confirmed (it may have landed). */
-  attempt(): { remote: string; vault: string } | null;
-  setAttempt(a: { remote: string; vault: string } | null): void;
+  attempt(): PushAttempt | null;
+  setAttempt(a: PushAttempt | null): void;
+  /** A one-spec backup: only these specs' versions go up, the others keep waiting. */
+  only: Set<string> | null;
+}
+
+/** A push in flight. `only` is set for a one-spec backup, which leaves the vault bookmark alone. */
+export interface PushAttempt {
+  remote: string;
+  vault: string;
+  only?: string[];
+}
+
+/**
+ * Tells which vault versions a one-spec backup already pushed (at or before the spec's ahead oid,
+ * by position in the vault history), so no later push sends them again.
+ */
+export async function pushedAhead(
+  vault: Vault,
+  ahead: Record<string, string>,
+): Promise<(c: VaultChange) => boolean> {
+  if (Object.keys(ahead).length === 0) return () => false;
+  const order = await vault.commitOrder();
+  return (c) => {
+    const a = ahead[c.meta.id];
+    if (a === undefined) return false;
+    const pa = order.get(a);
+    const pc = order.get(c.oid);
+    return pa !== undefined && pc !== undefined && pc <= pa;
+  };
 }
 
 async function readAt(
@@ -216,10 +244,15 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
         .isDescendent({ fs, dir, oid: fetched, ancestor: a.remote, depth: -1 })
         .catch(() => false)))
   ) {
-    await settings.updateGithub({
-      lastPushedRemoteOid: a.remote,
-      lastPushedVaultOid: a.vault,
-    });
+    if (a.only) {
+      await settings.updateGithub({ lastPushedRemoteOid: a.remote });
+      for (const id of a.only) await settings.setAhead(id, a.vault);
+    } else {
+      await settings.updateGithub({
+        lastPushedRemoteOid: a.remote,
+        lastPushedVaultOid: a.vault,
+      });
+    }
   }
   d.setAttempt(null);
   const g = settings.github as GithubSettings;
@@ -265,7 +298,9 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
           new Set([
             ...d.locked(),
             ...d.unlocked(),
-            ...Object.keys(fetchedMarker.paths).filter((id) => !present.has(id)),
+            ...Object.keys(fetchedMarker.paths).filter(
+              (id) => !present.has(id),
+            ),
           ]),
         )
       : new Set(['README.md', LIBRARY_MARKER]);
@@ -303,13 +338,31 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
     const head = await vault.headOid();
     const current = await vault.currentVersions(head);
     const present = new Set(current.map((c) => c.meta.id));
+    const only = d.only
+      ? new Set([...d.only].filter((id) => !locked.has(id) && present.has(id)))
+      : null;
+    const ahead = settings.aheadSpecs;
+    const already = await pushedAhead(vault, ahead);
     for (const c of await changesUpTo(vault, vaultBase, head)) {
       // Locked and deleted specs' versions never go up; an unlocked spec's go up as its latest only.
+      // Versions a one-spec backup already sent are not sent again.
       const id = c.meta.id;
-      if (!locked.has(id) && !unlocked.has(id) && present.has(id))
+      if (only && !only.has(id)) continue;
+      if (
+        !locked.has(id) &&
+        !unlocked.has(id) &&
+        present.has(id) &&
+        !already(c)
+      )
         await library.apply(c, marker);
     }
-    await library.reconcile(current, locked, marker, d.now());
+    await library.reconcile(
+      current,
+      locked,
+      marker,
+      d.now(),
+      only ? { only } : {},
+    );
     const libHead = await library.head();
     const clean = await freeOfLocked(dir, fetched, libHead, d.locked());
     if (!d.alive()) throw new CycleCancelledError('disconnected');
@@ -317,15 +370,37 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
     if (clean && epoch === d.lockEpoch()) {
       const pushed = libHead !== null && libHead !== fetched;
       if (pushed) {
-        d.setAttempt({ remote: libHead, vault: head });
+        d.setAttempt({
+          remote: libHead,
+          vault: head,
+          ...(only ? { only: [...only] } : {}),
+        });
         await withTimeout(pushRemote(dir, g.cloneUrl, d.token), d.timeoutMs);
         d.setAttempt(null);
+      }
+      const lastPush = pushed ? { lastPushAt: d.now().toISOString() } : {};
+      if (only) {
+        // The other specs keep waiting: the vault bookmark stays, and these specs are marked ahead.
+        await settings.updateGithub({
+          lastPushedRemoteOid: libHead ?? fetched,
+          ...lastPush,
+        });
+        for (const id of only) await settings.setAhead(id, head);
+        await d.pushedUnlocked(
+          new Set([...unlocked].filter((id) => only.has(id))),
+        );
+        return { kind: 'done' };
       }
       await settings.updateGithub({
         lastPushedVaultOid: head,
         lastPushedRemoteOid: libHead ?? fetched,
-        ...(pushed ? { lastPushAt: d.now().toISOString() } : {}),
+        ...lastPush,
       });
+      const order = await vault.commitOrder();
+      const at = order.get(head) ?? -1;
+      await settings.clearAhead(
+        Object.keys(ahead).filter((id) => (order.get(ahead[id]) ?? -1) <= at),
+      );
       await d.pushedUnlocked(unlocked);
       return { kind: 'done' };
     }

@@ -112,6 +112,35 @@ describe('Settings', () => {
     expect((await Settings.load(f)).unlockedSpecs).toEqual([]);
   });
 
+  it('aheadSpecs: missing is {}, setAhead and clearAhead persist', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.aheadSpecs).toEqual({});
+    await s.setAhead('a', 'o1');
+    await s.setAhead('b', 'o2');
+    await s.setAhead('a', 'o3');
+    expect((await Settings.load(f)).aheadSpecs).toEqual({ a: 'o3', b: 'o2' });
+    await s.clearAhead(['a', 'zzz']);
+    expect((await Settings.load(f)).aheadSpecs).toEqual({ b: 'o2' });
+    await writeFile(f, JSON.stringify({ aheadSpecs: ['x'] }));
+    expect((await Settings.load(f)).aheadSpecs).toEqual({});
+    await writeFile(f, JSON.stringify({ aheadSpecs: { a: 1, b: 'o' } }));
+    expect((await Settings.load(f)).aheadSpecs).toEqual({ b: 'o' });
+  });
+
+  it('[DEL-03] forgetSpec forgets a lock and an unlock', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setLocked('a', true);
+    await s.setLocked('b', true);
+    await s.setLocked('b', false);
+    await s.forgetSpec('a');
+    await s.forgetSpec('b');
+    const again = await Settings.load(f);
+    expect(again.lockedSpecs).toEqual([]);
+    expect(again.unlockedSpecs).toEqual([]);
+  });
+
   it('closedFolders is null until first set', async () => {
     const f = await file();
     const s = await Settings.load(f);

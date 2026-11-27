@@ -499,6 +499,52 @@ describe('Vault', () => {
       expect(await vault.currentVersions()).toEqual([]);
     });
 
+    it("[DEL-03] deleteSpec removes the spec's files in one commit and listSpecs no longer has it", async () => {
+      const { dir, vault, a, b } = await seeded();
+      const before = await vault.headOid();
+      await vault.deleteSpec(a.id, at(5));
+      const commits = await log(dir);
+      expect(commits[1].oid).toBe(before);
+      expect(commits[0].commit.message).toBe(
+        `Deleted from Spec Vault\n\nspec: ${a.id}\n`,
+      );
+      expect(commits[0].commit.committer.timestamp).toBe(
+        at(5).getTime() / 1000,
+      );
+      const files = await filesAt(dir, commits[0].oid);
+      expect(files.filter((f) => f.startsWith(`specs/${a.id}/`))).toEqual([]);
+      expect(files.some((f) => f.startsWith(`specs/${b.id}/`))).toBe(true);
+      expect(existsSync(path.join(dir, 'specs', a.id))).toBe(false);
+      expect((await vault.listSpecs()).map((s) => s.id)).toEqual([b.id]);
+      expect(await vault.listVersions(a.id)).toEqual([]);
+      expect(await vault.changesSince(before)).toEqual([]);
+      expect((await vault.changesSince(null)).map((c) => c.content)).toEqual([
+        'a1',
+        'b1',
+        'a2',
+      ]);
+      expect((await vault.currentVersions()).map((c) => c.meta.id)).toEqual([
+        b.id,
+      ]);
+      await vault.deleteSpec(a.id, at(6)); // already gone: no commit
+      expect((await log(dir))[0].oid).toBe(commits[0].oid);
+    });
+
+    it('[DEL-06] saving the same id after a delete shows the earlier versions and the new one', async () => {
+      const { vault, a } = await seeded();
+      await vault.deleteSpec(a.id, at(5));
+      await vault.save({ spec: a, content: 'a3', at: at(6) });
+      const v = await vault.listVersions(a.id);
+      expect(v.map((x) => x.label)).toEqual([
+        'Added from Claude Code',
+        'Updated in Claude Code',
+        'Added from Claude Code',
+      ]);
+      expect(await vault.readVersion(a.id, v[0].oid)).toBe('a3');
+      expect(await vault.readVersion(a.id, v[2].oid)).toBe('a1');
+      expect((await vault.listSpecs()).map((s) => s.id)).toContain(a.id);
+    });
+
     it('unknown oid throws', async () => {
       const { vault } = await seeded();
       const oid = 'a'.repeat(40);

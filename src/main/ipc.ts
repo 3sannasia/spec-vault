@@ -132,11 +132,28 @@ export function registerIpc(deps: IpcDeps): void {
   handle('searchSpecs', async (): Promise<never> => {
     throw new Error('not implemented');
   });
-  handle('deleteSpecs', async (): Promise<never> => {
-    throw new Error('not implemented');
+  // Delete from Spec Vault (the x under Deleted): only specs whose original is gone.
+  handle('deleteSpecs', async (ids): Promise<void> => {
+    if (!Array.isArray(ids) || ids.length === 0)
+      throw new Error('Invalid spec ids');
+    for (const id of ids) assertId(id);
+    if (!vault) throw new Error('Not a deleted spec');
+    const byId = new Map((await vault.listSpecs()).map((s) => [s.id, s]));
+    for (const id of ids as string[])
+      if (!byId.get(id)?.sourceRemoved) throw new Error('Not a deleted spec');
+    try {
+      for (const id of new Set(ids as string[])) {
+        await vault.deleteSpec(id, new Date());
+        await settings.forgetSpec(id);
+      }
+    } finally {
+      githubSync?.notifyVaultChanged();
+      broadcast('spec-vault:specs-changed');
+    }
   });
-  handle('pushSpec', async (): Promise<never> => {
-    throw new Error('not implemented');
+  handle('pushSpec', async (id): Promise<void> => {
+    assertId(id);
+    await needSync().pushSpec(id);
   });
   handle('getHistoryPanel', async (): Promise<never> => {
     throw new Error('not implemented');

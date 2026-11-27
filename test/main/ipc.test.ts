@@ -334,6 +334,73 @@ describe('GitHub IPC', () => {
   });
 });
 
+describe('delete and back up one spec IPC', () => {
+  const GONE = 'fedcba9876543210';
+  async function setupDelete() {
+    handlers.clear();
+    sent.length = 0;
+    const rs = await ReadState.load(
+      path.join(await makeTmpDir(), 'read-state.json'),
+    );
+    const live = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
+    const gone = {
+      ...spec(GONE, '2026-01-01T00:00:00.000Z', 'g'),
+      sourceRemoved: true,
+    };
+    const vault = {
+      listSpecs: vi.fn(async () => [live, gone]),
+      deleteSpec: vi.fn(async () => undefined),
+    };
+    const settings = {
+      lockedSpecs: [] as string[],
+      forgetSpec: vi.fn(async () => undefined),
+    };
+    const sync = {
+      on: vi.fn(),
+      notifyVaultChanged: vi.fn(),
+      pushSpec: vi.fn(async () => undefined),
+    };
+    registerIpc({
+      vault: vault as never,
+      readState: rs,
+      engine: null,
+      settings: settings as never,
+      githubSync: sync as never,
+      ready: Promise.resolve({ vaultError: null }),
+    });
+    return { vault, settings, sync };
+  }
+
+  it("[DEL-03] deleteSpecs refuses a spec that isn't deleted", async () => {
+    const { vault, settings, sync } = await setupDelete();
+    await expect(call('deleteSpecs', [ID])).rejects.toThrow(
+      'Not a deleted spec',
+    );
+    await expect(call('deleteSpecs', [GONE, ID])).rejects.toThrow(
+      'Not a deleted spec',
+    );
+    await expect(call('deleteSpecs', ['aaaaaaaaaaaaaaaa'])).rejects.toThrow(
+      'Not a deleted spec',
+    );
+    await expect(call('deleteSpecs', 'x')).rejects.toThrow();
+    await expect(call('deleteSpecs', ['bad'])).rejects.toThrow();
+    expect(vault.deleteSpec).not.toHaveBeenCalled();
+
+    await call('deleteSpecs', [GONE]);
+    expect(vault.deleteSpec).toHaveBeenCalledWith(GONE, expect.any(Date));
+    expect(settings.forgetSpec).toHaveBeenCalledWith(GONE);
+    expect(sync.notifyVaultChanged).toHaveBeenCalled();
+    expect(sent).toContain('spec-vault:specs-changed');
+  });
+
+  it('pushSpec checks the id and goes through GithubSync', async () => {
+    const { sync } = await setupDelete();
+    await expect(call('pushSpec', 'bad')).rejects.toThrow();
+    await call('pushSpec', ID);
+    expect(sync.pushSpec).toHaveBeenCalledWith(ID);
+  });
+});
+
 describe('removeFolder IPC', () => {
   const engineMock = () => ({
     on: vi.fn(),
