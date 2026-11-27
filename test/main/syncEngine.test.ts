@@ -1,4 +1,11 @@
-import { mkdir, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readFile,
+  rm,
+  symlink,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadState } from '../../src/main/state/readState';
@@ -9,7 +16,10 @@ import { makeTmpDir, writeAt } from '../helpers/tmp';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function waitFor(fn: () => Promise<boolean> | boolean, timeout = 3000): Promise<void> {
+async function waitFor(
+  fn: () => Promise<boolean> | boolean,
+  timeout = 3000,
+): Promise<void> {
   const start = Date.now();
   for (;;) {
     if (await fn()) return;
@@ -47,8 +57,18 @@ async function setup(): Promise<Ctx> {
   };
 }
 
-async function startEngine(ctx: Ctx, debounceMs = 50, rescanMs?: number): Promise<SyncEngine> {
-  const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots, debounceMs, rescanMs });
+async function startEngine(
+  ctx: Ctx,
+  debounceMs = 50,
+  rescanMs?: number,
+): Promise<SyncEngine> {
+  const engine = new SyncEngine({
+    vault: ctx.vault,
+    readState: ctx.readState,
+    roots: ctx.roots,
+    debounceMs,
+    rescanMs,
+  });
   engines.push(engine);
   await engine.start();
   return engine;
@@ -66,13 +86,24 @@ async function startWatching(ctx: Ctx, debounceMs = 50): Promise<SyncEngine> {
 }
 
 const skill = (name: string) => `.claude/skills/${name}/SKILL.md`;
-const byName = async (vault: Vault, name: string): Promise<StoredSpec | undefined> =>
+const byName = async (
+  vault: Vault,
+  name: string,
+): Promise<StoredSpec | undefined> =>
   (await vault.listSpecs()).find((s) => s.name === name);
-const versionCount = async (vault: Vault, id: string) => (await vault.listVersions(id)).length;
+const versionCount = async (vault: Vault, id: string) =>
+  (await vault.listVersions(id)).length;
 
 const fakeToken = (c: string) => 'ghp_' + c.repeat(36);
 const hooksJson = (token: string, cmd = 'echo hi') =>
-  JSON.stringify({ hooks: { env: { GITHUB_TOKEN: token }, PreToolUse: [{ command: cmd }] }, theme: 'dark' }, null, 2);
+  JSON.stringify(
+    {
+      hooks: { env: { GITHUB_TOKEN: token }, PreToolUse: [{ command: cmd }] },
+      theme: 'dark',
+    },
+    null,
+    2,
+  );
 
 describe('SyncEngine', () => {
   it('first scan saves version 1 and marks everything seen', async () => {
@@ -104,7 +135,9 @@ describe('SyncEngine', () => {
 
     const versions = await ctx.vault.listVersions(before.id);
     expect(versions[0].label).toBe('Updated in Claude Code');
-    expect(await ctx.vault.readVersion(before.id, versions[0].oid)).toBe('# alpha v2\n');
+    expect(await ctx.vault.readVersion(before.id, versions[0].oid)).toBe(
+      '# alpha v2\n',
+    );
     await waitFor(() => changed.some((ids) => ids.includes(before.id)));
     const after = (await byName(ctx.vault, 'alpha'))!;
     expect(ctx.readState.isUnread(after.id, after.contentHash)).toBe(true);
@@ -113,7 +146,11 @@ describe('SyncEngine', () => {
   it("editing a skill's supporting file saves a new version", async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
-    const script = await writeAt(ctx.home, '.claude/skills/alpha/scripts/check.sh', 'echo 1\n');
+    const script = await writeAt(
+      ctx.home,
+      '.claude/skills/alpha/scripts/check.sh',
+      'echo 1\n',
+    );
     await startWatching(ctx);
     const before = (await byName(ctx.vault, 'alpha'))!;
     expect(before.files).toEqual(['scripts/check.sh']);
@@ -128,7 +165,11 @@ describe('SyncEngine', () => {
   it("editing a skill's top-level reference file saves a new version", async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
-    const ref = await writeAt(ctx.home, '.claude/skills/alpha/reference.md', 'one\n');
+    const ref = await writeAt(
+      ctx.home,
+      '.claude/skills/alpha/reference.md',
+      'one\n',
+    );
     await startWatching(ctx);
     const before = (await byName(ctx.vault, 'alpha'))!;
     expect(await versionCount(ctx.vault, before.id)).toBe(1);
@@ -152,7 +193,9 @@ describe('SyncEngine', () => {
     await sleep(300);
     const versions = await ctx.vault.listVersions(id);
     expect(versions).toHaveLength(2);
-    expect(await ctx.vault.readVersion(id, versions[0].oid)).toBe('# alpha burst 5\n');
+    expect(await ctx.vault.readVersion(id, versions[0].oid)).toBe(
+      '# alpha burst 5\n',
+    );
   });
 
   it('a new skill appears unread', async () => {
@@ -171,7 +214,11 @@ describe('SyncEngine', () => {
 
   it('half-written settings.json makes no version', async () => {
     const ctx = await setup();
-    const file = await writeAt(ctx.home, '.claude/settings.json', hooksJson(fakeToken('A')));
+    const file = await writeAt(
+      ctx.home,
+      '.claude/settings.json',
+      hooksJson(fakeToken('A')),
+    );
     const engine = await startWatching(ctx);
     const { id } = (await byName(ctx.vault, 'Hooks (~)'))!;
     expect(await versionCount(ctx.vault, id)).toBe(1);
@@ -194,7 +241,12 @@ describe('SyncEngine', () => {
     const { id } = (await byName(ctx.vault, 'Hooks (~)'))!;
     const [latest] = await ctx.vault.listVersions(id);
     const stored = await ctx.vault.readVersion(id, latest.oid);
-    expect(JSON.parse(stored)).toEqual({ hooks: { env: { GITHUB_TOKEN: token }, PreToolUse: [{ command: 'echo hi' }] } });
+    expect(JSON.parse(stored)).toEqual({
+      hooks: {
+        env: { GITHUB_TOKEN: token },
+        PreToolUse: [{ command: 'echo hi' }],
+      },
+    });
   });
 
   it('deleting a source keeps history', async () => {
@@ -206,7 +258,9 @@ describe('SyncEngine', () => {
     const { id } = (await byName(ctx.vault, 'alpha'))!;
 
     await unlink(file);
-    await waitFor(async () => (await byName(ctx.vault, 'alpha'))!.sourceRemoved === true);
+    await waitFor(
+      async () => (await byName(ctx.vault, 'alpha'))!.sourceRemoved === true,
+    );
     expect(await versionCount(ctx.vault, id)).toBe(1);
     expect(changed).toContain(id);
   });
@@ -217,12 +271,16 @@ describe('SyncEngine', () => {
     const engine = await startWatching(ctx);
     const { id } = (await byName(ctx.vault, 'alpha'))!;
     await unlink(file);
-    await waitFor(async () => (await byName(ctx.vault, 'alpha'))!.sourceRemoved === true);
+    await waitFor(
+      async () => (await byName(ctx.vault, 'alpha'))!.sourceRemoved === true,
+    );
 
     const changed: string[] = [];
     engine.on('specs-changed', (ids: string[]) => changed.push(...ids));
     await writeFile(file, '# alpha\n');
-    await waitFor(async () => (await byName(ctx.vault, 'alpha'))!.sourceRemoved === false);
+    await waitFor(
+      async () => (await byName(ctx.vault, 'alpha'))!.sourceRemoved === false,
+    );
     expect(await versionCount(ctx.vault, id)).toBe(1);
     await waitFor(() => changed.includes(id));
   });
@@ -248,7 +306,10 @@ describe('SyncEngine', () => {
     const added = path.join(await makeTmpDir(), 'proj');
     await writeAt(added, 'CLAUDE.md', '# project\n');
     await writeAt(added, skill('local'), '# local\n');
-    const roots: Root[] = [...ctx.roots, { path: added, scope: 'project', userAdded: true }];
+    const roots: Root[] = [
+      ...ctx.roots,
+      { path: added, scope: 'project', userAdded: true },
+    ];
     const first = await startEngine({ ...ctx, roots });
     expect(await ctx.vault.listSpecs()).toHaveLength(2);
     await first.stop();
@@ -280,7 +341,7 @@ describe('SyncEngine', () => {
     await waitFor(async () => (await byName(ctx.vault, 'style')) !== undefined);
   });
 
-  it('removeRoot moves only that folder\'s specs to No longer in use and stops versioning it', async () => {
+  it("removeRoot moves only that folder's specs to No longer in use and stops versioning it", async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     const engine = await startEngine(ctx);
@@ -294,16 +355,24 @@ describe('SyncEngine', () => {
     await sleep(250);
 
     await engine.removeRoot(proj);
-    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(true);
-    expect((await byName(ctx.vault, 'AGENTS.md (other)'))!.sourceRemoved).toBe(false);
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(
+      true,
+    );
+    expect((await byName(ctx.vault, 'AGENTS.md (other)'))!.sourceRemoved).toBe(
+      false,
+    );
     expect((await byName(ctx.vault, 'alpha'))!.sourceRemoved).toBe(false);
     expect(await versionCount(ctx.vault, id)).toBe(1);
 
     await writeFile(path.join(proj, 'AGENTS.md'), '# agents v2\n');
     await sleep(500);
     expect(await versionCount(ctx.vault, id)).toBe(1);
-    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(true);
-    expect(await readFile(path.join(proj, 'AGENTS.md'), 'utf8')).toBe('# agents v2\n');
+    expect((await byName(ctx.vault, 'AGENTS.md (proj)'))!.sourceRemoved).toBe(
+      true,
+    );
+    expect(await readFile(path.join(proj, 'AGENTS.md'), 'utf8')).toBe(
+      '# agents v2\n',
+    );
   });
 
   it('[SB-10] a spec also found through another watched folder stays when one folder is removed', async () => {
@@ -317,11 +386,15 @@ describe('SyncEngine', () => {
     await engine.addRoot({ path: a, scope: 'project', userAdded: true });
     await engine.addRoot({ path: b, scope: 'project', userAdded: true });
     await sleep(250);
-    const specs = (await ctx.vault.listSpecs()).filter((s) => s.name.startsWith('AGENTS.md'));
+    const specs = (await ctx.vault.listSpecs()).filter((s) =>
+      s.name.startsWith('AGENTS.md'),
+    );
     expect(specs).toHaveLength(1);
 
     await engine.removeRoot(specs[0].rootPath);
-    const after = (await ctx.vault.listSpecs()).find((s) => s.id === specs[0].id)!;
+    const after = (await ctx.vault.listSpecs()).find(
+      (s) => s.id === specs[0].id,
+    )!;
     expect(after.sourceRemoved).toBe(false);
   });
 
@@ -329,7 +402,10 @@ describe('SyncEngine', () => {
     const ctx = await setup();
     const proj = path.join(ctx.home, 'code', 'proj');
     await writeAt(proj, 'CLAUDE.md', '# project\n');
-    const roots: Root[] = [...ctx.roots, { path: proj, scope: 'project', userAdded: true }];
+    const roots: Root[] = [
+      ...ctx.roots,
+      { path: proj, scope: 'project', userAdded: true },
+    ];
     await startWatching({ ...ctx, roots });
     const { id } = (await byName(ctx.vault, 'CLAUDE.md (proj)'))!;
 
@@ -352,7 +428,12 @@ describe('SyncEngine', () => {
   it('stop during start does not hang', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
-    const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots, debounceMs: 50 });
+    const engine = new SyncEngine({
+      vault: ctx.vault,
+      readState: ctx.readState,
+      roots: ctx.roots,
+      debounceMs: 50,
+    });
     const starting = engine.start();
     await engine.stop();
     await starting;
@@ -366,7 +447,9 @@ describe('SyncEngine', () => {
       const dir = path.join(ctx.home, '.claude', 'projects', `p${d}`);
       await mkdir(dir, { recursive: true });
       await Promise.all(
-        Array.from({ length: 100 }, (_, i) => writeFile(path.join(dir, `CLAUDE${i}.md`), `# noise ${i}\n`)),
+        Array.from({ length: 100 }, (_, i) =>
+          writeFile(path.join(dir, `CLAUDE${i}.md`), `# noise ${i}\n`),
+        ),
       );
     }
     const t0 = Date.now();
@@ -374,7 +457,11 @@ describe('SyncEngine', () => {
     expect(Date.now() - t0).toBeLessThan(2000);
     const specs = await ctx.vault.listSpecs();
     expect(specs.map((s) => s.name)).toEqual(['alpha']);
-    expect(specs.some((s) => s.sourcePath.includes(`${path.sep}projects${path.sep}`))).toBe(false);
+    expect(
+      specs.some((s) =>
+        s.sourcePath.includes(`${path.sep}projects${path.sep}`),
+      ),
+    ).toBe(false);
   });
 
   it('[DISC-12] a failed save is shown as a problem until a later save succeeds', async () => {
@@ -382,12 +469,25 @@ describe('SyncEngine', () => {
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     vi.spyOn(ctx.vault, 'save').mockRejectedValueOnce(new Error('disk full'));
     const statuses: string[][] = [];
-    const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots, debounceMs: 50 });
+    const engine = new SyncEngine({
+      vault: ctx.vault,
+      readState: ctx.readState,
+      roots: ctx.roots,
+      debounceMs: 50,
+    });
     engines.push(engine);
-    engine.on('status', (s: { problems: string[] }) => statuses.push(s.problems));
+    engine.on('status', (s: { problems: string[] }) =>
+      statuses.push(s.problems),
+    );
     await engine.start();
-    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: disk full"]);
-    expect(statuses.some((p) => p.includes("Spec Vault couldn't save versions: disk full"))).toBe(true);
+    expect(engine.status().problems).toEqual([
+      "Spec Vault couldn't save versions: disk full",
+    ]);
+    expect(
+      statuses.some((p) =>
+        p.includes("Spec Vault couldn't save versions: disk full"),
+      ),
+    ).toBe(true);
 
     await engine.addRoot(ctx.roots[0]); // rescan: the save now succeeds
     expect(await byName(ctx.vault, 'alpha')).toBeDefined();
@@ -403,7 +503,11 @@ describe('SyncEngine', () => {
     const specs = await ctx.vault.listSpecs();
     await first.stop();
 
-    for (const s of specs) await writeFile(path.join(ctx.vaultDir, 'specs', s.id, 'meta.json'), '{"id":');
+    for (const s of specs)
+      await writeFile(
+        path.join(ctx.vaultDir, 'specs', s.id, 'meta.json'),
+        '{"id":',
+      );
     await unlink(betaFile);
     const vault = await Vault.open(ctx.vaultDir);
     const engine = await startEngine({ ...ctx, vault });
@@ -420,16 +524,23 @@ describe('SyncEngine', () => {
     const proj = path.join(await makeTmpDir(), 'proj');
     await writeAt(proj, 'CLAUDE.md', '# p\n');
     await writeAt(proj, 'AGENTS.md', '# a\n');
-    expect(await engine.addRoot({ path: proj, scope: 'project', userAdded: true })).toBe(2);
+    expect(
+      await engine.addRoot({ path: proj, scope: 'project', userAdded: true }),
+    ).toBe(2);
     const parent = await makeTmpDir();
     await writeAt(parent, 'nested/proj/CLAUDE.md', '# nested\n');
-    expect(await engine.addRoot({ path: parent, scope: 'project', userAdded: true })).toBe(0);
+    expect(
+      await engine.addRoot({ path: parent, scope: 'project', userAdded: true }),
+    ).toBe(0);
   });
 
   it('rescans once shortly after start and after addRoot, and stop cancels it', async () => {
     const ctx = await setup();
     const engine = await startEngine(ctx, 50, 100);
-    const scan = vi.spyOn(engine as unknown as { scan: (r: Root[]) => Promise<number> }, 'scan');
+    const scan = vi.spyOn(
+      engine as unknown as { scan: (r: Root[]) => Promise<number> },
+      'scan',
+    );
     await waitFor(() => scan.mock.calls.length === 1);
     expect(scan.mock.calls[0][0].map((r) => r.path)).toEqual([ctx.home]);
 
@@ -452,17 +563,31 @@ describe('SyncEngine', () => {
     const engine = await startEngine(ctx);
     const proj = path.join(await makeTmpDir(), 'proj');
     await writeAt(proj, 'CLAUDE.md', '# p\n');
-    vi.spyOn(ctx.vault, 'listSpecs').mockRejectedValueOnce(new Error('vault unreadable'));
-    await expect(engine.addRoot({ path: proj, scope: 'project', userAdded: true })).rejects.toThrow('vault unreadable');
-    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: vault unreadable"]);
+    vi.spyOn(ctx.vault, 'listSpecs').mockRejectedValueOnce(
+      new Error('vault unreadable'),
+    );
+    await expect(
+      engine.addRoot({ path: proj, scope: 'project', userAdded: true }),
+    ).rejects.toThrow('vault unreadable');
+    expect(engine.status().problems).toEqual([
+      "Spec Vault couldn't save versions: vault unreadable",
+    ]);
   });
   it('[DISC-10] a git-cloned skill saves a version without its .git and node_modules files', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('cloned'), '# cloned\n');
     await writeAt(ctx.home, '.claude/skills/cloned/notes.md', 'notes\n');
-    await writeAt(ctx.home, '.claude/skills/cloned/.git/HEAD', 'ref: refs/heads/main\n');
+    await writeAt(
+      ctx.home,
+      '.claude/skills/cloned/.git/HEAD',
+      'ref: refs/heads/main\n',
+    );
     await writeAt(ctx.home, '.claude/skills/cloned/.git/config', '[core]\n');
-    await writeAt(ctx.home, '.claude/skills/cloned/node_modules/x/index.js', 'x\n');
+    await writeAt(
+      ctx.home,
+      '.claude/skills/cloned/node_modules/x/index.js',
+      'x\n',
+    );
     await writeAt(ctx.home, skill('later'), '# later\n');
     const engine = await startEngine(ctx);
     const s = await byName(ctx.vault, 'cloned');
@@ -492,7 +617,9 @@ describe('SyncEngine', () => {
     const engine = await startEngine(ctx);
     const names = (await ctx.vault.listSpecs()).map((s) => s.name).sort();
     expect(names).toHaveLength(2);
-    expect(engine.status().problems).toEqual(["Spec Vault couldn't save versions: unsafe path"]);
+    expect(engine.status().problems).toEqual([
+      "Spec Vault couldn't save versions: unsafe path",
+    ]);
 
     await engine.addRoot(ctx.roots[0]); // the rescan saves it, and the problem goes away
     expect((await ctx.vault.listSpecs()).length).toBe(3);
@@ -500,8 +627,13 @@ describe('SyncEngine', () => {
   });
   it('[DISC-10] the watcher ignores .git and node_modules inside a skill folder', async () => {
     const ctx = await setup();
-    const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots: ctx.roots });
-    const ignored = (p: string) => (engine as unknown as { isIgnored: (p: string) => boolean }).isIgnored(p);
+    const engine = new SyncEngine({
+      vault: ctx.vault,
+      readState: ctx.readState,
+      roots: ctx.roots,
+    });
+    const ignored = (p: string) =>
+      (engine as unknown as { isIgnored: (p: string) => boolean }).isIgnored(p);
     const dir = path.join(ctx.home, '.claude/skills/cloned');
     expect(ignored(path.join(dir, 'notes.md'))).toBe(false);
     expect(ignored(path.join(dir, '.git'))).toBe(true);
@@ -512,12 +644,18 @@ describe('SyncEngine', () => {
   it('[DISC-08] when only a supporting file changes, the new version holds both files', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
-    const run = await writeAt(ctx.home, '.claude/skills/alpha/scripts/run.sh', 'echo 1\n');
+    const run = await writeAt(
+      ctx.home,
+      '.claude/skills/alpha/scripts/run.sh',
+      'echo 1\n',
+    );
     await startWatching(ctx);
     const s = (await byName(ctx.vault, 'alpha'))!;
     await writeFile(run, 'echo 2\n');
     await waitFor(async () => (await versionCount(ctx.vault, s.id)) === 2);
-    const [cur] = (await ctx.vault.currentVersions()).filter((c) => c.meta.id === s.id);
+    const [cur] = (await ctx.vault.currentVersions()).filter(
+      (c) => c.meta.id === s.id,
+    );
     expect(cur.content).toBe('# alpha\n');
     expect(cur.files).toEqual({ 'scripts/run.sh': 'echo 2\n' });
   });
@@ -526,8 +664,14 @@ describe('SyncEngine', () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
     await writeAt(ctx.home, '.claude/skills/alpha/notes.md', 'n\n');
-    await writeFile(path.join(ctx.home, '.claude/skills/alpha/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]));
-    await writeFile(path.join(ctx.home, '.claude/skills/alpha/big.txt'), 'a'.repeat(1_048_577));
+    await writeFile(
+      path.join(ctx.home, '.claude/skills/alpha/logo.png'),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]),
+    );
+    await writeFile(
+      path.join(ctx.home, '.claude/skills/alpha/big.txt'),
+      'a'.repeat(1_048_577),
+    );
     await startEngine(ctx);
     const s = (await byName(ctx.vault, 'alpha'))!;
     expect(s.files).toEqual(['notes.md']);
@@ -535,23 +679,37 @@ describe('SyncEngine', () => {
       { path: 'big.txt', reason: 'too-large' },
       { path: 'logo.png', reason: 'binary' },
     ]);
-    const [cur] = (await ctx.vault.currentVersions()).filter((c) => c.meta.id === s.id);
+    const [cur] = (await ctx.vault.currentVersions()).filter(
+      (c) => c.meta.id === s.id,
+    );
     expect(Object.keys(cur.files)).toEqual(['notes.md']);
   });
 
   it('[DISC-14] scanning, saving and watching never create, change, move or delete files in tool folders', async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
-    const run = await writeAt(ctx.home, '.claude/skills/alpha/scripts/run.sh', 'echo 1\n');
+    const run = await writeAt(
+      ctx.home,
+      '.claude/skills/alpha/scripts/run.sh',
+      'echo 1\n',
+    );
     await writeAt(ctx.home, '.claude/settings.json', hooksJson('x', 'echo'));
     await writeAt(ctx.home, '.devin/rules/style.md', 's\n');
     const gone = await writeAt(ctx.home, '.claude/commands/old.md', 'old\n');
-    const snapshot = async (dir: string, out = new Map<string, string>()): Promise<Map<string, string>> => {
+    const snapshot = async (
+      dir: string,
+      out = new Map<string, string>(),
+    ): Promise<Map<string, string>> => {
       const { readdir, lstat } = await import('node:fs/promises');
       for (const e of await readdir(dir, { withFileTypes: true })) {
         const p = path.join(dir, e.name);
         const st = await lstat(p);
-        out.set(p, e.isDirectory() ? `dir ${st.mtimeMs}` : `${st.mtimeMs} ${st.size} ${st.mode} ${await readFile(p, 'utf8')}`);
+        out.set(
+          p,
+          e.isDirectory()
+            ? `dir ${st.mtimeMs}`
+            : `${st.mtimeMs} ${st.size} ${st.mode} ${await readFile(p, 'utf8')}`,
+        );
         if (e.isDirectory()) await snapshot(p, out);
       }
       return out;
@@ -565,18 +723,34 @@ describe('SyncEngine', () => {
     before = await snapshot(ctx.home);
     const s = (await byName(ctx.vault, 'alpha'))!;
     await waitFor(async () => (await versionCount(ctx.vault, s.id)) === 2);
-    await waitFor(async () => (await byName(ctx.vault, 'old'))?.sourceRemoved === true);
+    await waitFor(
+      async () => (await byName(ctx.vault, 'old'))?.sourceRemoved === true,
+    );
     await engine.addRoot(ctx.roots[0]);
     await sleep(200);
     expect(await snapshot(ctx.home)).toEqual(before);
   });
 
   describe('[SB-24] project folders that are no longer added', () => {
-    const proj = (path0: string): Root => ({ path: path0, scope: 'project', userAdded: true });
+    const proj = (path0: string): Root => ({
+      path: path0,
+      scope: 'project',
+      userAdded: true,
+    });
     // What start() retires, before the scan can change anything (a scan may revive or remove specs itself).
-    const retiredOnStart = async (ctx: Ctx, roots: Root[]): Promise<string[]> => {
-      const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots, debounceMs: 50 });
-      return (engine as unknown as { retireUnwatchedProjects(): Promise<string[]> }).retireUnwatchedProjects();
+    const retiredOnStart = async (
+      ctx: Ctx,
+      roots: Root[],
+    ): Promise<string[]> => {
+      const engine = new SyncEngine({
+        vault: ctx.vault,
+        readState: ctx.readState,
+        roots,
+        debounceMs: 50,
+      });
+      return (
+        engine as unknown as { retireUnwatchedProjects(): Promise<string[]> }
+      ).retireUnwatchedProjects();
     };
     const restart = async (ctx: Ctx, roots: Root[]) => {
       const next = { ...ctx, roots };
@@ -593,9 +767,13 @@ describe('SyncEngine', () => {
       await first.stop();
 
       await restart(ctx, [ctx.roots[0]]);
-      expect((await byName(ctx.vault, 'AGENTS.md (a)'))!.sourceRemoved).toBe(true);
+      expect((await byName(ctx.vault, 'AGENTS.md (a)'))!.sourceRemoved).toBe(
+        true,
+      );
       expect(await versionCount(ctx.vault, id)).toBe(1);
-      expect(await readFile(path.join(a, 'AGENTS.md'), 'utf8')).toBe('# agents\n');
+      expect(await readFile(path.join(a, 'AGENTS.md'), 'utf8')).toBe(
+        '# agents\n',
+      );
     });
 
     it('[SB-24] a spec also reachable through an added folder is not retired', async () => {
@@ -609,12 +787,17 @@ describe('SyncEngine', () => {
       await symlink(real, path.join(a, 'AGENTS.md'));
       ctx.roots.push(proj(a));
       const first = await startEngine(ctx);
-      const stored = (await ctx.vault.listSpecs()).find((s) => s.rootPath === a)!;
+      const stored = (await ctx.vault.listSpecs()).find(
+        (s) => s.rootPath === a,
+      )!;
       expect(stored).toBeDefined();
       await first.stop();
 
       expect(await retiredOnStart(ctx, [ctx.roots[0], proj(b)])).toEqual([]);
-      expect((await ctx.vault.listSpecs()).find((s) => s.id === stored.id)!.sourceRemoved).toBe(false);
+      expect(
+        (await ctx.vault.listSpecs()).find((s) => s.id === stored.id)!
+          .sourceRemoved,
+      ).toBe(false);
     });
 
     it('[SB-24] an added folder given through a symlink or with a trailing slash is not retired', async () => {
@@ -631,9 +814,13 @@ describe('SyncEngine', () => {
       const link = path.join(await makeTmpDir(), 'link');
       await symlink(a, link);
       for (const given of [link, a + '/']) {
-        expect(await retiredOnStart(ctx, [ctx.roots[0], proj(given)])).toEqual([]);
+        expect(await retiredOnStart(ctx, [ctx.roots[0], proj(given)])).toEqual(
+          [],
+        );
       }
-      expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
+      expect(
+        (await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved,
+      ).toBe(false);
     });
 
     it('[SB-24] an added folder that is unreachable keeps its specs', async () => {
@@ -647,7 +834,9 @@ describe('SyncEngine', () => {
 
       await rm(a, { recursive: true, force: true });
       await restart(ctx, [ctx.roots[0], proj(a)]);
-      expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
+      expect(
+        (await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved,
+      ).toBe(false);
     });
   });
 });

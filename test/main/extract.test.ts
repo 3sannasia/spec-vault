@@ -60,13 +60,20 @@ describe('extract', () => {
 
   it('deleted file is absent', async () => {
     const dir = await makeTmpDir();
-    expect(await extract(spec(path.join(dir, 'gone.md'), false))).toEqual({ kind: 'absent' });
+    expect(await extract(spec(path.join(dir, 'gone.md'), false))).toEqual({
+      kind: 'absent',
+    });
   });
 
   it('markdown is kept as-is with LF line endings', async () => {
     const dir = await makeTmpDir();
     const p = await writeAt(dir, 'a.md', 'a\r\nb');
-    expect(await extract(spec(p, false))).toEqual({ kind: 'ok', content: 'a\nb', files: {}, skipped: [] });
+    expect(await extract(spec(p, false))).toEqual({
+      kind: 'ok',
+      content: 'a\nb',
+      files: {},
+      skipped: [],
+    });
   });
 
   it('other read errors are unreadable', async () => {
@@ -77,7 +84,11 @@ describe('extract', () => {
   });
 });
 
-const skillSpec = (p: string): FoundSpec => ({ ...spec(p, false), type: 'workflow', skill: true });
+const skillSpec = (p: string): FoundSpec => ({
+  ...spec(p, false),
+  type: 'workflow',
+  skill: true,
+});
 
 describe('skill folder files', () => {
   it('[DISC-09] keeps text files, skips binary and large ones', async () => {
@@ -85,13 +96,19 @@ describe('skill folder files', () => {
     const p = await writeAt(dir, 'skills/s/SKILL.md', '# s\r\n');
     await writeAt(dir, 'skills/s/scripts/check.sh', 'echo hi\r\n');
     await writeAt(dir, 'skills/s/templates/a.md', 'A');
-    await writeFile(path.join(dir, 'skills/s/logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]));
+    await writeFile(
+      path.join(dir, 'skills/s/logo.png'),
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01, 0x02]),
+    );
     await writeFile(path.join(dir, 'skills/s/big.txt'), 'a'.repeat(1_048_577));
     const r = await extract(skillSpec(p));
     expect(r.kind).toBe('ok');
     if (r.kind !== 'ok') return;
     expect(r.content).toBe('# s\n');
-    expect(Object.keys(r.files).sort()).toEqual(['scripts/check.sh', 'templates/a.md']);
+    expect(Object.keys(r.files).sort()).toEqual([
+      'scripts/check.sh',
+      'templates/a.md',
+    ]);
     expect(r.files['scripts/check.sh']).toBe('echo hi\n');
     expect(r.skipped).toEqual([
       { path: 'big.txt', reason: 'too-large' },
@@ -103,7 +120,12 @@ describe('skill folder files', () => {
     const dir = await makeTmpDir();
     const p = await writeAt(dir, 'agents/a.md', 'x');
     await writeAt(dir, 'agents/b.md', 'y');
-    expect(await extract(spec(p, false))).toEqual({ kind: 'ok', content: 'x', files: {}, skipped: [] });
+    expect(await extract(spec(p, false))).toEqual({
+      kind: 'ok',
+      content: 'x',
+      files: {},
+      skipped: [],
+    });
   });
 });
 
@@ -172,7 +194,10 @@ describe('skill folders with repository data and packages', () => {
     const r = await extract(skillSpec(p));
     if (r.kind !== 'ok') throw new Error('not ok');
     expect(r.files).toEqual({});
-    expect(r.skipped.map((f) => f.reason)).toEqual(['ignored-folder', 'ignored-folder']);
+    expect(r.skipped.map((f) => f.reason)).toEqual([
+      'ignored-folder',
+      'ignored-folder',
+    ]);
   });
 
   it('[DISC-11] keeps at most 500 files and lists the rest as too many', async () => {
@@ -180,7 +205,10 @@ describe('skill folders with repository data and packages', () => {
     const p = await writeAt(dir, 'skills/s/SKILL.md', '# s');
     await mkdir(path.join(dir, 'skills/s/f'), { recursive: true });
     for (let i = 0; i < 501; i++) {
-      await writeFile(path.join(dir, 'skills/s/f', `${String(i).padStart(3, '0')}.md`), `${i}`);
+      await writeFile(
+        path.join(dir, 'skills/s/f', `${String(i).padStart(3, '0')}.md`),
+        `${i}`,
+      );
     }
     const r = await extract(skillSpec(p));
     if (r.kind !== 'ok') throw new Error('not ok');

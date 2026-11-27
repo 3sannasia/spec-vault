@@ -31,7 +31,12 @@ describe('TokenStore', () => {
   it('treats an undecryptable file as no token', async () => {
     const f = path.join(await makeTmpDir(), 'github-token.bin');
     await new TokenStore(f, crypto).save('x');
-    const bad = { ...crypto, decrypt: async () => { throw new Error('nope'); } };
+    const bad = {
+      ...crypto,
+      decrypt: async () => {
+        throw new Error('nope');
+      },
+    };
     expect(await new TokenStore(f, bad).load()).toBeNull();
   });
 });

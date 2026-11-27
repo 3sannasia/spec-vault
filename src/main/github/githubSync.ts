@@ -1,14 +1,29 @@
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
-import type { GithubState, SpecSyncStatus, StoredSpec } from '../../shared/types';
+import type {
+  GithubState,
+  SpecSyncStatus,
+  StoredSpec,
+} from '../../shared/types';
 import type { Library } from '../library/library';
 import type { Settings } from '../settings';
 import type { Vault } from '../vault/vault';
 import { GithubApi, type RepoInfo, startDeviceSignIn } from './account';
 import { deviceSignInAvailable, installUrl } from './config';
 import { adopt, checkRepo, type RepoCheck, REFUSAL_COPY } from './connector';
-import { CycleCancelledError, entriesAt, RepoMissingError, runCycle, withTimeout } from './pushCycle';
-import { GithubAuthError, GithubNetworkError, ProtectedBranchError, PushRejectedError } from './remote';
+import {
+  CycleCancelledError,
+  entriesAt,
+  RepoMissingError,
+  runCycle,
+  withTimeout,
+} from './pushCycle';
+import {
+  GithubAuthError,
+  GithubNetworkError,
+  ProtectedBranchError,
+  PushRejectedError,
+} from './remote';
 import {
   AUTH_MESSAGE,
   batchCounts,
@@ -26,7 +41,10 @@ import {
 import type { TokenStore } from './tokenStore';
 
 /** The GitHub API calls GithubSync uses (GithubApi in production, a stub in tests). */
-export type RepoApi = Pick<GithubApi, 'getRepo' | 'listReachableRepos' | 'hasInstallation' | 'parseRepoUrl'>;
+export type RepoApi = Pick<
+  GithubApi,
+  'getRepo' | 'listReachableRepos' | 'hasInstallation' | 'parseRepoUrl'
+>;
 
 export interface GithubSyncOptions {
   vault: Vault;
@@ -48,7 +66,13 @@ export interface GithubSyncOptions {
   macName?: string;
 }
 
-type SyncKind = 'uploading' | 'idle' | 'waiting' | 'pushing' | 'error' | 'paused';
+type SyncKind =
+  | 'uploading'
+  | 'idle'
+  | 'waiting'
+  | 'pushing'
+  | 'error'
+  | 'paused';
 type SyncState = Extract<GithubState, { kind: SyncKind }>;
 
 interface PendingConnect {
@@ -117,14 +141,21 @@ export class GithubSync extends EventEmitter {
     this.tokens = opts.tokens;
     this.now = opts.now ?? (() => new Date());
     this.batchMs = opts.batchMs ?? 60_000;
-    this.retryMs = opts.retryMs && opts.retryMs.length > 0 ? opts.retryMs : [30_000, 60_000, 300_000];
+    this.retryMs =
+      opts.retryMs && opts.retryMs.length > 0
+        ? opts.retryMs
+        : [30_000, 60_000, 300_000];
     this.timeoutMs = opts.timeoutMs ?? 60_000;
-    this.makeApi = opts.api ?? ((token, kind) => new GithubApi(token, undefined, kind));
+    this.makeApi =
+      opts.api ?? ((token, kind) => new GithubApi(token, undefined, kind));
     this.deviceSignIn = opts.deviceSignIn ?? startDeviceSignIn;
     this.hasDeviceSignIn = opts.deviceSignInAvailable ?? deviceSignInAvailable;
     this.installUrl = opts.installUrl ?? installUrl;
     this.macName = opts.macName ?? os.hostname();
-    this.current = { kind: 'disconnected', deviceSignIn: this.hasDeviceSignIn() };
+    this.current = {
+      kind: 'disconnected',
+      deviceSignIn: this.hasDeviceSignIn(),
+    };
   }
 
   // --- state -------------------------------------------------------------------------------
@@ -147,7 +178,14 @@ export class GithubSync extends EventEmitter {
 
   private setState(s: GithubState): void {
     this.current = s;
-    if (s.kind === 'uploading' || s.kind === 'idle' || s.kind === 'waiting' || s.kind === 'pushing' || s.kind === 'error' || s.kind === 'paused') {
+    if (
+      s.kind === 'uploading' ||
+      s.kind === 'idle' ||
+      s.kind === 'waiting' ||
+      s.kind === 'pushing' ||
+      s.kind === 'error' ||
+      s.kind === 'paused'
+    ) {
       this.syncState = s;
     }
     this.emit('state', s);
@@ -160,12 +198,23 @@ export class GithubSync extends EventEmitter {
 
   private restingState(): GithubState {
     if (!this.connected()) return this.disconnectedState();
-    return this.syncState ?? { kind: 'idle', repo: this.repoName(), lastPushAt: this.lastPushAt() };
+    return (
+      this.syncState ?? {
+        kind: 'idle',
+        repo: this.repoName(),
+        lastPushAt: this.lastPushAt(),
+      }
+    );
   }
 
   private inConnectFlow(): boolean {
     const k = this.current.kind;
-    return k === 'signing-in' || k === 'needs-install' || k === 'choose-repo' || k === 'confirm-takeover';
+    return (
+      k === 'signing-in' ||
+      k === 'needs-install' ||
+      k === 'choose-repo' ||
+      k === 'confirm-takeover'
+    );
   }
 
   /** Shows a sync state, unless a connect flow is on screen (then it is shown when that ends). */
@@ -195,7 +244,8 @@ export class GithubSync extends EventEmitter {
       locked: this.lockedSet(),
       changed: this.changedIds,
       entries: this.entries,
-      failing: this.syncState?.kind === 'error' || this.syncState?.kind === 'paused',
+      failing:
+        this.syncState?.kind === 'error' || this.syncState?.kind === 'paused',
     };
   }
 
@@ -205,7 +255,10 @@ export class GithubSync extends EventEmitter {
 
   /** Ids of locked specs still on GitHub, which the next push removes. */
   removingFor(specs: StoredSpec[]): Set<string> {
-    return removingIds(specs.map((s) => s.id), this.view());
+    return removingIds(
+      specs.map((s) => s.id),
+      this.view(),
+    );
   }
 
   githubUrlFor(meta: StoredSpec): string | null {
@@ -232,7 +285,10 @@ export class GithubSync extends EventEmitter {
     }
     this.changedIds = new Set(changes.map((c) => c.meta.id));
     this.specIds = (await this.vault.listSpecs()).map((s) => s.id);
-    this.entries = await entriesAt(this.library.directory, g.lastPushedRemoteOid);
+    this.entries = await entriesAt(
+      this.library.directory,
+      g.lastPushedRemoteOid,
+    );
     this.emit('statuses');
   }
 
@@ -285,7 +341,8 @@ export class GithubSync extends EventEmitter {
     } catch {
       if (session !== this.session || !this.connected() || this.stopped) return;
       this.clearTimers();
-      const ms = this.retryMs[Math.min(this.retryIndex, this.retryMs.length - 1)];
+      const ms =
+        this.retryMs[Math.min(this.retryIndex, this.retryMs.length - 1)];
       this.retryIndex++;
       this.refreshFailing = true;
       this.setSyncState({
@@ -307,7 +364,11 @@ export class GithubSync extends EventEmitter {
       this.refreshFailing = false;
       this.retryIndex = 0;
       if (this.syncState?.kind === 'error') {
-        this.setSyncState({ kind: 'idle', repo: this.repoName(), lastPushAt: this.lastPushAt() });
+        this.setSyncState({
+          kind: 'idle',
+          repo: this.repoName(),
+          lastPushAt: this.lastPushAt(),
+        });
       }
     }
     this.maybeBatch(t);
@@ -327,7 +388,11 @@ export class GithubSync extends EventEmitter {
     if (s?.kind === 'waiting') {
       if (!needed) {
         this.clearTimers();
-        this.setSyncState({ kind: 'idle', repo: this.repoName(), lastPushAt: this.lastPushAt() });
+        this.setSyncState({
+          kind: 'idle',
+          repo: this.repoName(),
+          lastPushAt: this.lastPushAt(),
+        });
       } else {
         this.setSyncState({ ...s, count, locked });
       }
@@ -339,11 +404,21 @@ export class GithubSync extends EventEmitter {
     }
     const pushAt = new Date(t.getTime() + this.batchMs);
     this.clearTimers();
-    this.batchTimer = setTimeout(() => {
-      this.batchTimer = null;
-      void this.runPush().catch(() => undefined);
-    }, Math.max(0, pushAt.getTime() - this.now().getTime()));
-    this.setSyncState({ kind: 'waiting', repo: this.repoName(), pushAt: pushAt.toISOString(), count, locked, lastPushAt: this.lastPushAt() });
+    this.batchTimer = setTimeout(
+      () => {
+        this.batchTimer = null;
+        void this.runPush().catch(() => undefined);
+      },
+      Math.max(0, pushAt.getTime() - this.now().getTime()),
+    );
+    this.setSyncState({
+      kind: 'waiting',
+      repo: this.repoName(),
+      pushAt: pushAt.toISOString(),
+      count,
+      locked,
+      lastPushAt: this.lastPushAt(),
+    });
   }
 
   notifyVaultChanged(): void {
@@ -400,7 +475,9 @@ export class GithubSync extends EventEmitter {
         try {
           outcome = await runCycle(deps);
         } catch (e2) {
-          throw e2 instanceof PushRejectedError ? new ProtectedBranchError('rejected twice') : e2;
+          throw e2 instanceof PushRejectedError
+            ? new ProtectedBranchError('rejected twice')
+            : e2;
         }
       }
     } catch (e) {
@@ -412,7 +489,8 @@ export class GithubSync extends EventEmitter {
     if (session !== this.session) return;
     await this.refresh().catch(() => undefined);
     if (outcome.kind === 'paused') {
-      this.conflictOid = outcome.reason === 'conflict' ? outcome.fetchedOid : null;
+      this.conflictOid =
+        outcome.reason === 'conflict' ? outcome.fetchedOid : null;
       this.setSyncState({
         kind: 'paused',
         repo: g.repo,
@@ -422,13 +500,18 @@ export class GithubSync extends EventEmitter {
         lastPushAt: this.lastPushAt(),
       });
       // A public repo may be made private again, and an unsafe link removed: look again now and then.
-      if (outcome.reason === 'public' || outcome.reason === 'unsafe') this.scheduleRetry(this.retryMs[this.retryMs.length - 1]);
+      if (outcome.reason === 'public' || outcome.reason === 'unsafe')
+        this.scheduleRetry(this.retryMs[this.retryMs.length - 1]);
       return;
     }
     this.retryIndex = 0;
     this.uploading = false;
     this.conflictOid = null;
-    this.setSyncState({ kind: 'idle', repo: g.repo, lastPushAt: this.lastPushAt() });
+    this.setSyncState({
+      kind: 'idle',
+      repo: g.repo,
+      lastPushAt: this.lastPushAt(),
+    });
     this.maybeBatch(this.now());
   }
 
@@ -442,14 +525,28 @@ export class GithubSync extends EventEmitter {
   }
 
   private fail(e: unknown): void {
-    const base = { kind: 'error' as const, repo: this.repoName(), lastPushAt: this.lastPushAt() };
+    const base = {
+      kind: 'error' as const,
+      repo: this.repoName(),
+      lastPushAt: this.lastPushAt(),
+    };
     if (e instanceof CycleCancelledError) return;
     if (e instanceof GithubAuthError) {
-      this.setSyncState({ ...base, message: AUTH_MESSAGE, signInAgain: true, retryAt: null });
+      this.setSyncState({
+        ...base,
+        message: AUTH_MESSAGE,
+        signInAgain: true,
+        retryAt: null,
+      });
       return;
     }
     if (e instanceof ProtectedBranchError) {
-      this.setSyncState({ ...base, message: PROTECTED_MESSAGE, signInAgain: false, retryAt: null });
+      this.setSyncState({
+        ...base,
+        message: PROTECTED_MESSAGE,
+        signInAgain: false,
+        retryAt: null,
+      });
       return;
     }
     const ms = this.retryMs[Math.min(this.retryIndex, this.retryMs.length - 1)];
@@ -461,7 +558,12 @@ export class GithubSync extends EventEmitter {
         : e instanceof RepoMissingError
           ? missingMessage(this.repoName(), s)
           : failedMessage(s);
-    this.setSyncState({ ...base, message, signInAgain: false, retryAt: new Date(this.now().getTime() + ms).toISOString() });
+    this.setSyncState({
+      ...base,
+      message,
+      signInAgain: false,
+      retryAt: new Date(this.now().getTime() + ms).toISOString(),
+    });
     this.scheduleRetry(ms);
   }
 
@@ -489,17 +591,28 @@ export class GithubSync extends EventEmitter {
   /** Accepts GitHub's outside commits as the base and puts this Mac's versions on top. */
   async useMacVersion(): Promise<void> {
     const s = this.syncState;
-    if (!this.connected() || s?.kind !== 'paused' || s.reason !== 'conflict' || !this.conflictOid) return;
+    if (
+      !this.connected() ||
+      s?.kind !== 'paused' ||
+      s.reason !== 'conflict' ||
+      !this.conflictOid
+    )
+      return;
     const oid = this.conflictOid;
     this.conflictOid = null;
-    await this.enqueue(() => this.settings.updateGithub({ lastPushedRemoteOid: oid }));
+    await this.enqueue(() =>
+      this.settings.updateGithub({ lastPushedRemoteOid: oid }),
+    );
     await this.pushNow();
   }
 
   // --- connecting --------------------------------------------------------------------------
 
   private chooseState(error: string | null): void {
-    const repos = (this.pending?.repos ?? []).map((r) => ({ fullName: r.fullName, private: r.private }));
+    const repos = (this.pending?.repos ?? []).map((r) => ({
+      fullName: r.fullName,
+      private: r.private,
+    }));
     this.setState({ kind: 'choose-repo', repos, error });
   }
 
@@ -510,7 +623,12 @@ export class GithubSync extends EventEmitter {
     let token: string;
     try {
       token = await this.deviceSignIn((c) => {
-        if (gen === this.connectGen) this.setState({ kind: 'signing-in', userCode: c.userCode, verificationUri: c.verificationUri });
+        if (gen === this.connectGen)
+          this.setState({
+            kind: 'signing-in',
+            userCode: c.userCode,
+            verificationUri: c.verificationUri,
+          });
       });
     } catch (e) {
       if (gen === this.connectGen) this.setState(this.restingState());
@@ -527,7 +645,11 @@ export class GithubSync extends EventEmitter {
     const api = this.makeApi(p.token, p.auth);
     try {
       if (!(await withTimeout(api.hasInstallation(), this.timeoutMs))) {
-        if (gen === this.connectGen) this.setState({ kind: 'needs-install', installUrl: this.installUrl() });
+        if (gen === this.connectGen)
+          this.setState({
+            kind: 'needs-install',
+            installUrl: this.installUrl(),
+          });
         return;
       }
       const repos = await withTimeout(api.listReachableRepos(), this.timeoutMs);
@@ -563,12 +685,23 @@ export class GithubSync extends EventEmitter {
     const p = this.pending;
     if (!p) throw new Error('Sign in to GitHub first.');
     const gen = this.connectGen;
-    const deps = { library: this.library, settings: this.settings, token: p.token, auth: p.auth, macName: this.macName };
+    const deps = {
+      library: this.library,
+      settings: this.settings,
+      token: p.token,
+      auth: p.auth,
+      macName: this.macName,
+    };
     let repo: RepoInfo;
     let check: RepoCheck;
     try {
-      repo = await withTimeout(this.makeApi(p.token, p.auth).getRepo(fullName), this.timeoutMs);
-      check = await this.enqueue(() => withTimeout(checkRepo(repo, deps), this.timeoutMs));
+      repo = await withTimeout(
+        this.makeApi(p.token, p.auth).getRepo(fullName),
+        this.timeoutMs,
+      );
+      check = await this.enqueue(() =>
+        withTimeout(checkRepo(repo, deps), this.timeoutMs),
+      );
     } catch (e) {
       if (gen === this.connectGen) this.chooseState(connectError(e));
       return;
@@ -606,7 +739,16 @@ export class GithubSync extends EventEmitter {
     const gen = this.connectGen;
     try {
       await this.enqueue(async () => {
-        await withTimeout(adopt(repo, check, { library: this.library, settings: this.settings, token: p.token, auth: p.auth, macName: this.macName }), this.timeoutMs);
+        await withTimeout(
+          adopt(repo, check, {
+            library: this.library,
+            settings: this.settings,
+            token: p.token,
+            auth: p.auth,
+            macName: this.macName,
+          }),
+          this.timeoutMs,
+        );
         await this.tokens.save(p.token);
       });
     } catch (e) {
@@ -622,7 +764,11 @@ export class GithubSync extends EventEmitter {
     this.attempt = null;
     this.uploading = true;
     this.syncState = null;
-    this.setState({ kind: 'uploading', repo: repo.fullName, lastPushAt: this.lastPushAt() });
+    this.setState({
+      kind: 'uploading',
+      repo: repo.fullName,
+      lastPushAt: this.lastPushAt(),
+    });
     await this.runPush();
   }
 

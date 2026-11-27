@@ -8,18 +8,39 @@ interface Props {
   onClose: () => void;
 }
 
-const REPO_URL = /^(?:https:\/\/)?(?:www\.)?github\.com\/[^/\s]+\/[^/\s]+?(?:\.git)?\/?$/i;
+const REPO_URL =
+  /^(?:https:\/\/)?(?:www\.)?github\.com\/[^/\s]+\/[^/\s]+?(?:\.git)?\/?$/i;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function Check() {
   return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <path d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
   );
 }
 
-function Step({ n, status, title, children }: { n: number; status: 'done' | 'active' | 'todo'; title: string; children?: React.ReactNode }) {
+function Step({
+  n,
+  status,
+  title,
+  children,
+}: {
+  n: number;
+  status: 'done' | 'active' | 'todo';
+  title: string;
+  children?: React.ReactNode;
+}) {
   return (
     <li className={`connect-step is-${status}`}>
       {status === 'done' ? (
@@ -63,7 +84,9 @@ export function ConnectDialog({ state, onClose }: Props) {
   };
   const openExternal = (kind: 'device' | 'install') => {
     setActionError(null);
-    api.openExternalGithub(kind).catch((e: unknown) => setActionError(errorText(e)));
+    api
+      .openExternalGithub(kind)
+      .catch((e: unknown) => setActionError(errorText(e)));
   };
   const cancel = () => {
     void api.cancelConnect().catch(() => {});
@@ -74,19 +97,32 @@ export function ConnectDialog({ state, onClose }: Props) {
   const deviceSignIn = !(state?.kind === 'disconnected' && !state.deviceSignIn);
   const tokenView = tokenOpen || !deviceSignIn;
   const priorError = state?.kind === 'error' ? state.message : null;
-  const activeStep = kind === 'signing-in' ? 2 : kind === 'needs-install' ? 3 : kind === 'choose-repo' ? 4 : 2;
-  const st = (n: number): 'done' | 'active' | 'todo' => (n < activeStep ? 'done' : n === activeStep ? 'active' : 'todo');
+  const activeStep =
+    kind === 'signing-in'
+      ? 2
+      : kind === 'needs-install'
+        ? 3
+        : kind === 'choose-repo'
+          ? 4
+          : 2;
+  const st = (n: number): 'done' | 'active' | 'todo' =>
+    n < activeStep ? 'done' : n === activeStep ? 'active' : 'todo';
 
   const submitToken = (e: React.FormEvent) => {
     e.preventDefault();
     if (!token.trim()) return setFieldError('Paste your access token.');
-    if (!REPO_URL.test(repoUrl.trim())) return setFieldError('Enter the repo address, like https://github.com/you/spec-library.');
+    if (!REPO_URL.test(repoUrl.trim()))
+      return setFieldError(
+        'Enter the repo address, like https://github.com/you/spec-library.',
+      );
     setFieldError(null);
     run(api.useToken(token.trim(), repoUrl.trim()));
   };
 
   const repos = state?.kind === 'choose-repo' ? state.repos : [];
-  const selected = repos.some((r) => r.fullName === picked) ? picked : (repos[0]?.fullName ?? '');
+  const selected = repos.some((r) => r.fullName === picked)
+    ? picked
+    : (repos[0]?.fullName ?? '');
 
   return (
     <Modal titleId="connect-title" onEscape={cancel} className="connect-dialog">
@@ -95,7 +131,8 @@ export function ConnectDialog({ state, onClose }: Props) {
           Back up your library to GitHub
         </h1>
         <p className="modal-lead">
-          Every spec, with its full history, goes to a private repo you own. After that, changes are pushed about a minute after you make them.
+          Every spec, with its full history, goes to a private repo you own.
+          After that, changes are pushed about a minute after you make them.
         </p>
       </div>
       {priorError && (
@@ -117,13 +154,16 @@ export function ConnectDialog({ state, onClose }: Props) {
               >
                 github.com/new
               </a>
-              . Name it anything, for example spec-library. Public repos can't be used.
+              . Name it anything, for example spec-library. Public repos can't
+              be used.
             </p>
           </Step>
           <Step n={2} status={st(2)} title="Sign in to GitHub">
             {state?.kind === 'signing-in' ? (
               <>
-                <p className="step-text">Enter this code on GitHub's sign-in page.</p>
+                <p className="step-text">
+                  Enter this code on GitHub's sign-in page.
+                </p>
                 <div className="code-row">
                   <span className="device-code" aria-label="Device code">
                     {state.userCode}
@@ -141,7 +181,11 @@ export function ConnectDialog({ state, onClose }: Props) {
                   >
                     {copied ? 'Copied' : 'Copy code'}
                   </button>
-                  <button type="button" className="btn pill primary" onClick={() => openExternal('device')}>
+                  <button
+                    type="button"
+                    className="btn pill primary"
+                    onClick={() => openExternal('device')}
+                  >
                     Open GitHub
                   </button>
                 </div>
@@ -149,10 +193,19 @@ export function ConnectDialog({ state, onClose }: Props) {
               </>
             ) : deviceSignIn ? (
               <>
-                <p className="step-text">GitHub shows a short code to enter on its sign-in page.</p>
+                <p className="step-text">
+                  GitHub shows a short code to enter on its sign-in page.
+                </p>
                 <div className="code-row">
-                  <button type="button" className="btn pill primary" disabled={busy} onClick={() => run(api.beginDeviceSignIn())}>
-                    {state?.kind === 'error' && state.signInAgain ? 'Sign in again' : 'Sign in to GitHub'}
+                  <button
+                    type="button"
+                    className="btn pill primary"
+                    disabled={busy}
+                    onClick={() => run(api.beginDeviceSignIn())}
+                  >
+                    {state?.kind === 'error' && state.signInAgain
+                      ? 'Sign in again'
+                      : 'Sign in to GitHub'}
                   </button>
                 </div>
               </>
@@ -160,14 +213,30 @@ export function ConnectDialog({ state, onClose }: Props) {
               <p className="step-text">Use a token instead.</p>
             )}
           </Step>
-          <Step n={3} status={st(3)} title="Give Spec Vault access to that repo">
-            <p className="step-text">GitHub asks which repos Spec Vault may use. Pick only your library repo.</p>
+          <Step
+            n={3}
+            status={st(3)}
+            title="Give Spec Vault access to that repo"
+          >
+            <p className="step-text">
+              GitHub asks which repos Spec Vault may use. Pick only your library
+              repo.
+            </p>
             {state?.kind === 'needs-install' && (
               <div className="code-row">
-                <button type="button" className="btn pill primary" onClick={() => openExternal('install')}>
+                <button
+                  type="button"
+                  className="btn pill primary"
+                  onClick={() => openExternal('install')}
+                >
                   Give access
                 </button>
-                <button type="button" className="btn pill" disabled={busy} onClick={() => run(api.installDone())}>
+                <button
+                  type="button"
+                  className="btn pill"
+                  disabled={busy}
+                  onClick={() => run(api.installDone())}
+                >
                   I've done this
                 </button>
               </div>
@@ -182,14 +251,22 @@ export function ConnectDialog({ state, onClose }: Props) {
                   </p>
                 )}
                 {repos.length === 0 ? (
-                  <p className="step-text">No repos are shared with Spec Vault yet. Give access to your library repo, then try again.</p>
+                  <p className="step-text">
+                    No repos are shared with Spec Vault yet. Give access to your
+                    library repo, then try again.
+                  </p>
                 ) : (
                   <>
                     <label htmlFor="repo-pick" className="field-label">
                       Repository
                     </label>
                     <div className="code-row">
-                      <select id="repo-pick" className="field" value={selected} onChange={(e) => setPicked(e.target.value)}>
+                      <select
+                        id="repo-pick"
+                        className="field"
+                        value={selected}
+                        onChange={(e) => setPicked(e.target.value)}
+                      >
                         {repos.map((r) => (
                           <option key={r.fullName} value={r.fullName}>
                             {r.fullName}
@@ -197,7 +274,12 @@ export function ConnectDialog({ state, onClose }: Props) {
                           </option>
                         ))}
                       </select>
-                      <button type="button" className="btn pill primary" disabled={busy || !selected} onClick={() => run(api.chooseRepo(selected))}>
+                      <button
+                        type="button"
+                        className="btn pill primary"
+                        disabled={busy || !selected}
+                        onClick={() => run(api.chooseRepo(selected))}
+                      >
                         Use this repo
                       </button>
                     </div>
@@ -212,11 +294,21 @@ export function ConnectDialog({ state, onClose }: Props) {
       )}
       {tokenView && (
         <form className="token-form" onSubmit={submitToken} noValidate>
-          <p className="step-text">Paste a fine-grained access token that can read and write contents of your library repo.</p>
+          <p className="step-text">
+            Paste a fine-grained access token that can read and write contents
+            of your library repo.
+          </p>
           <label htmlFor="token-field" className="field-label">
             Access token
           </label>
-          <input id="token-field" className="field" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} />
+          <input
+            id="token-field"
+            className="field"
+            type="password"
+            autoComplete="off"
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+          />
           <label htmlFor="repo-url-field" className="field-label">
             Repository address
           </label>

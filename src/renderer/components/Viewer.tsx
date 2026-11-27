@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { GithubState, SkippedFile, SpecSummary, VersionInfo } from '../../shared/types';
+import type {
+  GithubState,
+  SkippedFile,
+  SpecSummary,
+  VersionInfo,
+} from '../../shared/types';
 import { diffLines } from '../lib/diff';
 import { clockTime, monthDay } from '../lib/groupByDay';
 import { relativeTime } from '../lib/relativeTime';
@@ -32,7 +37,9 @@ export function Viewer({ spec, onOpened }: Props) {
   const [highlight, setHighlight] = useState(true);
   const [copied, setCopied] = useState(false);
   const [lastPushAt, setLastPushAt] = useState<string | null>(null);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const openedId = useRef<string | null>(null);
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
@@ -80,7 +87,10 @@ export function Viewer({ spec, onOpened }: Props) {
   }, [spec.id, spec.contentHash, spec.updatedAt]);
 
   const currentOid = versions?.[0]?.oid ?? null;
-  const shownOid = selected && versions?.some((v) => v.oid === selected) ? selected : currentOid;
+  const shownOid =
+    selected && versions?.some((v) => v.oid === selected)
+      ? selected
+      : currentOid;
   const viewingOlder = shownOid !== null && shownOid !== currentOid;
 
   // Fetch the text of the current and shown versions (blobs never change, so cache by oid).
@@ -113,7 +123,10 @@ export function Viewer({ spec, onOpened }: Props) {
     const apply = (s: GithubState) => {
       if (alive) setLastPushAt('lastPushAt' in s ? s.lastPushAt : null);
     };
-    api.getGithubState().then(apply).catch(() => undefined);
+    api
+      .getGithubState()
+      .then(apply)
+      .catch(() => undefined);
     const off = api.onGithubState(apply);
     return () => {
       alive = false;
@@ -149,7 +162,10 @@ export function Viewer({ spec, onOpened }: Props) {
 
   const shownVersion = versions?.find((v) => v.oid === shownOid);
   const lines =
-    viewingOlder && highlight && shownText !== undefined && currentText !== undefined
+    viewingOlder &&
+    highlight &&
+    shownText !== undefined &&
+    currentText !== undefined
       ? diffLines(shownText, currentText)
       : null;
 
@@ -161,12 +177,17 @@ export function Viewer({ spec, onOpened }: Props) {
           {viewingOlder && shownVersion && (
             <div className="banner" role="status">
               <span>
-                Viewing an earlier version from {monthDay(new Date(shownVersion.at), now)},{' '}
+                Viewing an earlier version from{' '}
+                {monthDay(new Date(shownVersion.at), now)},{' '}
                 {clockTime(new Date(shownVersion.at))}
               </span>
               <span className="grow" />
               <label className="toggle">
-                <input type="checkbox" checked={highlight} onChange={(e) => setHighlight(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={highlight}
+                  onChange={(e) => setHighlight(e.target.checked)}
+                />
                 Highlight changes
               </label>
               <button type="button" className="btn" onClick={backToCurrent}>
@@ -176,12 +197,18 @@ export function Viewer({ spec, onOpened }: Props) {
           )}
           <div className="titlerow">
             <h1 className="ttl">{spec.name}</h1>
-            <button type="button" className="btn copy" onClick={copy} disabled={shownText === undefined}>
+            <button
+              type="button"
+              className="btn copy"
+              onClick={copy}
+              disabled={shownText === undefined}
+            >
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
           <p className="meta">
-            {TYPE_LABELS[spec.type]} · {spec.tool} · Updated {relativeTime(spec.updatedAt, now)}
+            {TYPE_LABELS[spec.type]} · {spec.tool} · Updated{' '}
+            {relativeTime(spec.updatedAt, now)}
           </p>
           {spec.syncStatus === 'ok' && (
             <div className="sync-row">
@@ -193,16 +220,25 @@ export function Viewer({ spec, onOpened }: Props) {
               )}
             </div>
           )}
-          {spec.syncStatus !== 'ok' && spec.githubUrl && !locked && spec.syncStatus !== 'none' && (
-            <div className="sync-row">
-              <button type="button" className="btn" onClick={openOnGitHub}>
-                Open on GitHub
-              </button>
-            </div>
-          )}
+          {spec.syncStatus !== 'ok' &&
+            spec.githubUrl &&
+            !locked &&
+            spec.syncStatus !== 'none' && (
+              <div className="sync-row">
+                <button type="button" className="btn" onClick={openOnGitHub}>
+                  Open on GitHub
+                </button>
+              </div>
+            )}
           <div className="lock-row">
             <label className="toggle">
-              <input type="checkbox" checked={locked} onChange={(e) => confirmLock.request(spec, e.currentTarget.checked)} />
+              <input
+                type="checkbox"
+                checked={locked}
+                onChange={(e) =>
+                  confirmLock.request(spec, e.currentTarget.checked)
+                }
+              />
               Always local
             </label>
             <p className="hint">
@@ -217,20 +253,26 @@ export function Viewer({ spec, onOpened }: Props) {
           ) : lines ? (
             <div className="content diff">
               {lines.map((l, i) => (
-                <div key={i} className={`l${l.kind === 'same' ? '' : ` ${l.kind}`}`}>
+                <div
+                  key={i}
+                  className={`l${l.kind === 'same' ? '' : ` ${l.kind}`}`}
+                >
                   {l.text}
                 </div>
               ))}
             </div>
           ) : (
-            shownText !== undefined && <pre className="content">{shownText}</pre>
+            shownText !== undefined && (
+              <pre className="content">{shownText}</pre>
+            )
           )}
           {(spec.files.length > 0 || spec.skipped.length > 0) && (
             <section className="skill-files" aria-label="Files in this skill">
               <h2 className="files-head">Files in this skill</h2>
               <ul>
                 <li>
-                  <span className="file-name">SKILL.md</span> <span className="muted">shown above</span>
+                  <span className="file-name">SKILL.md</span>{' '}
+                  <span className="muted">shown above</span>
                 </li>
                 {spec.files.map((f) => (
                   <li key={f}>

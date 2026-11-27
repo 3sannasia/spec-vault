@@ -20,14 +20,20 @@ describe('relativeTime', () => {
   });
 
   it('says Yesterday for the previous calendar day', () => {
-    expect(relativeTime(new Date(2026, 10, 23, 23, 0).toISOString(), now)).toBe('Yesterday');
+    expect(relativeTime(new Date(2026, 10, 23, 23, 0).toISOString(), now)).toBe(
+      'Yesterday',
+    );
   });
 
   it('shows month and day in the same year', () => {
-    expect(relativeTime(new Date(2026, 10, 3).toISOString(), now)).toBe('Nov 3');
+    expect(relativeTime(new Date(2026, 10, 3).toISOString(), now)).toBe(
+      'Nov 3',
+    );
   });
 
   it('adds the year for other years', () => {
-    expect(relativeTime(new Date(2025, 10, 3).toISOString(), now)).toBe('Nov 3, 2025');
+    expect(relativeTime(new Date(2025, 10, 3).toISOString(), now)).toBe(
+      'Nov 3, 2025',
+    );
   });
 });

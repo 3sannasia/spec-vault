@@ -42,20 +42,33 @@ function translate(err: unknown, token: string): Error {
   const message = scrub(String(e?.message ?? err), token);
   const status = e?.data?.statusCode;
   if (status === 401 || status === 403 || e?.code === 'UserCanceledError') {
-    return new GithubAuthError(`GitHub refused the token (HTTP ${status ?? 401})`);
+    return new GithubAuthError(
+      `GitHub refused the token (HTTP ${status ?? 401})`,
+    );
   }
   if (e?.code === 'GitPushError') {
     // The server answered, but refused the ref update.
     const detail = `${message} ${scrub(String(e.data?.prettyDetails ?? ''), token)}`;
-    if (NOT_FAST_FORWARD.test(detail)) return new PushRejectedError('GitHub has commits this Mac does not have yet');
-    if (DECLINED.test(detail)) return new ProtectedBranchError('GitHub declined the push');
+    if (NOT_FAST_FORWARD.test(detail))
+      return new PushRejectedError(
+        'GitHub has commits this Mac does not have yet',
+      );
+    if (DECLINED.test(detail))
+      return new ProtectedBranchError('GitHub declined the push');
     return new Error(message);
   }
   if (e?.code === 'PushRejectedError' || NOT_FAST_FORWARD.test(message)) {
-    return new PushRejectedError('GitHub has commits this Mac does not have yet');
+    return new PushRejectedError(
+      'GitHub has commits this Mac does not have yet',
+    );
   }
   const code = e?.code ?? e?.cause?.code;
-  if ((code && NETWORK_CODES.has(code)) || /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|socket hang up/i.test(message)) {
+  if (
+    (code && NETWORK_CODES.has(code)) ||
+    /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed|socket hang up/i.test(
+      message,
+    )
+  ) {
     return new GithubNetworkError(message);
   }
   return new Error(message);
@@ -69,16 +82,28 @@ function auth(token: string) {
  * Fetch `main` into refs/remotes/origin/main; its oid, or null when the remote is empty. A remote
  * with other branches or tags but no `main` raises NoMainBranchError.
  */
-export async function fetchRemote(dir: string, url: string, token: string): Promise<string | null> {
+export async function fetchRemote(
+  dir: string,
+  url: string,
+  token: string,
+): Promise<string | null> {
   try {
     const info = await git.getRemoteInfo({ http, url, onAuth: auth(token) });
     if (!info.refs?.heads?.main) {
-      const others = Object.keys(info.refs?.heads ?? {}).length + Object.keys(info.refs?.tags ?? {}).length;
-      if (others > 0) throw new NoMainBranchError('The repo has branches but no main branch');
+      const others =
+        Object.keys(info.refs?.heads ?? {}).length +
+        Object.keys(info.refs?.tags ?? {}).length;
+      if (others > 0)
+        throw new NoMainBranchError('The repo has branches but no main branch');
       return null;
     }
     // fetch maps remote branches through this refspec; the url itself is passed on every call
-    await git.setConfig({ fs, dir, path: 'remote.origin.fetch', value: '+refs/heads/*:refs/remotes/origin/*' });
+    await git.setConfig({
+      fs,
+      dir,
+      path: 'remote.origin.fetch',
+      value: '+refs/heads/*:refs/remotes/origin/*',
+    });
     await git.fetch({
       fs,
       http,
@@ -102,7 +127,11 @@ export async function fetchRemote(dir: string, url: string, token: string): Prom
  * Push `main`. Never forced: a remote with commits we lack raises PushRejectedError; a declined
  * update (branch protection) raises ProtectedBranchError.
  */
-export async function pushRemote(dir: string, url: string, token: string): Promise<void> {
+export async function pushRemote(
+  dir: string,
+  url: string,
+  token: string,
+): Promise<void> {
   try {
     const result = await git.push({
       fs,
@@ -116,25 +145,37 @@ export async function pushRemote(dir: string, url: string, token: string): Promi
     });
     if (result.ok === false) {
       const detail = scrub(result.error ?? '', token);
-      if (NOT_FAST_FORWARD.test(detail)) throw new PushRejectedError('GitHub has commits this Mac does not have yet');
-      if (DECLINED.test(detail)) throw new ProtectedBranchError('GitHub declined the push');
+      if (NOT_FAST_FORWARD.test(detail))
+        throw new PushRejectedError(
+          'GitHub has commits this Mac does not have yet',
+        );
+      if (DECLINED.test(detail))
+        throw new ProtectedBranchError('GitHub declined the push');
       throw new Error(`Push failed: ${detail}`);
     }
   } catch (err) {
-    if (err instanceof PushRejectedError || err instanceof ProtectedBranchError) throw err;
+    if (err instanceof PushRejectedError || err instanceof ProtectedBranchError)
+      throw err;
     throw translate(err, token);
   }
 }
 
 function isManaged(filepath: string, managed: Set<string>): boolean {
   if (managed.has(filepath)) return true;
-  for (const entry of managed) if (filepath.startsWith(`${entry}/`)) return true;
+  for (const entry of managed)
+    if (filepath.startsWith(`${entry}/`)) return true;
   return false;
 }
 
 /** Files changed by one commit relative to its first parent (all files for a root commit). */
-async function changedIn(dir: string, oid: string, parent: string | undefined): Promise<string[]> {
-  const trees = parent ? [git.TREE({ ref: parent }), git.TREE({ ref: oid })] : [git.TREE({ ref: oid })];
+async function changedIn(
+  dir: string,
+  oid: string,
+  parent: string | undefined,
+): Promise<string[]> {
+  const trees = parent
+    ? [git.TREE({ ref: parent }), git.TREE({ ref: oid })]
+    : [git.TREE({ ref: oid })];
   const out: string[] = [];
   await git.walk({
     fs,

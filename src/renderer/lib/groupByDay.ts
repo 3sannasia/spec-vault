@@ -1,6 +1,19 @@
 import type { VersionInfo } from '../../shared/types';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 function dayKey(d: Date): string {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -9,13 +22,19 @@ function dayKey(d: Date): string {
 /** `Nov 3`, with the year added when it differs from `now`'s. */
 export function monthDay(d: Date, now: Date): string {
   const md = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-  return d.getFullYear() === now.getFullYear() ? md : `${md}, ${d.getFullYear()}`;
+  return d.getFullYear() === now.getFullYear()
+    ? md
+    : `${md}, ${d.getFullYear()}`;
 }
 
 /** `Today`, `Yesterday`, or `Nov 3` (local time). */
 export function dayLabel(d: Date, now: Date): string {
   if (dayKey(d) === dayKey(now)) return 'Today';
-  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const yesterday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - 1,
+  );
   if (dayKey(d) === dayKey(yesterday)) return 'Yesterday';
   return monthDay(d, now);
 }
@@ -28,8 +47,13 @@ export function clockTime(d: Date): string {
 }
 
 /** Versions grouped by local day, newest day and newest version first. */
-export function groupByDay(versions: VersionInfo[], now: Date): { day: string; versions: VersionInfo[] }[] {
-  const sorted = [...versions].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+export function groupByDay(
+  versions: VersionInfo[],
+  now: Date,
+): { day: string; versions: VersionInfo[] }[] {
+  const sorted = [...versions].sort(
+    (x, y) => Date.parse(y.at) - Date.parse(x.at),
+  );
   const groups: { key: string; day: string; versions: VersionInfo[] }[] = [];
   for (const v of sorted) {
     const d = new Date(v.at);

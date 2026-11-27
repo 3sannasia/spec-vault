@@ -21,7 +21,9 @@ export function diffLines(oldText: string, newText: string): DiffLine[] {
     endA--;
     endB--;
   }
-  const out: DiffLine[] = a.slice(0, start).map((text) => ({ kind: 'same', text }));
+  const out: DiffLine[] = a
+    .slice(0, start)
+    .map((text) => ({ kind: 'same', text }));
   out.push(...diffMiddle(a.slice(start, endA), b.slice(start, endB)));
   for (let i = endA; i < a.length; i++) out.push({ kind: 'same', text: a[i] });
   return out;
@@ -41,7 +43,10 @@ function diffMiddle(a: string[], b: string[]): DiffLine[] {
   const dp = new Uint32Array((n + 1) * w);
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      dp[i * w + j] = a[i] === b[j] ? dp[(i + 1) * w + j + 1] + 1 : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
+      dp[i * w + j] =
+        a[i] === b[j]
+          ? dp[(i + 1) * w + j + 1] + 1
+          : Math.max(dp[(i + 1) * w + j], dp[i * w + j + 1]);
     }
   }
   let i = 0;

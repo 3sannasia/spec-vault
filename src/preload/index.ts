@@ -1,10 +1,15 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { GithubState, SpecVaultApi, SyncStatus } from '../shared/types';
 
-const invoke = (method: string, ...args: unknown[]) => ipcRenderer.invoke(`spec-vault:${method}`, ...args);
+const invoke = (method: string, ...args: unknown[]) =>
+  ipcRenderer.invoke(`spec-vault:${method}`, ...args);
 
-function subscribe<T extends unknown[]>(channel: string, cb: (...args: T) => void): () => void {
-  const listener = (_e: IpcRendererEvent, ...args: unknown[]) => cb(...(args as T));
+function subscribe<T extends unknown[]>(
+  channel: string,
+  cb: (...args: T) => void,
+): () => void {
+  const listener = (_e: IpcRendererEvent, ...args: unknown[]) =>
+    cb(...(args as T));
   ipcRenderer.on(channel, listener);
   return () => {
     ipcRenderer.removeListener(channel, listener);
@@ -29,9 +34,11 @@ const api: SpecVaultApi = {
   openReleasePage: (url) => invoke('openReleasePage', url),
   onSpecsChanged: (cb) => subscribe('spec-vault:specs-changed', () => cb()),
   onStatus: (cb) => subscribe<[SyncStatus]>('spec-vault:status', (s) => cb(s)),
-  onRemoveFailed: (cb) => subscribe<[string]>('spec-vault:remove-failed', (f) => cb(f)),
+  onRemoveFailed: (cb) =>
+    subscribe<[string]>('spec-vault:remove-failed', (f) => cb(f)),
   getGithubState: () => invoke('getGithubState'),
-  onGithubState: (cb) => subscribe<[GithubState]>('spec-vault:github-state', (s) => cb(s)),
+  onGithubState: (cb) =>
+    subscribe<[GithubState]>('spec-vault:github-state', (s) => cb(s)),
   beginDeviceSignIn: () => invoke('beginDeviceSignIn'),
   useToken: (token, repoUrl) => invoke('useToken', token, repoUrl),
   installDone: () => invoke('installDone'),

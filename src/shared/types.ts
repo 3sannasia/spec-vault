@@ -105,13 +105,38 @@ export type GithubState =
   | { kind: 'disconnected'; deviceSignIn: boolean }
   | { kind: 'signing-in'; userCode: string; verificationUri: string }
   | { kind: 'needs-install'; installUrl: string }
-  | { kind: 'choose-repo'; repos: { fullName: string; private: boolean }[]; error: string | null }
-  | { kind: 'confirm-takeover'; repo: string; macName: string; lastPushAt: string | null; specCount: number; versionCount: number }
+  | {
+      kind: 'choose-repo';
+      repos: { fullName: string; private: boolean }[];
+      error: string | null;
+    }
+  | {
+      kind: 'confirm-takeover';
+      repo: string;
+      macName: string;
+      lastPushAt: string | null;
+      specCount: number;
+      versionCount: number;
+    }
   | { kind: 'uploading'; repo: string; lastPushAt: string | null }
   | { kind: 'idle'; repo: string; lastPushAt: string | null }
-  | { kind: 'waiting'; repo: string; pushAt: string; count: number; locked: number; lastPushAt: string | null }
+  | {
+      kind: 'waiting';
+      repo: string;
+      pushAt: string;
+      count: number;
+      locked: number;
+      lastPushAt: string | null;
+    }
   | { kind: 'pushing'; repo: string; lastPushAt: string | null }
-  | { kind: 'error'; repo: string; message: string; signInAgain: boolean; retryAt: string | null; lastPushAt: string | null }
+  | {
+      kind: 'error';
+      repo: string;
+      message: string;
+      signInAgain: boolean;
+      retryAt: string | null;
+      lastPushAt: string | null;
+    }
   | {
       kind: 'paused';
       repo: string;
@@ -127,7 +152,10 @@ export type AddFolderResult =
   | { added: false }
   | { added: false; path: string; error: string };
 
-export type UpdateInfo = { state: 'current' } | { state: 'available'; version: string; url: string } | { state: 'failed' };
+export type UpdateInfo =
+  | { state: 'current' }
+  | { state: 'available'; version: string; url: string }
+  | { state: 'failed' };
 
 export interface SpecVaultApi {
   /** Resolves after the initial scan. */
@@ -172,7 +200,9 @@ export interface SpecVaultApi {
   /** Only opens a file page inside the connected repo. */
   openOnGitHub(id: string): Promise<void>;
   /** Only opens github.com/new, the device sign-in page, the app install page or the connected repo. */
-  openExternalGithub(kind: 'new-repo' | 'device' | 'install' | 'repo'): Promise<void>;
+  openExternalGithub(
+    kind: 'new-repo' | 'device' | 'install' | 'repo',
+  ): Promise<void>;
 }
 
 declare global {

@@ -23,24 +23,35 @@ export function toolSlug(tool: ToolName): string {
 
 /** The path below the tool slug; older vault metas lack it, so derive it from the source path. */
 export function libraryRelOf(meta: StoredSpec, userRootPath: string): string {
-  return meta.libraryRel ? meta.libraryRel : libraryRelForStored(meta, userRootPath);
+  return meta.libraryRel
+    ? meta.libraryRel
+    : libraryRelForStored(meta, userRootPath);
 }
 
 /** A skill lives in the library as its folder: SKILL.md plus its supporting files. */
 export function isSkillRel(libraryRel: string): boolean {
-  return path.posix.basename(libraryRel) === 'SKILL.md' && libraryRel.includes('/');
+  return (
+    path.posix.basename(libraryRel) === 'SKILL.md' && libraryRel.includes('/')
+  );
 }
 
 /**
  * The project folder's name in the library: its basename, or `<name>-2`, `<name>-3`… when another
  * root already has that name (ignoring case). Saved into projectNames so the answer never changes.
  */
-export function projectName(rootPath: string, projectNames: Record<string, string>): string {
+export function projectName(
+  rootPath: string,
+  projectNames: Record<string, string>,
+): string {
   const saved = projectNames[rootPath];
   if (saved) return saved;
   const base = path.basename(rootPath) || 'project';
   // Compared without case: on a Mac (APFS) MyApp and myapp are the same folder.
-  const used = new Set(Object.entries(projectNames).filter(([r]) => r !== rootPath).map(([, n]) => n.toLowerCase()));
+  const used = new Set(
+    Object.entries(projectNames)
+      .filter(([r]) => r !== rootPath)
+      .map(([, n]) => n.toLowerCase()),
+  );
   let name = base;
   for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base}-${n}`;
   projectNames[rootPath] = name;
@@ -51,11 +62,16 @@ export function projectName(rootPath: string, projectNames: Record<string, strin
  * Where a spec belongs in the library, before collision suffixes. For a skill this is its folder.
  * A project root not yet in projectNames is given a name there (see projectName).
  */
-export function basePath(meta: StoredSpec, userRootPath: string, projectNames: Record<string, string>): string {
+export function basePath(
+  meta: StoredSpec,
+  userRootPath: string,
+  projectNames: Record<string, string>,
+): string {
   let rel = libraryRelOf(meta, userRootPath);
   if (isSkillRel(rel)) rel = path.posix.dirname(rel);
   let out = `${toolSlug(meta.tool)}/${rel}`;
-  if (meta.rootPath !== userRootPath) out = `projects/${projectName(meta.rootPath, projectNames)}/${out}`;
+  if (meta.rootPath !== userRootPath)
+    out = `projects/${projectName(meta.rootPath, projectNames)}/${out}`;
   if (meta.sourceRemoved) out = `no-longer-in-use/${out}`;
   return out;
 }
@@ -81,11 +97,19 @@ function sameBase(p: string, base: string): boolean {
  * The library path for spec `id`: its existing path when that came from the same base, otherwise
  * base, or the first of base-2, base-3… that no other id uses.
  */
-export function assignPath(id: string, base: string, taken: Record<string, string>): string {
+export function assignPath(
+  id: string,
+  base: string,
+  taken: Record<string, string>,
+): string {
   const mine = taken[id];
   if (mine && sameBase(mine, base)) return mine;
   // Compared without case: a clone on a Mac (APFS) would put Review.md and review.md in one file.
-  const used = new Set(Object.entries(taken).filter(([k]) => k !== id).map(([, p]) => p.toLowerCase()));
+  const used = new Set(
+    Object.entries(taken)
+      .filter(([k]) => k !== id)
+      .map(([, p]) => p.toLowerCase()),
+  );
   if (!used.has(base.toLowerCase())) return base;
   for (let n = 2; ; n++) {
     const p = suffixed(base, n);

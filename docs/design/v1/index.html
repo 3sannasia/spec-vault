@@ -1,428 +1,1123 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Spec Vault Workflow Manager</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/* Document-style editor: a spec list, a page, and a Google Docs-like version history panel. Light theme. */
-:root{
-  --bg:#f0eee6; --paper:#fdfcf8; --line:#ddd9cc; --line-soft:#e8e5da; --text:#2b2a27; --muted:#7a776d;
-  --accent:#d97757; --accent-dark:#c0613f; --accent-soft:#f6e2d8; --accent-ink:#8f3f22;
-  --hover:#e7e4d9; --hover-soft:#f6f4ec; --add:#dce8c8; --del:#f5d6cc; --del-ink:#9a3b24;
-  --serif:"Newsreader",Georgia,"Times New Roman",serif;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color-scheme:light;
-}
-*{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans)}
-button,input,select,textarea{font:inherit;color:inherit}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.app{display:grid;grid-template-columns:240px minmax(0,1fr) 0;height:100%;transition:grid-template-columns .2s}
-.app.hist-open{grid-template-columns:240px minmax(0,1fr) 300px}
-.side{background:var(--bg);border-right:1px solid var(--line);padding:14px 10px;overflow:auto;display:flex;flex-direction:column;gap:4px}
-.brand{font-family:var(--serif);font-weight:500;font-size:22px;padding:4px 6px 12px;display:flex;align-items:center;gap:8px}
-.brand::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent)}
-.new{padding:8px 12px;border:1px solid var(--line);background:var(--paper);border-radius:20px;cursor:pointer;font-size:13px;text-align:left;margin-bottom:8px}
-.new{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:500}
-.new:hover{background:var(--accent-dark)}
-.spec{padding:8px 10px;border-radius:8px;cursor:pointer}
-.spec:hover{background:var(--hover)}
-.spec.sel{background:var(--accent-soft)}
-.spec .t{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.spec .s{font-size:12px;color:var(--muted)}
-.note{font-size:12px;color:var(--muted);padding:12px 6px;margin-top:auto}
-.main{display:flex;flex-direction:column;min-width:0;min-height:0}
-.bar{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
-.docname{font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.saved{font-size:12px;color:var(--muted);white-space:nowrap}
-.grow{flex:1}
-.btn{padding:6px 14px;border:1px solid var(--line);background:var(--paper);border-radius:18px;cursor:pointer;font-size:13px;white-space:nowrap}
-.btn:hover{background:var(--hover-soft)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.primary:hover{background:var(--accent-dark)}
-.btn.on{background:var(--accent-soft);border-color:#ecc3b1;color:var(--accent-ink)}
-.page-wrap{flex:1;overflow:auto;padding:24px 16px 48px}
-.page{background:var(--paper);width:min(816px,100%);min-height:880px;margin:0 auto;box-shadow:0 1px 2px rgba(60,50,30,.12),0 8px 24px rgba(60,50,30,.06);border-radius:4px;padding:56px 72px}
-.banner{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--accent-soft);border:1px solid #ecc3b1;color:var(--accent-ink);border-radius:8px;padding:10px 12px;margin-bottom:24px;font-size:13px}
-.ttl{width:100%;border:0;background:none;font-family:var(--serif);font-size:34px;font-weight:500;letter-spacing:-.01em;outline:none;padding:0;margin:0 0 8px}
-.ttl.static{margin:0 0 8px}
-.meta{font-size:13px;color:var(--muted);margin-bottom:24px;display:flex;align-items:center;gap:8px}
-.meta select{border:1px solid var(--line);border-radius:6px;padding:3px 6px;background:var(--paper);cursor:pointer}
-.body{width:100%;min-height:600px;border:0;outline:none;resize:vertical;font:14px/1.7 var(--mono);color:var(--text);padding:0;background:none}
-.body.static{white-space:normal;font:14px/1.7 var(--mono)}
-.l{white-space:pre-wrap;word-break:break-word;min-height:1.7em;padding:0 4px;margin:0 -4px}
-.l.add{background:var(--add)}
-.l.del{background:var(--del);text-decoration:line-through;color:var(--del-ink)}
-.group{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:14px 10px 4px}
-.pathline{font-size:12px;color:var(--muted);margin:-12px 0 24px}
-.titlerow{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-.titlerow .ttl{flex:1;min-width:0}
-.copy{flex:none;margin-top:6px}
-.pathline code{font-family:var(--mono);background:var(--bg);padding:1px 6px;border-radius:4px;color:var(--text)}
-.hist{background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column;min-width:0;overflow:hidden}
-.hist-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;font-family:var(--serif);font-weight:500;font-size:20px}
-.hist-head button{border:0;background:none;font-size:18px;cursor:pointer;color:var(--muted);padding:0 4px}
-.hist-list{overflow:auto;flex:1;padding:0 8px 16px}
-.day{font-size:12px;color:var(--muted);padding:12px 8px 4px}
-.ventry{display:block;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:9px 10px;cursor:pointer;margin:2px 0}
-.ventry:hover{background:var(--hover-soft)}
-.ventry.sel{background:var(--accent-soft)}
-.vtime{font-size:13px;font-weight:500}
-.vmeta{font-size:12px;color:var(--muted)}
-.current-tag{color:var(--accent-dark);font-weight:500}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#2b2a27;color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:20}
-.toast.show{opacity:1}
-@media (max-width:900px){
-  .app,.app.hist-open{grid-template-columns:1fr;height:auto;min-height:100%}
-  .side{border-right:0;border-bottom:1px solid var(--line)}
-  .hist{border-left:0;border-top:1px solid var(--line)}
-  .page{padding:28px 20px}
-}
-</style>
-</head>
-<body>
-<div class="app" id="app">
-  <nav class="side" aria-label="Specs">
-    <div class="brand">Spec Vault</div>
-    <div id="list"></div>
-    <div class="note">Specs stay in your vault after a subscription ends, and every edit keeps its history.</div>
-  </nav>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spec Vault Workflow Manager</title>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Newsreader:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Document-style editor: a spec list, a page, and a Google Docs-like version history panel. Light theme. */
+      :root {
+        --bg: #f0eee6;
+        --paper: #fdfcf8;
+        --line: #ddd9cc;
+        --line-soft: #e8e5da;
+        --text: #2b2a27;
+        --muted: #7a776d;
+        --accent: #d97757;
+        --accent-dark: #c0613f;
+        --accent-soft: #f6e2d8;
+        --accent-ink: #8f3f22;
+        --hover: #e7e4d9;
+        --hover-soft: #f6f4ec;
+        --add: #dce8c8;
+        --del: #f5d6cc;
+        --del-ink: #9a3b24;
+        --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+        --sans:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial,
+          sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 var(--sans);
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr) 0;
+        height: 100%;
+        transition: grid-template-columns 0.2s;
+      }
+      .app.hist-open {
+        grid-template-columns: 240px minmax(0, 1fr) 300px;
+      }
+      .side {
+        background: var(--bg);
+        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        overflow: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .brand {
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: 22px;
+        padding: 4px 6px 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .brand::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .new {
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        border-radius: 20px;
+        cursor: pointer;
+        font-size: 13px;
+        text-align: left;
+        margin-bottom: 8px;
+      }
+      .new {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+        font-weight: 500;
+      }
+      .new:hover {
+        background: var(--accent-dark);
+      }
+      .spec {
+        padding: 8px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .spec:hover {
+        background: var(--hover);
+      }
+      .spec.sel {
+        background: var(--accent-soft);
+      }
+      .spec .t {
+        font-weight: 500;
+        font-size: 13px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .spec .s {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        padding: 12px 6px;
+        margin-top: auto;
+      }
+      .main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 16px;
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      .docname {
+        font-weight: 500;
+        font-size: 15px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .saved {
+        font-size: 12px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .grow {
+        flex: 1;
+      }
+      .btn {
+        padding: 6px 14px;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        border-radius: 18px;
+        cursor: pointer;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: var(--hover-soft);
+      }
+      .btn.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+      .btn.primary:hover {
+        background: var(--accent-dark);
+      }
+      .btn.on {
+        background: var(--accent-soft);
+        border-color: #ecc3b1;
+        color: var(--accent-ink);
+      }
+      .page-wrap {
+        flex: 1;
+        overflow: auto;
+        padding: 24px 16px 48px;
+      }
+      .page {
+        background: var(--paper);
+        width: min(816px, 100%);
+        min-height: 880px;
+        margin: 0 auto;
+        box-shadow:
+          0 1px 2px rgba(60, 50, 30, 0.12),
+          0 8px 24px rgba(60, 50, 30, 0.06);
+        border-radius: 4px;
+        padding: 56px 72px;
+      }
+      .banner {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        background: var(--accent-soft);
+        border: 1px solid #ecc3b1;
+        color: var(--accent-ink);
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 24px;
+        font-size: 13px;
+      }
+      .ttl {
+        width: 100%;
+        border: 0;
+        background: none;
+        font-family: var(--serif);
+        font-size: 34px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        outline: none;
+        padding: 0;
+        margin: 0 0 8px;
+      }
+      .ttl.static {
+        margin: 0 0 8px;
+      }
+      .meta {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 24px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .meta select {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 3px 6px;
+        background: var(--paper);
+        cursor: pointer;
+      }
+      .body {
+        width: 100%;
+        min-height: 600px;
+        border: 0;
+        outline: none;
+        resize: vertical;
+        font: 14px/1.7 var(--mono);
+        color: var(--text);
+        padding: 0;
+        background: none;
+      }
+      .body.static {
+        white-space: normal;
+        font: 14px/1.7 var(--mono);
+      }
+      .l {
+        white-space: pre-wrap;
+        word-break: break-word;
+        min-height: 1.7em;
+        padding: 0 4px;
+        margin: 0 -4px;
+      }
+      .l.add {
+        background: var(--add);
+      }
+      .l.del {
+        background: var(--del);
+        text-decoration: line-through;
+        color: var(--del-ink);
+      }
+      .group {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        padding: 14px 10px 4px;
+      }
+      .pathline {
+        font-size: 12px;
+        color: var(--muted);
+        margin: -12px 0 24px;
+      }
+      .titlerow {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .titlerow .ttl {
+        flex: 1;
+        min-width: 0;
+      }
+      .copy {
+        flex: none;
+        margin-top: 6px;
+      }
+      .pathline code {
+        font-family: var(--mono);
+        background: var(--bg);
+        padding: 1px 6px;
+        border-radius: 4px;
+        color: var(--text);
+      }
+      .hist {
+        background: var(--paper);
+        border-left: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .hist-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 16px 10px;
+        font-family: var(--serif);
+        font-weight: 500;
+        font-size: 20px;
+      }
+      .hist-head button {
+        border: 0;
+        background: none;
+        font-size: 18px;
+        cursor: pointer;
+        color: var(--muted);
+        padding: 0 4px;
+      }
+      .hist-list {
+        overflow: auto;
+        flex: 1;
+        padding: 0 8px 16px;
+      }
+      .day {
+        font-size: 12px;
+        color: var(--muted);
+        padding: 12px 8px 4px;
+      }
+      .ventry {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: none;
+        border-radius: 8px;
+        padding: 9px 10px;
+        cursor: pointer;
+        margin: 2px 0;
+      }
+      .ventry:hover {
+        background: var(--hover-soft);
+      }
+      .ventry.sel {
+        background: var(--accent-soft);
+      }
+      .vtime {
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .vmeta {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .current-tag {
+        color: var(--accent-dark);
+        font-weight: 500;
+      }
+      .toast {
+        position: fixed;
+        bottom: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #2b2a27;
+        color: #fff;
+        padding: 9px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+        max-width: 90vw;
+        z-index: 20;
+      }
+      .toast.show {
+        opacity: 1;
+      }
+      @media (max-width: 900px) {
+        .app,
+        .app.hist-open {
+          grid-template-columns: 1fr;
+          height: auto;
+          min-height: 100%;
+        }
+        .side {
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        .hist {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+        .page {
+          padding: 28px 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="app">
+      <nav class="side" aria-label="Specs">
+        <div class="brand">Spec Vault</div>
+        <div id="list"></div>
+        <div class="note">
+          Specs stay in your vault after a subscription ends, and every edit
+          keeps its history.
+        </div>
+      </nav>
 
-  <main class="main">
-    <header class="bar">
-      <div class="docname" id="docname"></div>
-      <span class="saved" id="saved" role="status" aria-live="polite"></span>
-      <span class="grow"></span>
-      <button class="btn" id="histBtn" onclick="toggleHistory()" aria-pressed="false">Version history</button>
-    </header>
-    <div class="page-wrap"><div class="page" id="page"></div></div>
-  </main>
+      <main class="main">
+        <header class="bar">
+          <div class="docname" id="docname"></div>
+          <span
+            class="saved"
+            id="saved"
+            role="status"
+            aria-live="polite"
+          ></span>
+          <span class="grow"></span>
+          <button
+            class="btn"
+            id="histBtn"
+            onclick="toggleHistory()"
+            aria-pressed="false"
+          >
+            Version history
+          </button>
+        </header>
+        <div class="page-wrap"><div class="page" id="page"></div></div>
+      </main>
 
-  <aside class="hist" id="hist" aria-label="Version history">
-    <div class="hist-head">Version history <button onclick="toggleHistory()" aria-label="Close version history">×</button></div>
-    <div class="hist-list" id="histList"></div>
-  </aside>
-</div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <aside class="hist" id="hist" aria-label="Version history">
+        <div class="hist-head">
+          Version history
+          <button onclick="toggleHistory()" aria-label="Close version history">
+            ×
+          </button>
+        </div>
+        <div class="hist-list" id="histList"></div>
+      </aside>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>
-const RUNTIMES = {claude:'Claude', cursor:'Cursor', codex:'Codex', grok:'Grok Bot'};
-const KINDS = {
-  command:{label:'Slash workflows'},
-  instructions:{label:'Instructions'},
-  subagent:{label:'Subagents'},
-  hook:{label:'Hooks'},
-  mcp:{label:'MCP servers'},
-  routine:{label:'Grok Bot routines'}
-};
-// Where each type is stored in each tool, from the tools' own docs.
-const PATHS = {
-  command:{claude:'.claude/skills/<name>/SKILL.md', cursor:'.cursor/skills/<name>/SKILL.md', codex:'.agents/skills/<name>/SKILL.md'},
-  instructions:{claude:'CLAUDE.md', cursor:'AGENTS.md or .cursor/rules/<name>.mdc', codex:'AGENTS.md'},
-  subagent:{claude:'.claude/agents/<name>.md', cursor:'.cursor/agents/<name>.md', codex:'.codex/agents/<name>.toml'},
-  hook:{claude:'hooks key in .claude/settings.json', cursor:'.cursor/hooks.json', codex:'.codex/hooks.json'},
-  mcp:{claude:'.mcp.json', cursor:'.cursor/mcp.json', codex:'[mcp_servers.<name>] in .codex/config.toml'}
-};
-function pathFor(kind, rt){
-  if(rt==='grok') return 'Stored in Grok Bot as a scheduled routine';
-  if(kind==='routine') return 'Routines are Grok Bot only. Change the type to copy it to another tool.';
-  return PATHS[kind][rt];
-}
-const MIN = 60e3, HOUR = 60*MIN, DAY = 24*HOUR;
+    <script>
+      const RUNTIMES = {
+        claude: 'Claude',
+        cursor: 'Cursor',
+        codex: 'Codex',
+        grok: 'Grok Bot',
+      };
+      const KINDS = {
+        command: { label: 'Slash workflows' },
+        instructions: { label: 'Instructions' },
+        subagent: { label: 'Subagents' },
+        hook: { label: 'Hooks' },
+        mcp: { label: 'MCP servers' },
+        routine: { label: 'Grok Bot routines' },
+      };
+      // Where each type is stored in each tool, from the tools' own docs.
+      const PATHS = {
+        command: {
+          claude: '.claude/skills/<name>/SKILL.md',
+          cursor: '.cursor/skills/<name>/SKILL.md',
+          codex: '.agents/skills/<name>/SKILL.md',
+        },
+        instructions: {
+          claude: 'CLAUDE.md',
+          cursor: 'AGENTS.md or .cursor/rules/<name>.mdc',
+          codex: 'AGENTS.md',
+        },
+        subagent: {
+          claude: '.claude/agents/<name>.md',
+          cursor: '.cursor/agents/<name>.md',
+          codex: '.codex/agents/<name>.toml',
+        },
+        hook: {
+          claude: 'hooks key in .claude/settings.json',
+          cursor: '.cursor/hooks.json',
+          codex: '.codex/hooks.json',
+        },
+        mcp: {
+          claude: '.mcp.json',
+          cursor: '.cursor/mcp.json',
+          codex: '[mcp_servers.<name>] in .codex/config.toml',
+        },
+      };
+      function pathFor(kind, rt) {
+        if (rt === 'grok') return 'Stored in Grok Bot as a scheduled routine';
+        if (kind === 'routine')
+          return 'Routines are Grok Bot only. Change the type to copy it to another tool.';
+        return PATHS[kind][rt];
+      }
+      const MIN = 60e3,
+        HOUR = 60 * MIN,
+        DAY = 24 * HOUR;
 
-const SPEC = {
-  review1:`Code review routine
+      const SPEC = {
+        review1: `Code review routine
 
 1. Read the diff and list changed public functions.
 2. Check error paths and input validation for each.
 3. Flag missing tests.
 4. Output a summary and a risk list.`,
-  review2:`Code review routine
+        review2: `Code review routine
 
 1. Read the diff and list changed public functions.
 2. Check error paths and input validation for each.
 3. Flag missing tests. Suggest one test per flagged path.
 4. Output a summary and a risk list.
 5. Skip style-only comments.`,
-  hooks:`Refactor to hooks
+        hooks: `Refactor to hooks
 
 1. Find class components in the selected folder.
 2. Convert state to useState and lifecycle to useEffect.
 3. Keep props and the public API unchanged.
 4. Run the test suite after each file.`,
-  migrate:`Migration checklist
+        migrate: `Migration checklist
 
 1. List the schema changes in the pending migration.
 2. Confirm each change has a reversible down step.
 3. Run the migration on a copy of staging.
 4. Report row counts before and after.`,
-  triage:`Morning issue triage
+        triage: `Morning issue triage
 
 Runs weekdays at 08:00.
 1. Pull issues opened in the last 24 hours.
 2. Label each as bug, question, or feature.
 3. Post a digest to the team channel.`,
-  deps:`Weekly dependency report
+        deps: `Weekly dependency report
 
 Runs Mondays at 09:00.
 1. List packages with new major versions.
 2. Note known advisories for each.
-3. Post the report as a single thread.`
-};
+3. Post the report as a single thread.`,
+      };
 
-const now = Date.now();
-const state = {
-  items:[
-    {id:'a', kind:'command', versions:[
-      {t:now-9*DAY, author:'You', title:'Code review routine', runtime:'claude', body:SPEC.review1},
-      {t:now-2*DAY, author:'You', title:'Code review routine', runtime:'claude', body:SPEC.review2},
-    ]},
-    {id:'b', kind:'command', versions:[{t:now-6*DAY, author:'You', title:'Refactor to hooks', runtime:'cursor', body:SPEC.hooks}]},
-    {id:'c', kind:'command', versions:[{t:now-4*DAY, author:'You', title:'Migration checklist', runtime:'codex', body:SPEC.migrate}]},
-    {id:'d', kind:'routine', versions:[{t:now-1*DAY, author:'You', title:'Morning issue triage', runtime:'grok', body:SPEC.triage}]},
-    {id:'e', kind:'routine', versions:[{t:now-1*HOUR, author:'You', title:'Weekly dependency report', runtime:'grok', body:SPEC.deps}]},
-    {id:'f', kind:'instructions', versions:[{t:now-5*DAY, author:'You', title:'Project conventions', runtime:'claude', body:'Project conventions\n\n- Use TypeScript strict mode.\n- Run npm test before every commit.\n- Prefer small pull requests.'}]},
-    {id:'g', kind:'subagent', versions:[{t:now-3*DAY, author:'You', title:'Test runner', runtime:'claude', body:'Test runner\n\nRuns the test suite, reads failures, and reports the smallest failing case. Read-only.'}]},
-    {id:'h', kind:'hook', versions:[{t:now-7*DAY, author:'You', title:'Format after edit', runtime:'cursor', body:'Format after edit\n\nEvent: afterFileEdit\nCommand: .cursor/hooks/format.sh'}]},
-    {id:'i', kind:'mcp', versions:[{t:now-8*DAY, author:'You', title:'GitHub server', runtime:'codex', body:'GitHub server\n\nCommand: npx -y @modelcontextprotocol/server-github\nEnvironment: GITHUB_TOKEN'}]}
-  ],
-  cur:'a',
-  live:null,        // editable copy of the current spec
-  view:null,        // index of a previous version being viewed, or null
-  highlight:false,
-  historyOpen:true,
-  timer:null,
-  uid:0
-};
-state.items[0].versions.push({t:now-3*HOUR, author:'You', title:'Code review routine', runtime:'claude', body:SPEC.review2.replace('Skip style-only comments.','Skip style-only comments. Keep summaries under ten lines.')});
-state.items[0].versions.splice(1,0);
-state.items[0].versions.splice(2,1);
-state.items[0].versions.push({t:now-3*HOUR, author:'You', title:'Code review routine', runtime:'claude', body:SPEC.review2.replace('Skip style-only comments.','Skip style-only comments. Keep summaries under ten lines.')});
-state.items[0].versions = [state.items[0].versions[0], state.items[0].versions[1]];
-state.items[0].versions.push({t:now-3*HOUR, author:'You', title:'Code review routine', runtime:'claude', body:SPEC.review2.replace('Skip style-only comments.','Skip style-only comments. Keep summaries under ten lines.')});
+      const now = Date.now();
+      const state = {
+        items: [
+          {
+            id: 'a',
+            kind: 'command',
+            versions: [
+              {
+                t: now - 9 * DAY,
+                author: 'You',
+                title: 'Code review routine',
+                runtime: 'claude',
+                body: SPEC.review1,
+              },
+              {
+                t: now - 2 * DAY,
+                author: 'You',
+                title: 'Code review routine',
+                runtime: 'claude',
+                body: SPEC.review2,
+              },
+            ],
+          },
+          {
+            id: 'b',
+            kind: 'command',
+            versions: [
+              {
+                t: now - 6 * DAY,
+                author: 'You',
+                title: 'Refactor to hooks',
+                runtime: 'cursor',
+                body: SPEC.hooks,
+              },
+            ],
+          },
+          {
+            id: 'c',
+            kind: 'command',
+            versions: [
+              {
+                t: now - 4 * DAY,
+                author: 'You',
+                title: 'Migration checklist',
+                runtime: 'codex',
+                body: SPEC.migrate,
+              },
+            ],
+          },
+          {
+            id: 'd',
+            kind: 'routine',
+            versions: [
+              {
+                t: now - 1 * DAY,
+                author: 'You',
+                title: 'Morning issue triage',
+                runtime: 'grok',
+                body: SPEC.triage,
+              },
+            ],
+          },
+          {
+            id: 'e',
+            kind: 'routine',
+            versions: [
+              {
+                t: now - 1 * HOUR,
+                author: 'You',
+                title: 'Weekly dependency report',
+                runtime: 'grok',
+                body: SPEC.deps,
+              },
+            ],
+          },
+          {
+            id: 'f',
+            kind: 'instructions',
+            versions: [
+              {
+                t: now - 5 * DAY,
+                author: 'You',
+                title: 'Project conventions',
+                runtime: 'claude',
+                body: 'Project conventions\n\n- Use TypeScript strict mode.\n- Run npm test before every commit.\n- Prefer small pull requests.',
+              },
+            ],
+          },
+          {
+            id: 'g',
+            kind: 'subagent',
+            versions: [
+              {
+                t: now - 3 * DAY,
+                author: 'You',
+                title: 'Test runner',
+                runtime: 'claude',
+                body: 'Test runner\n\nRuns the test suite, reads failures, and reports the smallest failing case. Read-only.',
+              },
+            ],
+          },
+          {
+            id: 'h',
+            kind: 'hook',
+            versions: [
+              {
+                t: now - 7 * DAY,
+                author: 'You',
+                title: 'Format after edit',
+                runtime: 'cursor',
+                body: 'Format after edit\n\nEvent: afterFileEdit\nCommand: .cursor/hooks/format.sh',
+              },
+            ],
+          },
+          {
+            id: 'i',
+            kind: 'mcp',
+            versions: [
+              {
+                t: now - 8 * DAY,
+                author: 'You',
+                title: 'GitHub server',
+                runtime: 'codex',
+                body: 'GitHub server\n\nCommand: npx -y @modelcontextprotocol/server-github\nEnvironment: GITHUB_TOKEN',
+              },
+            ],
+          },
+        ],
+        cur: 'a',
+        live: null, // editable copy of the current spec
+        view: null, // index of a previous version being viewed, or null
+        highlight: false,
+        historyOpen: true,
+        timer: null,
+        uid: 0,
+      };
+      state.items[0].versions.push({
+        t: now - 3 * HOUR,
+        author: 'You',
+        title: 'Code review routine',
+        runtime: 'claude',
+        body: SPEC.review2.replace(
+          'Skip style-only comments.',
+          'Skip style-only comments. Keep summaries under ten lines.',
+        ),
+      });
+      state.items[0].versions.splice(1, 0);
+      state.items[0].versions.splice(2, 1);
+      state.items[0].versions.push({
+        t: now - 3 * HOUR,
+        author: 'You',
+        title: 'Code review routine',
+        runtime: 'claude',
+        body: SPEC.review2.replace(
+          'Skip style-only comments.',
+          'Skip style-only comments. Keep summaries under ten lines.',
+        ),
+      });
+      state.items[0].versions = [
+        state.items[0].versions[0],
+        state.items[0].versions[1],
+      ];
+      state.items[0].versions.push({
+        t: now - 3 * HOUR,
+        author: 'You',
+        title: 'Code review routine',
+        runtime: 'claude',
+        body: SPEC.review2.replace(
+          'Skip style-only comments.',
+          'Skip style-only comments. Keep summaries under ten lines.',
+        ),
+      });
 
-/* helpers */
-function esc(s){return String(s ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function find(id){return state.items.find(i=>i.id===id);}
-function last(it){return it.versions[it.versions.length-1];}
-function clone(o){return JSON.parse(JSON.stringify(o));}
-function fmtTime(t){return new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});}
-function fmtDay(t){
-  const d=new Date(t), n=new Date();
-  const sameDay=(a,b)=>a.toDateString()===b.toDateString();
-  if(sameDay(d,n)) return 'Today';
-  const y=new Date(n); y.setDate(n.getDate()-1);
-  if(sameDay(d,y)) return 'Yesterday';
-  return d.toLocaleDateString([], {weekday:'long', month:'short', day:'numeric'});
-}
-function fmtFull(t){return new Date(t).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});}
-function toast(msg){
-  const t=document.getElementById('toast');
-  t.textContent=msg; t.classList.add('show');
-  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2000);
-}
-function setStatus(s){document.getElementById('saved').textContent=s;}
+      /* helpers */
+      function esc(s) {
+        return String(s ?? '').replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;',
+            })[c],
+        );
+      }
+      function find(id) {
+        return state.items.find((i) => i.id === id);
+      }
+      function last(it) {
+        return it.versions[it.versions.length - 1];
+      }
+      function clone(o) {
+        return JSON.parse(JSON.stringify(o));
+      }
+      function fmtTime(t) {
+        return new Date(t).toLocaleTimeString([], {
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      }
+      function fmtDay(t) {
+        const d = new Date(t),
+          n = new Date();
+        const sameDay = (a, b) => a.toDateString() === b.toDateString();
+        if (sameDay(d, n)) return 'Today';
+        const y = new Date(n);
+        y.setDate(n.getDate() - 1);
+        if (sameDay(d, y)) return 'Yesterday';
+        return d.toLocaleDateString([], {
+          weekday: 'long',
+          month: 'short',
+          day: 'numeric',
+        });
+      }
+      function fmtFull(t) {
+        return new Date(t).toLocaleString([], {
+          month: 'short',
+          day: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+      }
+      function toast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        clearTimeout(toast._t);
+        toast._t = setTimeout(() => t.classList.remove('show'), 2000);
+      }
+      function setStatus(s) {
+        document.getElementById('saved').textContent = s;
+      }
 
-/* diff for highlighting */
-function diffLines(a,b){
-  const n=a.length, m=b.length;
-  const dp=Array.from({length:n+1},()=>Array(m+1).fill(0));
-  for(let i=n-1;i>=0;i--) for(let j=m-1;j>=0;j--)
-    dp[i][j] = a[i]===b[j] ? dp[i+1][j+1]+1 : Math.max(dp[i+1][j], dp[i][j+1]);
-  const out=[]; let i=0, j=0;
-  while(i<n && j<m){
-    if(a[i]===b[j]){out.push([' ',a[i]]); i++; j++;}
-    else if(dp[i+1][j]>=dp[i][j+1]){out.push(['-',a[i]]); i++;}
-    else {out.push(['+',b[j]]); j++;}
-  }
-  while(i<n) out.push(['-',a[i++]]);
-  while(j<m) out.push(['+',b[j++]]);
-  return out;
-}
-function highlightHTML(prevBody, body){
-  const rows=diffLines((prevBody||'').split('\n'), body.split('\n'))
-    .filter(([t])=>t!=='-')   // show the version's text with additions highlighted and removed lines struck through
-    .map(([t,l])=>`<div class="l ${t==='+'?'add':''}">${esc(l)||' '}</div>`).join('');
-  return rows;
-}
+      /* diff for highlighting */
+      function diffLines(a, b) {
+        const n = a.length,
+          m = b.length;
+        const dp = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+        for (let i = n - 1; i >= 0; i--)
+          for (let j = m - 1; j >= 0; j--)
+            dp[i][j] =
+              a[i] === b[j]
+                ? dp[i + 1][j + 1] + 1
+                : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        const out = [];
+        let i = 0,
+          j = 0;
+        while (i < n && j < m) {
+          if (a[i] === b[j]) {
+            out.push([' ', a[i]]);
+            i++;
+            j++;
+          } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+            out.push(['-', a[i]]);
+            i++;
+          } else {
+            out.push(['+', b[j]]);
+            j++;
+          }
+        }
+        while (i < n) out.push(['-', a[i++]]);
+        while (j < m) out.push(['+', b[j++]]);
+        return out;
+      }
+      function highlightHTML(prevBody, body) {
+        const rows = diffLines((prevBody || '').split('\n'), body.split('\n'))
+          .filter(([t]) => t !== '-') // show the version's text with additions highlighted and removed lines struck through
+          .map(
+            ([t, l]) =>
+              `<div class="l ${t === '+' ? 'add' : ''}">${esc(l) || ' '}</div>`,
+          )
+          .join('');
+        return rows;
+      }
 
-/* editing and autosave */
-function touch(){
-  setStatus('Saving…');
-  clearTimeout(state.timer);
-  state.timer=setTimeout(saveLive, 1200);
-}
-function saveLive(){
-  clearTimeout(state.timer);
-  const it=find(state.cur); if(!it || !state.live) return;
-  const prev=last(it), L=state.live;
-  if(prev.title===L.title && prev.runtime===L.runtime && prev.body===L.body){
-    setStatus('All changes saved in Vault'); return;
-  }
-  const t=Date.now();
-  // Like Google Docs, edits by the same author within ten minutes join the current version.
-  if(t-prev.t < 10*MIN && prev.author==='You'){
-    Object.assign(prev,{title:L.title, runtime:L.runtime, body:L.body});
-  } else {
-    it.versions.push({t, author:'You', title:L.title, runtime:L.runtime, body:L.body});
-  }
-  setStatus('All changes saved in Vault');
-  renderHistory(); renderList();
-}
-function editTitle(v){state.live.title=v; touch(); renderList(); document.getElementById('docname').textContent=v||'Untitled spec';}
-function editKind(v){
-  const it=find(state.cur); it.kind=v;
-  if(v==='routine'){state.live.runtime='grok'; saveLive();}
-  renderList(); renderPageMeta();
-}
-function editRuntime(v){state.live.runtime=v; saveLive(); renderList(); renderPageMeta();}
-function editBody(v){state.live.body=v; touch();}
+      /* editing and autosave */
+      function touch() {
+        setStatus('Saving…');
+        clearTimeout(state.timer);
+        state.timer = setTimeout(saveLive, 1200);
+      }
+      function saveLive() {
+        clearTimeout(state.timer);
+        const it = find(state.cur);
+        if (!it || !state.live) return;
+        const prev = last(it),
+          L = state.live;
+        if (
+          prev.title === L.title &&
+          prev.runtime === L.runtime &&
+          prev.body === L.body
+        ) {
+          setStatus('All changes saved in Vault');
+          return;
+        }
+        const t = Date.now();
+        // Like Google Docs, edits by the same author within ten minutes join the current version.
+        if (t - prev.t < 10 * MIN && prev.author === 'You') {
+          Object.assign(prev, {
+            title: L.title,
+            runtime: L.runtime,
+            body: L.body,
+          });
+        } else {
+          it.versions.push({
+            t,
+            author: 'You',
+            title: L.title,
+            runtime: L.runtime,
+            body: L.body,
+          });
+        }
+        setStatus('All changes saved in Vault');
+        renderHistory();
+        renderList();
+      }
+      function editTitle(v) {
+        state.live.title = v;
+        touch();
+        renderList();
+        document.getElementById('docname').textContent = v || 'Untitled spec';
+      }
+      function editKind(v) {
+        const it = find(state.cur);
+        it.kind = v;
+        if (v === 'routine') {
+          state.live.runtime = 'grok';
+          saveLive();
+        }
+        renderList();
+        renderPageMeta();
+      }
+      function editRuntime(v) {
+        state.live.runtime = v;
+        saveLive();
+        renderList();
+        renderPageMeta();
+      }
+      function editBody(v) {
+        state.live.body = v;
+        touch();
+      }
 
-/* actions */
-function openSpec(id){
-  if(state.cur===id && state.view===null) return;
-  if(state.live) saveLive();
-  state.cur=id; state.view=null; state.highlight=false;
-  state.live=clone(last(find(id)));
-  renderAll();
-}
-function newSpec(){
-  if(state.live) saveLive();
-  const id='n'+(++state.uid)+Date.now();
-  const t=Date.now();
-  state.items.unshift({id, kind:'command', versions:[{t, author:'You', title:'Untitled spec', runtime:'claude', body:''}]});
-  state.cur=id; state.view=null; state.live=clone(last(find(id)));
-  setStatus('All changes saved in Vault');
-  renderAll();
-}
-function viewVersion(i){
-  if(state.live && state.view===null) saveLive();
-  const it=find(state.cur);
-  state.view = (i===it.versions.length-1) ? null : i;
-  renderAll();
-}
-function backToCurrent(){state.view=null; renderAll();}
-function toggleHighlight(v){state.highlight=v; renderPage();}
-function restoreView(){
-  const it=find(state.cur);
-  const v=it.versions[state.view];
-  it.versions.push({t:Date.now(), author:'You', title:v.title, runtime:v.runtime, body:v.body});
-  state.live=clone(last(it));
-  state.view=null; state.highlight=false;
-  toast('Restored. The restore is now the current version.');
-  renderAll();
-}
-function copySpec(){
-  const it=find(state.cur);
-  const v = state.view!==null ? it.versions[state.view] : last(it);
-  const text=v.body;
-  const done=()=>toast('Spec copied');
-  const fallback=()=>{
-    const ta=document.createElement('textarea');
-    ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
-    document.body.appendChild(ta); ta.select();
-    try{document.execCommand('copy'); done();}catch(e){toast('Copy failed. Select the text and copy it manually.');}
-    document.body.removeChild(ta);
-  };
-  try{navigator.clipboard.writeText(text).then(done,fallback);}catch(e){fallback();}
-}
-function toggleHistory(){
-  state.historyOpen=!state.historyOpen;
-  document.getElementById('app').classList.toggle('hist-open', state.historyOpen);
-  document.getElementById('histBtn').classList.toggle('on', state.historyOpen);
-  document.getElementById('histBtn').setAttribute('aria-pressed', String(state.historyOpen));
-}
+      /* actions */
+      function openSpec(id) {
+        if (state.cur === id && state.view === null) return;
+        if (state.live) saveLive();
+        state.cur = id;
+        state.view = null;
+        state.highlight = false;
+        state.live = clone(last(find(id)));
+        renderAll();
+      }
+      function newSpec() {
+        if (state.live) saveLive();
+        const id = 'n' + ++state.uid + Date.now();
+        const t = Date.now();
+        state.items.unshift({
+          id,
+          kind: 'command',
+          versions: [
+            {
+              t,
+              author: 'You',
+              title: 'Untitled spec',
+              runtime: 'claude',
+              body: '',
+            },
+          ],
+        });
+        state.cur = id;
+        state.view = null;
+        state.live = clone(last(find(id)));
+        setStatus('All changes saved in Vault');
+        renderAll();
+      }
+      function viewVersion(i) {
+        if (state.live && state.view === null) saveLive();
+        const it = find(state.cur);
+        state.view = i === it.versions.length - 1 ? null : i;
+        renderAll();
+      }
+      function backToCurrent() {
+        state.view = null;
+        renderAll();
+      }
+      function toggleHighlight(v) {
+        state.highlight = v;
+        renderPage();
+      }
+      function restoreView() {
+        const it = find(state.cur);
+        const v = it.versions[state.view];
+        it.versions.push({
+          t: Date.now(),
+          author: 'You',
+          title: v.title,
+          runtime: v.runtime,
+          body: v.body,
+        });
+        state.live = clone(last(it));
+        state.view = null;
+        state.highlight = false;
+        toast('Restored. The restore is now the current version.');
+        renderAll();
+      }
+      function copySpec() {
+        const it = find(state.cur);
+        const v = state.view !== null ? it.versions[state.view] : last(it);
+        const text = v.body;
+        const done = () => toast('Spec copied');
+        const fallback = () => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            done();
+          } catch (e) {
+            toast('Copy failed. Select the text and copy it manually.');
+          }
+          document.body.removeChild(ta);
+        };
+        try {
+          navigator.clipboard.writeText(text).then(done, fallback);
+        } catch (e) {
+          fallback();
+        }
+      }
+      function toggleHistory() {
+        state.historyOpen = !state.historyOpen;
+        document
+          .getElementById('app')
+          .classList.toggle('hist-open', state.historyOpen);
+        document
+          .getElementById('histBtn')
+          .classList.toggle('on', state.historyOpen);
+        document
+          .getElementById('histBtn')
+          .setAttribute('aria-pressed', String(state.historyOpen));
+      }
 
-/* rendering */
-function renderList(){
-  const el=document.getElementById('list');
-  const row=it=>{
-    const v=it.id===state.cur && state.live ? state.live : last(it);
-    return `<div class="spec ${it.id===state.cur?'sel':''}" role="button" tabindex="0" onclick="openSpec('${it.id}')">
+      /* rendering */
+      function renderList() {
+        const el = document.getElementById('list');
+        const row = (it) => {
+          const v = it.id === state.cur && state.live ? state.live : last(it);
+          return `<div class="spec ${it.id === state.cur ? 'sel' : ''}" role="button" tabindex="0" onclick="openSpec('${it.id}')">
       <div class="t">${esc(v.title || 'Untitled spec')}</div>
       <div class="s">${esc(RUNTIMES[v.runtime])} · ${fmtFull(last(it).t)}</div></div>`;
-  };
-  el.innerHTML = Object.keys(KINDS).map(k=>{
-    const items=state.items.filter(it=>it.kind===k);
-    if(!items.length) return '';
-    return `<div class="group"><span>${esc(KINDS[k].label)}</span><span>${items.length}</span></div>` + items.map(row).join('');
-  }).join('');
-}
+        };
+        el.innerHTML = Object.keys(KINDS)
+          .map((k) => {
+            const items = state.items.filter((it) => it.kind === k);
+            if (!items.length) return '';
+            return (
+              `<div class="group"><span>${esc(KINDS[k].label)}</span><span>${items.length}</span></div>` +
+              items.map(row).join('')
+            );
+          })
+          .join('');
+      }
 
-function renderPageMeta(){
-  const it=find(state.cur);
-  const sel=document.getElementById('runtimeSel'); if(sel) sel.value=state.live.runtime;
-  const p=document.getElementById('pathLine'); if(p) p.textContent=pathFor(it.kind, state.live.runtime);
-  const k=document.getElementById('kindSel'); if(k) k.value=it.kind;
-}
+      function renderPageMeta() {
+        const it = find(state.cur);
+        const sel = document.getElementById('runtimeSel');
+        if (sel) sel.value = state.live.runtime;
+        const p = document.getElementById('pathLine');
+        if (p) p.textContent = pathFor(it.kind, state.live.runtime);
+        const k = document.getElementById('kindSel');
+        if (k) k.value = it.kind;
+      }
 
-function renderPage(){
-  const el=document.getElementById('page');
-  const it=find(state.cur);
-  if(state.view!==null){
-    const v=it.versions[state.view];
-    const prev=it.versions[state.view-1];
-    const bodyHTML = state.highlight && prev
-      ? highlightHTML(prev.body, v.body)
-      : v.body.split('\n').map(l=>`<div class="l">${esc(l)||' '}</div>`).join('');
-    el.innerHTML=`
+      function renderPage() {
+        const el = document.getElementById('page');
+        const it = find(state.cur);
+        if (state.view !== null) {
+          const v = it.versions[state.view];
+          const prev = it.versions[state.view - 1];
+          const bodyHTML =
+            state.highlight && prev
+              ? highlightHTML(prev.body, v.body)
+              : v.body
+                  .split('\n')
+                  .map((l) => `<div class="l">${esc(l) || ' '}</div>`)
+                  .join('');
+          el.innerHTML = `
       <div class="banner" role="status">
         <span>Viewing a previous version from ${esc(fmtFull(v.t))}.</span>
         <span class="grow"></span>
-        <label><input type="checkbox" ${state.highlight?'checked':''} onchange="toggleHighlight(this.checked)"> Highlight changes</label>
+        <label><input type="checkbox" ${state.highlight ? 'checked' : ''} onchange="toggleHighlight(this.checked)"> Highlight changes</label>
         <button class="btn" onclick="backToCurrent()">Back to current</button>
         <button class="btn primary" onclick="restoreView()">Restore this version</button>
       </div>
       <div class="titlerow"><div class="ttl static">${esc(v.title)}</div><button class="btn copy" onclick="copySpec()">Copy</button></div>
       <div style="height:16px"></div>
       <div class="body static">${bodyHTML}</div>`;
-    document.getElementById('docname').textContent=v.title;
-    setStatus('Viewing history');
-    return;
-  }
-  const L=state.live;
-  el.innerHTML=`
+          document.getElementById('docname').textContent = v.title;
+          setStatus('Viewing history');
+          return;
+        }
+        const L = state.live;
+        el.innerHTML = `
     <div class="titlerow"><div class="ttl static">${esc(L.title)}</div><button class="btn copy" onclick="copySpec()">Copy</button></div>
     <div style="height:16px"></div>
-    <div class="body static">${L.body.split('\n').map(l=>`<div class="l">${esc(l)||' '}</div>`).join('')}</div>`;
-  document.getElementById('docname').textContent=L.title || 'Untitled spec';
-  setStatus('Read only');
-}
+    <div class="body static">${L.body
+      .split('\n')
+      .map((l) => `<div class="l">${esc(l) || ' '}</div>`)
+      .join('')}</div>`;
+        document.getElementById('docname').textContent =
+          L.title || 'Untitled spec';
+        setStatus('Read only');
+      }
 
-function renderHistory(){
-  const el=document.getElementById('histList');
-  const it=find(state.cur);
-  if(!it){el.innerHTML='';return;}
-  let h='', day=null;
-  for(let i=it.versions.length-1;i>=0;i--){
-    const v=it.versions[i];
-    const d=fmtDay(v.t);
-    if(d!==day){h+=`<div class="day">${esc(d)}</div>`; day=d;}
-    const isCurrent = i===it.versions.length-1;
-    const sel = isCurrent ? state.view===null : state.view===i;
-    h+=`<button class="ventry ${sel?'sel':''}" onclick="${isCurrent?'backToCurrent()':`viewVersion(${i})`}">
-      <div class="vtime">${esc(fmtTime(v.t))}${isCurrent?' <span class="current-tag">· Current</span>':''}</div>
+      function renderHistory() {
+        const el = document.getElementById('histList');
+        const it = find(state.cur);
+        if (!it) {
+          el.innerHTML = '';
+          return;
+        }
+        let h = '',
+          day = null;
+        for (let i = it.versions.length - 1; i >= 0; i--) {
+          const v = it.versions[i];
+          const d = fmtDay(v.t);
+          if (d !== day) {
+            h += `<div class="day">${esc(d)}</div>`;
+            day = d;
+          }
+          const isCurrent = i === it.versions.length - 1;
+          const sel = isCurrent ? state.view === null : state.view === i;
+          h += `<button class="ventry ${sel ? 'sel' : ''}" onclick="${isCurrent ? 'backToCurrent()' : `viewVersion(${i})`}">
+      <div class="vtime">${esc(fmtTime(v.t))}${isCurrent ? ' <span class="current-tag">· Current</span>' : ''}</div>
       <div class="vmeta">${esc(v.author)} · ${esc(RUNTIMES[v.runtime])}</div>
     </button>`;
-  }
-  el.innerHTML=h;
-}
+        }
+        el.innerHTML = h;
+      }
 
-function renderAll(){
-  renderList();
-  renderPage();
-  renderHistory();
-}
+      function renderAll() {
+        renderList();
+        renderPage();
+        renderHistory();
+      }
 
-state.live = clone(last(find(state.cur)));
-document.getElementById('histBtn').classList.add('on');
-document.getElementById('app').classList.add('hist-open');
-renderAll();
-</script>
-</body>
+      state.live = clone(last(find(state.cur)));
+      document.getElementById('histBtn').classList.add('on');
+      document.getElementById('app').classList.add('hist-open');
+      renderAll();
+    </script>
+  </body>
 </html>

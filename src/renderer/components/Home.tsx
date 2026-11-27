@@ -23,18 +23,23 @@ export function Home({ specs, onOpen }: Props) {
   const now = useNow();
   const [query, setQuery] = useState('');
   const confirmLock = useLockConfirm();
-  const toggleLock = useCallback((s: SpecSummary) => confirmLock.request(s), [confirmLock.request]);
+  const toggleLock = useCallback(
+    (s: SpecSummary) => confirmLock.request(s),
+    [confirmLock.request],
+  );
   if (specs.length === 0) {
     return (
       <p className="empty">
-        No specs found yet. Spec Vault looks in ~/.claude, ~/.cursor, ~/.codex and ~/.agents. Use "Add folder" to include
-        a project.
+        No specs found yet. Spec Vault looks in ~/.claude, ~/.cursor, ~/.codex
+        and ~/.agents. Use "Add folder" to include a project.
       </p>
     );
   }
   const trimmed = query.trim();
   const shown = trimmed ? specs.filter((s) => matches(s, trimmed)) : specs;
-  const sorted = [...shown].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const sorted = [...shown].sort(
+    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+  );
   return (
     <>
       {confirmLock.dialog}
@@ -55,15 +60,31 @@ export function Home({ specs, onOpen }: Props) {
         <ul className="rows" aria-label="All specs">
           {sorted.map((s) => (
             <li key={s.id} className="row-item">
-              <button type="button" className="row" onClick={() => onOpen(s.id)}>
+              <button
+                type="button"
+                className="row"
+                onClick={() => onOpen(s.id)}
+              >
                 <span className="row-main">
                   <span className="row-title">
-                    <span className="row-name" style={s.unread ? { fontWeight: 700 } : undefined}>
+                    <span
+                      className="row-name"
+                      style={s.unread ? { fontWeight: 700 } : undefined}
+                    >
                       {s.name}
                     </span>
-                    {s.unread && <span className="sr-only"> changed since you last opened it</span>}
-                    {s.sourceRemoved && <span className="tag">source removed</span>}
-                    {s.syncStatus === 'local' && <span className="tag">Local only</span>}
+                    {s.unread && (
+                      <span className="sr-only">
+                        {' '}
+                        changed since you last opened it
+                      </span>
+                    )}
+                    {s.sourceRemoved && (
+                      <span className="tag">source removed</span>
+                    )}
+                    {s.syncStatus === 'local' && (
+                      <span className="tag">Local only</span>
+                    )}
                     {s.alsoUsedBy.map((t) => (
                       <span key={t} className="tag">
                         Also used by {t}
@@ -74,7 +95,9 @@ export function Home({ specs, onOpen }: Props) {
                     {TYPE_LABELS[s.type]} · {s.tool}
                   </span>
                 </span>
-                <span className="row-time">{relativeTime(s.updatedAt, now)}</span>
+                <span className="row-time">
+                  {relativeTime(s.updatedAt, now)}
+                </span>
               </button>
               <StatusSwitch spec={s} onToggle={toggleLock} size="lg" />
             </li>

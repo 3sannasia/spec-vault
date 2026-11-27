@@ -27,19 +27,37 @@ export function SpecRow({
       <li
         className={`spec-row${selected ? ' sel' : ''}`}
         onClick={(e) => {
-          if ((e.target as Element).closest('.status-switch, .spec-push')) return;
+          if ((e.target as Element).closest('.status-switch, .spec-push'))
+            return;
           onOpen(spec.id);
         }}
       >
-        <button type="button" className="spec-name" aria-current={selected ? 'page' : undefined} aria-describedby={note ? noteId : undefined}>
-          <span style={spec.unread ? { fontWeight: 700 } : undefined}>{spec.name}</span>
-          {spec.unread && <span className="sr-only"> changed since you last opened it</span>}
+        <button
+          type="button"
+          className="spec-name"
+          aria-current={selected ? 'page' : undefined}
+          aria-describedby={note ? noteId : undefined}
+        >
+          <span style={spec.unread ? { fontWeight: 700 } : undefined}>
+            {spec.name}
+          </span>
+          {spec.unread && (
+            <span className="sr-only"> changed since you last opened it</span>
+          )}
         </button>
-        <StatusSwitch spec={spec} onToggle={onToggleLock} size={onBackUp ? 'tight' : 'sm'} />
+        <StatusSwitch
+          spec={spec}
+          onToggle={onToggleLock}
+          size={onBackUp ? 'tight' : 'sm'}
+        />
         {onBackUp && (
-          <button type="button" className="spec-push" // One backup sends everything waiting (single-spec backup is v3); the name says so and tells rows apart.
+          <button
+            type="button"
+            className="spec-push" // One backup sends everything waiting (single-spec backup is v3); the name says so and tells rows apart.
             aria-label={`Back up now: everything waiting, including ${spec.name}`}
-            title="Back up now" onClick={onBackUp}>
+            title="Back up now"
+            onClick={onBackUp}
+          >
             <UploadIcon size={14} strokeWidth={2.4} />
           </button>
         )}

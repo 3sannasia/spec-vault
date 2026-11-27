@@ -1,65 +1,272 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Spec Vault home, synced</title>
-<script src="./support.js"></script>
-</head>
-<body>
-<x-dc>
-<helmet>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap" rel="stylesheet">
-<style>
-body{margin:0;background:#f0eee6}
-a{color:#8f3f22}a:hover{color:#6e2f18}
-</style>
-</helmet>
-<div style="display: flex; flex-wrap: wrap; min-height: 860px; background: #f0eee6; color: #2b2a27; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5">
-<dc-import name="Sidebar" mode="synced" active="home" hint-size="260px,860px"></dc-import>
-<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 32px 40px; display: flex; flex-direction: column; gap: 16px; align-items: center">
-<div style="width: 100%; max-width: 816px; display: flex; flex-direction: column; gap: 12px">
-<label for="home-search" style="font-size: 12px; color: #5f5c54">Search specs</label>
-<input id="home-search" type="search" placeholder="Search by name, tool or type, or type “local”" style="box-sizing: border-box; width: 100%; font: inherit; color: #2b2a27; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 8px; padding: 10px 14px">
-</div>
-<ul aria-label="All specs" style="list-style: none; margin: 0; padding: 0; width: 100%; max-width: 816px; background: #fdfcf8; border: 1px solid #ddd9cc; border-radius: 8px; overflow: hidden">
-<sc-for list="{{ rows }}" as="row" hint-placeholder-count="7">
-<li style="border-top: 1px solid #ddd9cc; margin-top: -1px">
-<a href="Viewer.dc.html" style="display: flex; align-items: center; gap: 16px; padding: 12px 16px; text-decoration: none; color: #2b2a27">
-<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
-<span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
-<span style="{{ row.nameStyle }}">{{ row.name }}</span>
-<sc-if value="{{ row.unread }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">changed since you last opened it</span></sc-if>
-<sc-if value="{{ row.local }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #4a4740; background: #e7e4d9; border-radius: 10px; padding: 1px 8px; display: inline-flex; align-items: center; gap: 4px"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Local only</span></sc-if>
-<sc-if value="{{ row.shared }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #8f3f22; background: #f6e2d8; border-radius: 10px; padding: 1px 8px">Also used by Devin</span></sc-if>
-</span>
-<span style="font-size: 12px; color: #5f5c54">{{ row.meta }}</span>
-</span>
-<span style="font-size: 12px; color: #5f5c54">{{ row.time }}</span>
-<sc-if value="{{ row.ok }}" hint-placeholder-val="{{ true }}"><span role="img" aria-label="Pushed to GitHub" style="display: inline-flex; color: #3f6b2a"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
-<sc-if value="{{ row.local }}" hint-placeholder-val="{{ false }}"><span role="img" aria-label="Kept on this Mac only" style="display: inline-flex; color: #5f5c54"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></span></sc-if>
-</a>
-</li>
-</sc-for>
-</ul>
-</main>
-</div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
-class Component extends DCLogic {
-renderVals() {
-const rows = [
-{ name: 'review', meta: 'Slash workflows · Claude Code', time: '2 min ago', ok: true, unread: true },
-{ name: 'deploy-checklist', meta: 'Slash workflows · Codex', time: '1 hour ago', ok: true, shared: true },
-{ name: 'global_rules.md', meta: 'Instructions · Devin', time: '3 hours ago', local: true },
-{ name: 'release-notes', meta: 'Slash workflows · Claude Code', time: 'Yesterday', ok: true },
-{ name: 'CLAUDE.md', meta: 'Instructions · Claude Code', time: 'Yesterday', ok: true, shared: true },
-{ name: 'react', meta: 'Instructions · Cursor', time: 'Nov 20', ok: true },
-{ name: 'triage', meta: 'Slash workflows · Devin', time: 'Nov 18', ok: true }
-];
-return { rows: rows.map((r) => ({ unread: false, local: false, shared: false, ok: false, ...r, nameStyle: "font-family: 'Newsreader', Georgia, serif; font-size: 17px; font-weight: " + (r.unread ? '700' : '500') })) };
-}
-}
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Spec Vault home, synced</title>
+    <script src="./support.js"></script>
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;display=swap"
+          rel="stylesheet"
+        />
+        <style>
+          body {
+            margin: 0;
+            background: #f0eee6;
+          }
+          a {
+            color: #8f3f22;
+          }
+          a:hover {
+            color: #6e2f18;
+          }
+        </style>
+      </helmet>
+      <div
+        style="
+          display: flex;
+          flex-wrap: wrap;
+          min-height: 860px;
+          background: #f0eee6;
+          color: #2b2a27;
+          font-family:
+            -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial,
+            sans-serif;
+          font-size: 14px;
+          line-height: 1.5;
+        "
+      >
+        <dc-import
+          name="Sidebar"
+          mode="synced"
+          active="home"
+          hint-size="260px,860px"
+        ></dc-import>
+        <main
+          style="
+            flex: 999 1 560px;
+            min-width: 0;
+            box-sizing: border-box;
+            padding: 32px 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            align-items: center;
+          "
+        >
+          <div
+            style="
+              width: 100%;
+              max-width: 816px;
+              display: flex;
+              flex-direction: column;
+              gap: 12px;
+            "
+          >
+            <label for="home-search" style="font-size: 12px; color: #5f5c54"
+              >Search specs</label
+            >
+            <input
+              id="home-search"
+              type="search"
+              placeholder="Search by name, tool or type, or type “local”"
+              style="
+                box-sizing: border-box;
+                width: 100%;
+                font: inherit;
+                color: #2b2a27;
+                background: #fdfcf8;
+                border: 1px solid #ddd9cc;
+                border-radius: 8px;
+                padding: 10px 14px;
+              "
+            />
+          </div>
+          <ul
+            aria-label="All specs"
+            style="
+              list-style: none;
+              margin: 0;
+              padding: 0;
+              width: 100%;
+              max-width: 816px;
+              background: #fdfcf8;
+              border: 1px solid #ddd9cc;
+              border-radius: 8px;
+              overflow: hidden;
+            "
+          >
+            <sc-for list="{{ rows }}" as="row" hint-placeholder-count="7">
+              <li style="border-top: 1px solid #ddd9cc; margin-top: -1px">
+                <a
+                  href="Viewer.dc.html"
+                  style="
+                    display: flex;
+                    align-items: center;
+                    gap: 16px;
+                    padding: 12px 16px;
+                    text-decoration: none;
+                    color: #2b2a27;
+                  "
+                >
+                  <span
+                    style="
+                      flex: 1;
+                      min-width: 0;
+                      display: flex;
+                      flex-direction: column;
+                    "
+                  >
+                    <span
+                      style="
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        flex-wrap: wrap;
+                      "
+                    >
+                      <span style="{{ row.nameStyle }}">{{ row.name }}</span>
+                      <sc-if
+                        value="{{ row.unread }}"
+                        hint-placeholder-val="{{ false }}"
+                        ><span
+                          style="
+                            position: absolute;
+                            width: 1px;
+                            height: 1px;
+                            overflow: hidden;
+                            clip: rect(0 0 0 0);
+                          "
+                          >changed since you last opened it</span
+                        ></sc-if
+                      >
+                      <sc-if
+                        value="{{ row.local }}"
+                        hint-placeholder-val="{{ false }}"
+                        ><span
+                          style="
+                            font-size: 11px;
+                            color: #4a4740;
+                            background: #e7e4d9;
+                            border-radius: 10px;
+                            padding: 1px 8px;
+                            display: inline-flex;
+                            align-items: center;
+                            gap: 4px;
+                          "
+                          ><svg
+                            aria-hidden="true"
+                            width="11"
+                            height="11"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          >
+                            <rect
+                              x="5"
+                              y="11"
+                              width="14"
+                              height="10"
+                              rx="2"
+                            ></rect>
+                            <path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg
+                          >Local only</span
+                        ></sc-if
+                      >
+                      <sc-if
+                        value="{{ row.shared }}"
+                        hint-placeholder-val="{{ false }}"
+                        ><span
+                          style="
+                            font-size: 11px;
+                            color: #8f3f22;
+                            background: #f6e2d8;
+                            border-radius: 10px;
+                            padding: 1px 8px;
+                          "
+                          >Also used by Devin</span
+                        ></sc-if
+                      >
+                    </span>
+                    <span style="font-size: 12px; color: #5f5c54"
+                      >{{ row.meta }}</span
+                    >
+                  </span>
+                  <span style="font-size: 12px; color: #5f5c54"
+                    >{{ row.time }}</span
+                  >
+                  <sc-if value="{{ row.ok }}" hint-placeholder-val="{{ true }}"
+                    ><span
+                      role="img"
+                      aria-label="Pushed to GitHub"
+                      style="display: inline-flex; color: #3f6b2a"
+                      ><svg
+                        aria-hidden="true"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span
+                  ></sc-if>
+                  <sc-if
+                    value="{{ row.local }}"
+                    hint-placeholder-val="{{ false }}"
+                    ><span
+                      role="img"
+                      aria-label="Kept on this Mac only"
+                      style="display: inline-flex; color: #5f5c54"
+                      ><svg
+                        aria-hidden="true"
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <rect x="3" y="4" width="18" height="12" rx="2"></rect>
+                        <path d="M8 20h8M12 16v4"></path></svg></span
+                  ></sc-if>
+                </a>
+              </li>
+            </sc-for>
+          </ul>
+        </main>
+      </div>
+    </x-dc>
+    <script
+      type="text/x-dc"
+      data-dc-script
+      data-props='{"$preview":{"width":1280,"height":860}}'
+    >
+      class Component extends DCLogic {
+      renderVals() {
+      const rows = [
+      { name: 'review', meta: 'Slash workflows · Claude Code', time: '2 min ago', ok: true, unread: true },
+      { name: 'deploy-checklist', meta: 'Slash workflows · Codex', time: '1 hour ago', ok: true, shared: true },
+      { name: 'global_rules.md', meta: 'Instructions · Devin', time: '3 hours ago', local: true },
+      { name: 'release-notes', meta: 'Slash workflows · Claude Code', time: 'Yesterday', ok: true },
+      { name: 'CLAUDE.md', meta: 'Instructions · Claude Code', time: 'Yesterday', ok: true, shared: true },
+      { name: 'react', meta: 'Instructions · Cursor', time: 'Nov 20', ok: true },
+      { name: 'triage', meta: 'Slash workflows · Devin', time: 'Nov 18', ok: true }
+      ];
+      return { rows: rows.map((r) => ({ unread: false, local: false, shared: false, ok: false, ...r, nameStyle: "font-family: 'Newsreader', Georgia, serif; font-size: 17px; font-weight: " + (r.unread ? '700' : '500') })) };
+      }
+      }
+    </script>
+  </body>
 </html>

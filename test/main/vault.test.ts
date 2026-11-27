@@ -35,12 +35,16 @@ afterEach(() => {
 /** Makes the next git commit fail, as a full disk or a locked index would. */
 function failNextCommit() {
   const real = git.commit.bind(git);
-  return vi.spyOn(git, 'commit').mockImplementationOnce(async () => {
-    throw new Error('disk full');
-  }).mockImplementation(real);
+  return vi
+    .spyOn(git, 'commit')
+    .mockImplementationOnce(async () => {
+      throw new Error('disk full');
+    })
+    .mockImplementation(real);
 }
 
-const filesAt = async (dir: string, oid: string) => git.listFiles({ fs, dir, ref: oid });
+const filesAt = async (dir: string, oid: string) =>
+  git.listFiles({ fs, dir, ref: oid });
 
 async function fresh() {
   const dir = path.join(await makeTmpDir(), 'vault');
@@ -94,7 +98,10 @@ describe('Vault', () => {
     await vault.save({ spec: s, content: 'one', at: at(1) });
     await vault.save({ spec: s, content: 'two', at: at(2) });
     const v = await vault.listVersions(s.id);
-    expect(v.map((x) => x.label)).toEqual(['Updated in Claude Code', 'Added from Claude Code']);
+    expect(v.map((x) => x.label)).toEqual([
+      'Updated in Claude Code',
+      'Added from Claude Code',
+    ]);
     expect(await vault.readVersion(s.id, v[0].oid)).toBe('two');
     expect(await vault.readVersion(s.id, v[1].oid)).toBe('one');
     const [stored] = await vault.listSpecs();
@@ -131,9 +138,15 @@ describe('Vault', () => {
 
   it('keeps working after a failed operation', async () => {
     const { vault } = await fresh();
-    const bad = vault.save({ spec: spec(1), content: 'x', at: new Date('nope') });
+    const bad = vault.save({
+      spec: spec(1),
+      content: 'x',
+      at: new Date('nope'),
+    });
     await expect(bad).rejects.toThrow();
-    expect(await vault.save({ spec: spec(2), content: 'y', at: at(1) })).toBeTruthy();
+    expect(
+      await vault.save({ spec: spec(2), content: 'y', at: at(1) }),
+    ).toBeTruthy();
   });
 
   it('a failed commit does not lose that version', async () => {
@@ -141,9 +154,13 @@ describe('Vault', () => {
     const s = spec();
     await vault.save({ spec: s, content: 'one', at: at(1) });
     failNextCommit();
-    await expect(vault.save({ spec: s, content: 'two', at: at(2) })).rejects.toThrow('disk full');
+    await expect(
+      vault.save({ spec: s, content: 'two', at: at(2) }),
+    ).rejects.toThrow('disk full');
     // The retry with the same content still makes the version.
-    expect(await vault.save({ spec: s, content: 'two', at: at(3) })).toBeTruthy();
+    expect(
+      await vault.save({ spec: s, content: 'two', at: at(3) }),
+    ).toBeTruthy();
     const v = await vault.listVersions(s.id);
     expect(v).toHaveLength(2);
     expect(await vault.readVersion(s.id, v[0].oid)).toBe('two');
@@ -153,14 +170,17 @@ describe('Vault', () => {
   it('a failed first save leaves nothing behind for the next commit', async () => {
     const { dir, vault } = await fresh();
     failNextCommit();
-    await expect(vault.save({ spec: spec(1), content: 'x', at: at(1) })).rejects.toThrow();
+    await expect(
+      vault.save({ spec: spec(1), content: 'x', at: at(1) }),
+    ).rejects.toThrow();
     expect(await vault.listSpecs()).toEqual([]);
     const oid = await vault.save({ spec: spec(2), content: 'y', at: at(2) });
-    expect((await filesAt(dir, oid!)).filter((f) => f.startsWith('specs/'))).toEqual([
-      `specs/${spec(2).id}/meta.json`,
-      `specs/${spec(2).id}/spec.md`,
-    ]);
-    expect(await vault.save({ spec: spec(1), content: 'x', at: at(3) })).toBeTruthy();
+    expect(
+      (await filesAt(dir, oid!)).filter((f) => f.startsWith('specs/')),
+    ).toEqual([`specs/${spec(2).id}/meta.json`, `specs/${spec(2).id}/spec.md`]);
+    expect(
+      await vault.save({ spec: spec(1), content: 'x', at: at(3) }),
+    ).toBeTruthy();
     expect(await vault.listVersions(spec(1).id)).toHaveLength(1);
   });
 
@@ -169,7 +189,9 @@ describe('Vault', () => {
     const s = spec();
     await vault.save({ spec: s, content: 'a', at: at(1) });
     failNextCommit();
-    await expect(vault.setSourceRemoved(s.id, true, at(2))).rejects.toThrow('disk full');
+    await expect(vault.setSourceRemoved(s.id, true, at(2))).rejects.toThrow(
+      'disk full',
+    );
     expect((await vault.listSpecs())[0].sourceRemoved).toBe(false);
     await vault.setSourceRemoved(s.id, true, at(3));
     expect((await vault.listSpecs())[0].sourceRemoved).toBe(true);
@@ -184,7 +206,9 @@ describe('Vault', () => {
     expect((await vault.listSpecs()).map((s) => s.id)).toEqual([spec(2).id]);
     expect(vault.unreadableSpecs()).toEqual([spec(1).id]);
     // Saving it again repairs the record.
-    expect(await vault.save({ spec: spec(1), content: 'a', at: at(3) })).toBeNull();
+    expect(
+      await vault.save({ spec: spec(1), content: 'a', at: at(3) }),
+    ).toBeNull();
     expect(await vault.listSpecs()).toHaveLength(2);
     expect(vault.unreadableSpecs()).toEqual([]);
   });
@@ -192,22 +216,43 @@ describe('Vault', () => {
   it('refuses a marked vault whose history is missing', async () => {
     const { dir } = await fresh();
     await rm(path.join(dir, '.git'), { recursive: true, force: true });
-    await expect(Vault.open(dir)).rejects.toThrow(`${dir} is a Spec Vault but its history (.git) is missing or damaged`);
+    await expect(Vault.open(dir)).rejects.toThrow(
+      `${dir} is a Spec Vault but its history (.git) is missing or damaged`,
+    );
   });
 
   it('stores skill files and deletes removed ones', async () => {
     const { dir, vault } = await fresh();
     const s = spec(1);
-    await vault.save({ spec: s, content: 'x', files: { 'a.md': '1' }, at: at(1) });
-    const oid2 = await vault.save({ spec: s, content: 'x', files: { 'b.md': '2' }, at: at(2) });
+    await vault.save({
+      spec: s,
+      content: 'x',
+      files: { 'a.md': '1' },
+      at: at(1),
+    });
+    const oid2 = await vault.save({
+      spec: s,
+      content: 'x',
+      files: { 'b.md': '2' },
+      at: at(2),
+    });
     expect(oid2).not.toBeNull();
     const files = await filesAt(dir, oid2!);
     expect(files).toContain(`specs/${s.id}/files/b.md`);
     expect(files).not.toContain(`specs/${s.id}/files/a.md`);
-    expect(existsSync(path.join(dir, 'specs', s.id, 'files', 'a.md'))).toBe(false);
+    expect(existsSync(path.join(dir, 'specs', s.id, 'files', 'a.md'))).toBe(
+      false,
+    );
     const [meta] = await vault.listSpecs();
     expect(meta.files).toEqual(['b.md']);
-    expect(await vault.save({ spec: s, content: 'x', files: { 'b.md': '2' }, at: at(3) })).toBeNull();
+    expect(
+      await vault.save({
+        spec: s,
+        content: 'x',
+        files: { 'b.md': '2' },
+        at: at(3),
+      }),
+    ).toBeNull();
     const versions = await vault.listVersions(s.id);
     expect(versions).toHaveLength(2);
   });
@@ -216,27 +261,55 @@ describe('Vault', () => {
     const { vault } = await fresh();
     const s = spec(2);
     await vault.save({ spec: s, content: 'x', at: at(1) });
-    await vault.save({ spec: s, content: 'x', files: { 'a.md': '1' }, at: at(2) });
+    await vault.save({
+      spec: s,
+      content: 'x',
+      files: { 'a.md': '1' },
+      at: at(2),
+    });
     await vault.setSourceRemoved(s.id, true, at(3));
-    expect((await vault.listVersions(s.id)).map((v) => v.label)).toEqual(['Updated in Claude Code', 'Added from Claude Code']);
+    expect((await vault.listVersions(s.id)).map((v) => v.label)).toEqual([
+      'Updated in Claude Code',
+      'Added from Claude Code',
+    ]);
   });
 
   it('records skipped files', async () => {
     const { vault } = await fresh();
     const s = spec(3);
-    await vault.save({ spec: s, content: 'x', skipped: [{ path: 'logo.png', reason: 'binary' }], at: at(1) });
-    expect((await vault.listSpecs())[0].skipped).toEqual([{ path: 'logo.png', reason: 'binary' }]);
+    await vault.save({
+      spec: s,
+      content: 'x',
+      skipped: [{ path: 'logo.png', reason: 'binary' }],
+      at: at(1),
+    });
+    expect((await vault.listSpecs())[0].skipped).toEqual([
+      { path: 'logo.png', reason: 'binary' },
+    ]);
   });
 
   it('failed commit restores deleted skill files', async () => {
     const { dir, vault } = await fresh();
     const s = spec(4);
-    await vault.save({ spec: s, content: 'x', files: { 'a.md': '1' }, at: at(1) });
+    await vault.save({
+      spec: s,
+      content: 'x',
+      files: { 'a.md': '1' },
+      at: at(1),
+    });
     failNextCommit();
-    await expect(vault.save({ spec: s, content: 'x', files: {}, at: at(2) })).rejects.toThrow('disk full');
-    expect(existsSync(path.join(dir, 'specs', s.id, 'files', 'a.md'))).toBe(true);
-    expect(await vault.save({ spec: s, content: 'x', files: {}, at: at(3) })).not.toBeNull();
-    expect(existsSync(path.join(dir, 'specs', s.id, 'files', 'a.md'))).toBe(false);
+    await expect(
+      vault.save({ spec: s, content: 'x', files: {}, at: at(2) }),
+    ).rejects.toThrow('disk full');
+    expect(existsSync(path.join(dir, 'specs', s.id, 'files', 'a.md'))).toBe(
+      true,
+    );
+    expect(
+      await vault.save({ spec: s, content: 'x', files: {}, at: at(3) }),
+    ).not.toBeNull();
+    expect(existsSync(path.join(dir, 'specs', s.id, 'files', 'a.md'))).toBe(
+      false,
+    );
   });
 
   it('v1 meta without files reads as empty', async () => {
@@ -263,12 +336,25 @@ describe('Vault', () => {
     const sha = (s: string) => createHash('sha256').update(s).digest('hex');
     expect((await vault.listSpecs())[0].contentHash).toBe(sha('hello'));
     // a skill with no supporting files hashes the same way
-    await vault.save({ spec: spec(7), content: 'hello', files: {}, skipped: [], at: at(2) });
+    await vault.save({
+      spec: spec(7),
+      content: 'hello',
+      files: {},
+      skipped: [],
+      at: at(2),
+    });
     const skill = (await vault.listSpecs()).find((m) => m.id === spec(7).id)!;
     expect(skill.contentHash).toBe(sha('hello'));
     // one file changes the hash
-    await vault.save({ spec: spec(8), content: 'hello', files: { 'a.md': '1' }, at: at(3) });
-    const withFile = (await vault.listSpecs()).find((m) => m.id === spec(8).id)!;
+    await vault.save({
+      spec: spec(8),
+      content: 'hello',
+      files: { 'a.md': '1' },
+      at: at(3),
+    });
+    const withFile = (await vault.listSpecs()).find(
+      (m) => m.id === spec(8).id,
+    )!;
     expect(withFile.contentHash).not.toBe(sha('hello'));
   });
 
@@ -282,9 +368,22 @@ describe('Vault', () => {
     delete meta.skipped;
     await writeFile(metaPath, JSON.stringify(meta));
     await git.add({ fs, dir, filepath: `specs/${s.id}/meta.json` });
-    await git.commit({ fs, dir, message: 'v1 meta', author: { name: 'x', email: 'x@x' } });
+    await git.commit({
+      fs,
+      dir,
+      message: 'v1 meta',
+      author: { name: 'x', email: 'x@x' },
+    });
     const before = (await log(dir)).length;
-    expect(await vault.save({ spec: s, content: 'hello', files: {}, skipped: [], at: at(2) })).toBeNull();
+    expect(
+      await vault.save({
+        spec: s,
+        content: 'hello',
+        files: {},
+        skipped: [],
+        at: at(2),
+      }),
+    ).toBeNull();
     expect((await log(dir)).length).toBe(before);
   });
   it('[DISC-13] a v1 skill gets its supporting files in its next version and earlier versions stay as they were', async () => {
@@ -299,15 +398,27 @@ describe('Vault', () => {
     delete meta.libraryRel;
     await writeFile(metaPath, JSON.stringify(meta));
     await git.add({ fs, dir, filepath: `specs/${s.id}/meta.json` });
-    const v1Head = await git.commit({ fs, dir, message: 'v1 meta', author: { name: 'x', email: 'x@x' } });
+    const v1Head = await git.commit({
+      fs,
+      dir,
+      message: 'v1 meta',
+      author: { name: 'x', email: 'x@x' },
+    });
     const oldTree = await filesAt(dir, v1Head);
 
-    const v2 = await vault.save({ spec: s, content: '# skill', files: { 'scripts/run.sh': 'echo hi' }, at: at(2) });
+    const v2 = await vault.save({
+      spec: s,
+      content: '# skill',
+      files: { 'scripts/run.sh': 'echo hi' },
+      at: at(2),
+    });
     expect(v2).not.toBeNull();
     const versions = await vault.listVersions(s.id); // newest first; the middle one is the v1-style record commit
     expect(versions[0].oid).toBe(v2);
     expect(versions.at(-1)!.oid).toBe(v1);
-    expect(await filesAt(dir, v2!)).toContain(`specs/${s.id}/files/scripts/run.sh`);
+    expect(await filesAt(dir, v2!)).toContain(
+      `specs/${s.id}/files/scripts/run.sh`,
+    );
     expect(await filesAt(dir, v1Head)).toEqual(oldTree);
     expect(oldTree.some((f) => f.includes('/files/'))).toBe(false);
     expect(await vault.readVersion(s.id, v1)).toBe('# skill');
@@ -320,7 +431,12 @@ describe('Vault', () => {
       const { dir, vault } = await fresh();
       const a = spec(1);
       const b = spec(2);
-      await vault.save({ spec: a, content: 'a1', files: { 'ref/x.md': 'x1' }, at: at(1) });
+      await vault.save({
+        spec: a,
+        content: 'a1',
+        files: { 'ref/x.md': 'x1' },
+        at: at(1),
+      });
       await vault.save({ spec: b, content: 'b1', at: at(2) });
       await vault.save({ spec: a, content: 'a2', at: at(3) });
       return { dir, vault, a, b };
@@ -372,7 +488,9 @@ describe('Vault', () => {
       expect(byId[b.id].content).toBe('b1');
       const first = (await vault.changesSince(null))[0].oid;
       const old = await vault.currentVersions(first);
-      expect(old.map((c) => [c.meta.id, c.content, c.files])).toEqual([[a.id, 'a1', { 'ref/x.md': 'x1' }]]);
+      expect(old.map((c) => [c.meta.id, c.content, c.files])).toEqual([
+        [a.id, 'a1', { 'ref/x.md': 'x1' }],
+      ]);
       expect(old[0].oid).toBe(first);
     });
 
@@ -384,7 +502,9 @@ describe('Vault', () => {
     it('unknown oid throws', async () => {
       const { vault } = await seeded();
       const oid = 'a'.repeat(40);
-      await expect(vault.changesSince(oid)).rejects.toThrow(`vault history does not contain ${oid}`);
+      await expect(vault.changesSince(oid)).rejects.toThrow(
+        `vault history does not contain ${oid}`,
+      );
     });
   });
 });

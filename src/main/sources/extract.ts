@@ -4,7 +4,12 @@ import { isBinaryFile } from 'isbinaryfile';
 import type { FoundSpec, SkippedFile } from '../../shared/types';
 
 export type ExtractResult =
-  | { kind: 'ok'; content: string; files: Record<string, string>; skipped: SkippedFile[] }
+  | {
+      kind: 'ok';
+      content: string;
+      files: Record<string, string>;
+      skipped: SkippedFile[];
+    }
   | { kind: 'absent' }
   | { kind: 'unreadable'; reason: string };
 
@@ -28,7 +33,10 @@ function stripTrailingDotsAndSpaces(s: string): string {
  * names made only of dots and spaces, and names with a backslash.
  */
 export function isUnsafeSegment(name: string): boolean {
-  const hfsClean = name.replace(/[\u200C-\u200F\u202A-\u202E\u206A-\u206F\uFEFF]/g, '');
+  const hfsClean = name.replace(
+    /[\u200C-\u200F\u202A-\u202E\u206A-\u206F\uFEFF]/g,
+    '',
+  );
   const ntfsClean = hfsClean.split(':')[0];
   const normalized = stripTrailingDotsAndSpaces(ntfsClean.toLowerCase());
   return (
@@ -45,14 +53,17 @@ export function isIgnoredFolder(name: string): boolean {
   return IGNORED_FOLDERS.has(name) || isUnsafeSegment(name);
 }
 
-const byPath = (a: { path: string }, b: { path: string }) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+const byPath = (a: { path: string }, b: { path: string }) =>
+  a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 
 /**
  * Reads the supporting files of a skill folder (everything but the top-level SKILL.md).
  * Never follows symlinked directories; skips binary and over-large files, ignored folders
  * (listed once each), and every file after the first MAX_SKILL_FILES kept ones.
  */
-async function readSkillFiles(skillDir: string): Promise<{ files: Record<string, string>; skipped: SkippedFile[] }> {
+async function readSkillFiles(
+  skillDir: string,
+): Promise<{ files: Record<string, string>; skipped: SkippedFile[] }> {
   const files: Record<string, string> = {};
   const skipped: SkippedFile[] = [];
   const candidates: string[] = [];
@@ -61,7 +72,9 @@ async function readSkillFiles(skillDir: string): Promise<{ files: Record<string,
     const relDir = pending.pop()!;
     let entries;
     try {
-      entries = await fs.readdir(path.join(skillDir, relDir), { withFileTypes: true });
+      entries = await fs.readdir(path.join(skillDir, relDir), {
+        withFileTypes: true,
+      });
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') continue;
       throw e;
@@ -70,7 +83,8 @@ async function readSkillFiles(skillDir: string): Promise<{ files: Record<string,
       const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
       if (rel === 'SKILL.md' || IGNORED.has(entry.name)) continue;
       if (entry.isDirectory()) {
-        if (isIgnoredFolder(entry.name)) skipped.push({ path: rel, reason: 'ignored-folder' });
+        if (isIgnoredFolder(entry.name))
+          skipped.push({ path: rel, reason: 'ignored-folder' });
         else pending.push(rel);
         continue;
       }
@@ -137,7 +151,9 @@ export async function extract(spec: FoundSpec): Promise<ExtractResult> {
     const content = raw.replace(/\r\n/g, '\n');
     if (!spec.skill) return { kind: 'ok', content, files: {}, skipped: [] };
     try {
-      const { files, skipped } = await readSkillFiles(path.dirname(spec.sourcePath));
+      const { files, skipped } = await readSkillFiles(
+        path.dirname(spec.sourcePath),
+      );
       return { kind: 'ok', content, files, skipped };
     } catch (e) {
       const err = e as NodeJS.ErrnoException;
@@ -149,12 +165,20 @@ export async function extract(spec: FoundSpec): Promise<ExtractResult> {
   try {
     parsed = JSON.parse(raw);
   } catch (e) {
-    return { kind: 'unreadable', reason: `invalid JSON: ${(e as Error).message}` };
+    return {
+      kind: 'unreadable',
+      reason: `invalid JSON: ${(e as Error).message}`,
+    };
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     return { kind: 'absent' };
   }
   const hooks = (parsed as { hooks?: unknown }).hooks;
   if (hooks === undefined) return { kind: 'absent' };
-  return { kind: 'ok', content: JSON.stringify({ hooks }, null, 2) + '\n', files: {}, skipped: [] };
+  return {
+    kind: 'ok',
+    content: JSON.stringify({ hooks }, null, 2) + '\n',
+    files: {},
+    skipped: [],
+  };
 }

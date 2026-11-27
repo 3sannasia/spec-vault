@@ -7,8 +7,19 @@ import type { GithubState } from '../../src/shared/types';
 const NOW = Date.parse('2026-11-25T12:00:00.000Z');
 const later = (s: number) => new Date(NOW + s * 1000).toISOString();
 
-function error(message: string, retryAt: string | null, signInAgain = false): GithubState {
-  return { kind: 'error', repo: 'me/library', lastPushAt: null, message, signInAgain, retryAt };
+function error(
+  message: string,
+  retryAt: string | null,
+  signInAgain = false,
+): GithubState {
+  return {
+    kind: 'error',
+    repo: 'me/library',
+    lastPushAt: null,
+    message,
+    signInAgain,
+    retryAt,
+  };
 }
 
 function renderFooter(state: GithubState) {
@@ -27,18 +38,40 @@ afterEach(() => {
 
 describe('SyncFooter error messages', () => {
   it('shows a refused push as branch protection, not as being offline', () => {
-    renderFooter(error("GitHub refused the push. Check the repo's branch protection settings.", null));
-    expect(screen.getByText("GitHub refused the push. Check the repo's branch protection settings.")).toBeTruthy();
+    renderFooter(
+      error(
+        "GitHub refused the push. Check the repo's branch protection settings.",
+        null,
+      ),
+    );
+    expect(
+      screen.getByText(
+        "GitHub refused the push. Check the repo's branch protection settings.",
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText(/Can.t reach GitHub/)).toBeNull();
   });
 
   it('shows a failed status check with its own message and a live countdown', () => {
-    renderFooter(error("Spec Vault couldn't check what needs backing up. Retrying in 30s.", later(30)));
-    expect(screen.getByText("Spec Vault couldn't check what needs backing up. Retrying in 30s.")).toBeTruthy();
+    renderFooter(
+      error(
+        "Spec Vault couldn't check what needs backing up. Retrying in 30s.",
+        later(30),
+      ),
+    );
+    expect(
+      screen.getByText(
+        "Spec Vault couldn't check what needs backing up. Retrying in 30s.",
+      ),
+    ).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-    expect(screen.getByText("Spec Vault couldn't check what needs backing up. Retrying in 25s.")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Spec Vault couldn't check what needs backing up. Retrying in 25s.",
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText(/Can.t reach GitHub/)).toBeNull();
   });
 
@@ -47,11 +80,15 @@ describe('SyncFooter error messages', () => {
     act(() => {
       vi.advanceTimersByTime(10_000);
     });
-    expect(screen.getByText("Can't reach GitHub. Retrying in 50s.")).toBeTruthy();
+    expect(
+      screen.getByText("Can't reach GitHub. Retrying in 50s."),
+    ).toBeTruthy();
   });
 
   it('[SB-22][BATCH-06] still asks to sign in again for an expired sign-in', () => {
-    renderFooter(error('Sign in to GitHub again to keep backing up.', null, true));
+    renderFooter(
+      error('Sign in to GitHub again to keep backing up.', null, true),
+    );
     expect(screen.getByText('Sign in to GitHub again')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in again' })).toBeTruthy();
   });
@@ -59,14 +96,35 @@ describe('SyncFooter error messages', () => {
 
 describe('SyncFooter layout', () => {
   it('centers the disconnected, backed-up and backing-up states only', () => {
-    const { container, rerender } = renderFooter({ kind: 'disconnected', deviceSignIn: false });
-    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
-    rerender(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
-    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
-    rerender(<SyncFooter state={{ kind: 'pushing', repo: 'me/lib', lastPushAt: null }} onConnect={() => {}} />);
-    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(true);
+    const { container, rerender } = renderFooter({
+      kind: 'disconnected',
+      deviceSignIn: false,
+    });
+    expect(
+      container.querySelector('.sync-footer')!.classList.contains('centered'),
+    ).toBe(true);
+    rerender(
+      <SyncFooter
+        state={{ kind: 'idle', repo: 'me/lib', lastPushAt: null }}
+        onConnect={() => {}}
+      />,
+    );
+    expect(
+      container.querySelector('.sync-footer')!.classList.contains('centered'),
+    ).toBe(true);
+    rerender(
+      <SyncFooter
+        state={{ kind: 'pushing', repo: 'me/lib', lastPushAt: null }}
+        onConnect={() => {}}
+      />,
+    );
+    expect(
+      container.querySelector('.sync-footer')!.classList.contains('centered'),
+    ).toBe(true);
     rerender(<SyncFooter state={error('x', null)} onConnect={() => {}} />);
-    expect(container.querySelector('.sync-footer')!.classList.contains('centered')).toBe(false);
+    expect(
+      container.querySelector('.sync-footer')!.classList.contains('centered'),
+    ).toBe(false);
   });
 });
 
@@ -75,7 +133,11 @@ describe('SyncFooter backed-up layout', () => {
     const onSettings = vi.fn();
     const { container } = render(
       <SyncFooter
-        state={{ kind: 'idle', repo: 'me/library', lastPushAt: new Date(NOW - 5_000).toISOString() }}
+        state={{
+          kind: 'idle',
+          repo: 'me/library',
+          lastPushAt: new Date(NOW - 5_000).toISOString(),
+        }}
         onConnect={() => {}}
         onSettings={onSettings}
       />,
@@ -85,7 +147,9 @@ describe('SyncFooter backed-up layout', () => {
     const title = screen.getByText('Backed up to GitHub');
     const check = footer.querySelector('svg')!;
     // the check mark comes after the title text
-    expect(title.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      title.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByText('Just now')).toBeTruthy();
     expect(screen.queryByText(/me\/library/)).toBeNull();
     screen.getByRole('button', { name: 'GitHub settings' }).click();
@@ -95,7 +159,11 @@ describe('SyncFooter backed-up layout', () => {
 
 describe('SyncFooter scenarios', () => {
   it('[SB-21] the last backup time refreshes every 30 seconds', () => {
-    renderFooter({ kind: 'idle', repo: 'me/library', lastPushAt: new Date(NOW - 45_000).toISOString() });
+    renderFooter({
+      kind: 'idle',
+      repo: 'me/library',
+      lastPushAt: new Date(NOW - 45_000).toISOString(),
+    });
     expect(screen.getByText('Just now')).toBeTruthy();
     act(() => {
       vi.advanceTimersByTime(30_000);

@@ -16,12 +16,24 @@ export { TYPE_LABELS };
 const NEUTRAL = { color: '#7a776d', line: '#cfcabd', tint: '#ebe9e2' };
 
 /** Connected, or at least connecting is over: the Backup view has no "Connect GitHub" line. */
-const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
+const CONNECTED = new Set<GithubState['kind']>([
+  'uploading',
+  'idle',
+  'waiting',
+  'pushing',
+  'error',
+  'paused',
+]);
 
 /** The Backup tile's dot and the status words in its accessible name. */
-function backupStatus(kind: GithubState['kind'] | undefined): { dot: 'wait' | 'clay' | 'red' | null; words: string | null } {
-  if (kind === 'uploading' || kind === 'waiting' || kind === 'pushing') return { dot: 'wait', words: 'backing up' };
-  if (kind === 'error' || kind === 'paused') return { dot: 'red', words: 'needs attention' };
+function backupStatus(kind: GithubState['kind'] | undefined): {
+  dot: 'wait' | 'clay' | 'red' | null;
+  words: string | null;
+} {
+  if (kind === 'uploading' || kind === 'waiting' || kind === 'pushing')
+    return { dot: 'wait', words: 'backing up' };
+  if (kind === 'error' || kind === 'paused')
+    return { dot: 'red', words: 'needs attention' };
   if (kind === undefined || kind === 'idle') return { dot: null, words: null };
   return { dot: 'clay', words: 'not connected' };
 }
@@ -85,7 +97,9 @@ export function Sidebar({
   // Which view the scroll area shows lasts for the session only.
   const [view, setView] = useState<'folders' | 'backup'>('folders');
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [backupClosed, setBackupClosed] = useState<ReadonlySet<string>>(new Set(BACKUP_CLOSED_BY_DEFAULT));
+  const [backupClosed, setBackupClosed] = useState<ReadonlySet<string>>(
+    new Set(BACKUP_CLOSED_BY_DEFAULT),
+  );
   const confirmLock = useLockConfirm();
 
   useEffect(() => {
@@ -118,18 +132,37 @@ export function Sidebar({
     });
   }, []);
 
-  const toggleLock = useCallback((s: SpecSummary) => confirmLock.request(s), [confirmLock.request]);
+  const toggleLock = useCallback(
+    (s: SpecSummary) => confirmLock.request(s),
+    [confirmLock.request],
+  );
 
   const tree = buildTree(specs);
   const status = backupStatus(github?.kind);
   const backupLabel = status.words ? `Backup, ${status.words}` : 'Backup';
 
-  const openSpec = useCallback((id: string) => onNavigate({ page: 'spec', id }), [onNavigate]);
+  const openSpec = useCallback(
+    (id: string) => onNavigate({ page: 'spec', id }),
+    [onNavigate],
+  );
 
-  const renderSpecs = (items: SpecSummary[], line: string, indented: boolean) => (
-    <ul className={indented ? 'spec-list indented' : 'spec-list flat'} style={indented ? { borderLeftColor: line } : undefined}>
+  const renderSpecs = (
+    items: SpecSummary[],
+    line: string,
+    indented: boolean,
+  ) => (
+    <ul
+      className={indented ? 'spec-list indented' : 'spec-list flat'}
+      style={indented ? { borderLeftColor: line } : undefined}
+    >
       {items.map((s) => (
-        <SpecRow key={s.id} spec={s} selected={s.id === selectedId} onOpen={openSpec} onToggleLock={toggleLock} />
+        <SpecRow
+          key={s.id}
+          spec={s}
+          selected={s.id === selectedId}
+          onOpen={openSpec}
+          onToggleLock={toggleLock}
+        />
       ))}
     </ul>
   );
@@ -139,9 +172,18 @@ export function Sidebar({
     const brand = f.tool ? TOOL_BRANDS[f.tool] : NEUTRAL;
     return (
       <li key={f.key} className="folder">
-        <button type="button" className="folder-row top" aria-expanded={open} onClick={() => toggleFolder(f.key)}>
+        <button
+          type="button"
+          className="folder-row top"
+          aria-expanded={open}
+          onClick={() => toggleFolder(f.key)}
+        >
           <Chevron open={open} size={14} />
-          {f.tool ? <ToolBadge tool={f.tool} /> : <FolderIcon size={18} stroke={NEUTRAL.color} />}
+          {f.tool ? (
+            <ToolBadge tool={f.tool} />
+          ) : (
+            <FolderIcon size={18} stroke={NEUTRAL.color} />
+          )}
           <span className="folder-name">{f.label}</span>
         </button>
         {open && (
@@ -152,17 +194,31 @@ export function Sidebar({
                   const cOpen = !closed.has(c.key);
                   return (
                     <div key={c.key}>
-                      {c.key.startsWith('project:') && syncStatus?.addedFolders.includes(c.key.slice('project:'.length)) ? (
+                      {c.key.startsWith('project:') &&
+                      syncStatus?.addedFolders.includes(
+                        c.key.slice('project:'.length),
+                      ) ? (
                         <div
                           className="folder-row-wrap"
                           onContextMenu={(e) => {
                             e.preventDefault();
-                            window.specVault.showFolderMenu(c.key.slice('project:'.length)).catch(() => {});
+                            window.specVault
+                              .showFolderMenu(c.key.slice('project:'.length))
+                              .catch(() => {});
                           }}
                         >
-                          <button type="button" className="folder-row sub" aria-expanded={cOpen} onClick={() => toggleFolder(c.key)}>
+                          <button
+                            type="button"
+                            className="folder-row sub"
+                            aria-expanded={cOpen}
+                            onClick={() => toggleFolder(c.key)}
+                          >
                             <Chevron open={cOpen} size={12} />
-                            <FolderIcon size={14} stroke={brand.color} fill={brand.tint} />
+                            <FolderIcon
+                              size={14}
+                              stroke={brand.color}
+                              fill={brand.tint}
+                            />
                             <span className="folder-name">{c.label}</span>
                           </button>
                           <button
@@ -172,16 +228,27 @@ export function Sidebar({
                             title={`Remove ${c.label} from Spec Vault`}
                             onClick={() => {
                               const folder = c.key.slice('project:'.length);
-                              window.specVault.removeFolder(folder).catch(() => onRemoveFailed(folder));
+                              window.specVault
+                                .removeFolder(folder)
+                                .catch(() => onRemoveFailed(folder));
                             }}
                           >
                             <TrashIcon />
                           </button>
                         </div>
                       ) : (
-                        <button type="button" className="folder-row sub" aria-expanded={cOpen} onClick={() => toggleFolder(c.key)}>
+                        <button
+                          type="button"
+                          className="folder-row sub"
+                          aria-expanded={cOpen}
+                          onClick={() => toggleFolder(c.key)}
+                        >
                           <Chevron open={cOpen} size={12} />
-                          <FolderIcon size={14} stroke={brand.color} fill={brand.tint} />
+                          <FolderIcon
+                            size={14}
+                            stroke={brand.color}
+                            fill={brand.tint}
+                          />
                           <span className="folder-name">{c.label}</span>
                         </button>
                       )}
@@ -209,12 +276,26 @@ export function Sidebar({
             Recent
           </button>
           <div role="group" aria-label="Sidebar view" className="view-switch">
-            <button type="button" aria-pressed={view === 'folders'} onClick={() => setView('folders')}>
+            <button
+              type="button"
+              aria-pressed={view === 'folders'}
+              onClick={() => setView('folders')}
+            >
               Folders
             </button>
-            <button type="button" aria-pressed={view === 'backup'} aria-label={backupLabel} onClick={() => setView('backup')}>
+            <button
+              type="button"
+              aria-pressed={view === 'backup'}
+              aria-label={backupLabel}
+              onClick={() => setView('backup')}
+            >
               <span>Backup</span>
-              {status.dot && <span className={`backup-dot dot-${status.dot}`} aria-hidden="true" />}
+              {status.dot && (
+                <span
+                  className={`backup-dot dot-${status.dot}`}
+                  aria-hidden="true"
+                />
+              )}
             </button>
           </div>
         </div>
@@ -237,14 +318,23 @@ export function Sidebar({
           )}
         </div>
         <div className="side-foot">
-          <SyncFooter state={github} onConnect={onConnect} onDetails={onDetails} onSettings={onSettings} />
+          <SyncFooter
+            state={github}
+            onConnect={onConnect}
+            onDetails={onDetails}
+            onSettings={onSettings}
+          />
           <button type="button" className="add-folder" onClick={onAddFolder}>
             Add folder
           </button>
         </div>
       </nav>
       {confirmLock.dialog}
-      <SidebarResizer width={width} onChange={onWidthChange} onCommit={onWidthCommit} />
+      <SidebarResizer
+        width={width}
+        onChange={onWidthChange}
+        onCommit={onWidthCommit}
+      />
     </div>
   );
 }

@@ -2,12 +2,16 @@ import type { SpecSyncStatus, StoredSpec } from '../../shared/types';
 import { GithubAuthError, GithubNetworkError } from './remote';
 
 export const AUTH_MESSAGE = 'Sign in to GitHub again to keep backing up.';
-export const PROTECTED_MESSAGE = "GitHub refused the push. Check the repo's branch protection settings.";
-export const networkMessage = (s: number) => `Can't reach GitHub. Retrying in ${s}s.`;
+export const PROTECTED_MESSAGE =
+  "GitHub refused the push. Check the repo's branch protection settings.";
+export const networkMessage = (s: number) =>
+  `Can't reach GitHub. Retrying in ${s}s.`;
 export const missingMessage = (repo: string, s: number) =>
   `GitHub can't find ${repo}, or this sign-in can't reach it. Retrying in ${s}s.`;
-export const refreshMessage = (s: number) => `Spec Vault couldn't check what needs backing up. Retrying in ${s}s.`;
-export const failedMessage = (s: number) => `Couldn't back up to GitHub. Retrying in ${s}s.`;
+export const refreshMessage = (s: number) =>
+  `Spec Vault couldn't check what needs backing up. Retrying in ${s}s.`;
+export const failedMessage = (s: number) =>
+  `Couldn't back up to GitHub. Retrying in ${s}s.`;
 
 /** Plain copy for a failure while connecting. */
 export function connectError(e: unknown): string {
@@ -15,8 +19,13 @@ export function connectError(e: unknown): string {
   if (e instanceof GithubAuthError || status === 401 || status === 403) {
     return "GitHub didn't accept this sign-in. Sign in again, or check the token.";
   }
-  if (status === 404) return "GitHub can't find that repo, or this sign-in can't reach it. Check the name and the token's access.";
-  if (e instanceof GithubNetworkError || typeof status !== 'number' || status >= 500) {
+  if (status === 404)
+    return "GitHub can't find that repo, or this sign-in can't reach it. Check the name and the token's access.";
+  if (
+    e instanceof GithubNetworkError ||
+    typeof status !== 'number' ||
+    status >= 500
+  ) {
     return "Can't reach GitHub. Check your connection and try again.";
   }
   return "Couldn't connect to GitHub. Try again.";
@@ -34,9 +43,13 @@ export interface PushView {
   failing: boolean;
 }
 
-const isPending = (v: PushView, id: string) => v.changed.has(id) || !v.entries.has(id);
+const isPending = (v: PushView, id: string) =>
+  v.changed.has(id) || !v.entries.has(id);
 
-export function statusesFor(specs: StoredSpec[], v: PushView): Map<string, SpecSyncStatus> {
+export function statusesFor(
+  specs: StoredSpec[],
+  v: PushView,
+): Map<string, SpecSyncStatus> {
   const out = new Map<string, SpecSyncStatus>();
   for (const s of specs) {
     // A lock holds whether or not GitHub is connected, so a spec can be kept out of the first upload.
@@ -50,14 +63,21 @@ export function statusesFor(specs: StoredSpec[], v: PushView): Map<string, SpecS
 
 /** Locked specs that are still on GitHub and will be removed by the next push (the same rule batchCounts uses). */
 export function removingIds(specIds: string[], v: PushView): Set<string> {
-  return new Set(specIds.filter((id) => v.connected && v.locked.has(id) && v.entries.has(id)));
+  return new Set(
+    specIds.filter(
+      (id) => v.connected && v.locked.has(id) && v.entries.has(id),
+    ),
+  );
 }
 
 /**
  * What the next push would send: `count` unlocked specs waiting, `locked` specs held back (unpushed
  * versions or a removal from GitHub); `needed` when there is anything to push.
  */
-export function batchCounts(specIds: string[], v: PushView): { count: number; locked: number; needed: boolean } {
+export function batchCounts(
+  specIds: string[],
+  v: PushView,
+): { count: number; locked: number; needed: boolean } {
   let count = 0;
   let held = 0;
   let removals = 0;

@@ -1,8 +1,18 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/App';
-import type { SpecSummary, SpecVaultApi, SyncStatus } from '../../src/shared/types';
+import type {
+  SpecSummary,
+  SpecVaultApi,
+  SyncStatus,
+} from '../../src/shared/types';
 
 function spec(id: string, name: string): SpecSummary {
   return {
@@ -44,14 +54,27 @@ beforeEach(() => {
   api = {
     whenReady: vi.fn(async () => ({ vaultError: null })),
     listSpecs: vi.fn(async () => list),
-    getStatus: vi.fn(async () => ({ state: 'watching', problems: [], unreachable: [], addedFolders: [], lastSavedAt: null }) as SyncStatus),
+    getStatus: vi.fn(
+      async () =>
+        ({
+          state: 'watching',
+          problems: [],
+          unreachable: [],
+          addedFolders: [],
+          lastSavedAt: null,
+        }) as SyncStatus,
+    ),
     addFolder: vi.fn(async () => ({ added: false }) as const),
-    listVersions: vi.fn(async () => [{ oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' }]),
+    listVersions: vi.fn(async () => [
+      { oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' },
+    ]),
     readVersion: vi.fn(async () => 'body text'),
     markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
     onRemoveFailed: vi.fn(() => () => {}),
-    getGithubState: vi.fn(async () => ({ kind: 'disconnected', deviceSignIn: true }) as const),
+    getGithubState: vi.fn(
+      async () => ({ kind: 'disconnected', deviceSignIn: true }) as const,
+    ),
     onGithubState: vi.fn(() => () => {}),
     getClosedFolders: vi.fn(async () => []),
     setFolderOpen: vi.fn(async () => undefined),
@@ -115,10 +138,18 @@ describe('App', () => {
   });
 
   it('shows status problems and the vault error in the banner', async () => {
-    api.whenReady = vi.fn(async () => ({ vaultError: 'The vault folder is not a vault.' }));
+    api.whenReady = vi.fn(async () => ({
+      vaultError: 'The vault folder is not a vault.',
+    }));
     await boot();
     await act(async () => {
-      statusCb?.({ state: 'error', problems: ['Cannot read /fake/x.'], unreachable: [], addedFolders: [], lastSavedAt: null });
+      statusCb?.({
+        state: 'error',
+        problems: ['Cannot read /fake/x.'],
+        unreachable: [],
+        addedFolders: [],
+        lastSavedAt: null,
+      });
     });
     const banner = screen.getByRole('alert');
     expect(banner.textContent).toContain('The vault folder is not a vault.');
@@ -127,16 +158,33 @@ describe('App', () => {
 
   it('[SB-25] a failed removal shows the banner', async () => {
     const root = '/Users/me/Spec Vault Test';
-    list = [{ ...spec('p', 'Planner'), scope: 'project', rootPath: root, tool: null as never }];
+    list = [
+      {
+        ...spec('p', 'Planner'),
+        scope: 'project',
+        rootPath: root,
+        tool: null as never,
+      },
+    ];
     api.removeFolder = vi.fn(async () => {
       throw new Error('boom');
     });
     await boot();
     await act(async () => {
-      statusCb?.({ state: 'watching', problems: [], unreachable: [], addedFolders: [root], lastSavedAt: null });
+      statusCb?.({
+        state: 'watching',
+        problems: [],
+        unreachable: [],
+        addedFolders: [root],
+        lastSavedAt: null,
+      });
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Spec Vault Test from Spec Vault' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Remove Spec Vault Test from Spec Vault',
+        }),
+      );
     });
     expect(screen.getByRole('alert').textContent).toContain(
       'Couldn’t remove “Spec Vault Test” from Spec Vault. Try again, or quit and reopen Spec Vault.',
@@ -153,19 +201,33 @@ describe('App', () => {
     await act(async () => {
       cb?.('/Users/me/Café');
     });
-    expect(screen.getByRole('alert').textContent).toContain('Couldn’t remove “Café” from Spec Vault.');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Couldn’t remove “Café” from Spec Vault.',
+    );
   });
 
   it('[SB-11] offers to remove an added folder it cannot reach', async () => {
     api.removeFolder = vi.fn(async () => ({ removed: true }));
     await boot();
     await act(async () => {
-      statusCb?.({ state: 'watching', problems: [], unreachable: ['/Users/me/Gone Project'], addedFolders: [], lastSavedAt: null });
+      statusCb?.({
+        state: 'watching',
+        problems: [],
+        unreachable: ['/Users/me/Gone Project'],
+        addedFolders: [],
+        lastSavedAt: null,
+      });
     });
     const banner = screen.getByRole('alert');
-    expect(banner.textContent).toContain("Can't reach /Users/me/Gone Project. Versions saved so far are kept.");
+    expect(banner.textContent).toContain(
+      "Can't reach /Users/me/Gone Project. Versions saved so far are kept.",
+    );
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Gone Project from Spec Vault' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Remove Gone Project from Spec Vault',
+        }),
+      );
     });
     expect(api.removeFolder).toHaveBeenCalledWith('/Users/me/Gone Project');
   });
@@ -174,7 +236,9 @@ describe('App', () => {
     const { unmount } = await boot();
     fireEvent.click(screen.getByRole('button', { name: 'Add folder' }));
     expect(api.addFolder).toHaveBeenCalledTimes(1);
-    const homeRow = screen.getAllByText('Reviewer').find((el) => el.closest('main'));
+    const homeRow = screen
+      .getAllByText('Reviewer')
+      .find((el) => el.closest('main'));
     fireEvent.click(homeRow!);
     expect(screen.getByRole('heading', { name: 'Reviewer' })).toBeTruthy();
     unmount();
@@ -184,14 +248,19 @@ describe('App', () => {
 
   it('opens the viewer, re-fetches the list after markOpened, and falls back home when the spec goes away', async () => {
     await boot();
-    const homeRow = screen.getAllByText('Reviewer').find((el) => el.closest('main'));
-    const before = (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length;
+    const homeRow = screen
+      .getAllByText('Reviewer')
+      .find((el) => el.closest('main'));
+    const before = (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls
+      .length;
     await act(async () => {
       fireEvent.click(homeRow!);
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(api.markOpened).toHaveBeenCalledWith('a');
-    expect((api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(before);
+    expect(
+      (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length,
+    ).toBeGreaterThan(before);
     expect(screen.getByText('body text')).toBeTruthy();
 
     list = [spec('b', 'Planner')];
@@ -220,7 +289,8 @@ describe('App', () => {
       list = [spec('a', 'Reviewer')];
     });
     await boot();
-    const sideName = () => screen.getAllByText('Reviewer').find((el) => el.closest('nav'))!;
+    const sideName = () =>
+      screen.getAllByText('Reviewer').find((el) => el.closest('nav'))!;
     expect(sideName().style.fontWeight).toBe('700');
     await act(async () => {
       fireEvent.click(sideName());
@@ -238,14 +308,20 @@ describe('App', () => {
   }
 
   it('reports how many specs an added folder has', async () => {
-    api.addFolder = vi.fn(async () => ({ added: true, path: '/fake/code/proj', found: 3 }) as const);
+    api.addFolder = vi.fn(
+      async () => ({ added: true, path: '/fake/code/proj', found: 3 }) as const,
+    );
     await boot();
     await clickAddFolder();
-    expect(screen.getByRole('status').textContent).toContain('Added proj: found 3 specs.');
+    expect(screen.getByRole('status').textContent).toContain(
+      'Added proj: found 3 specs.',
+    );
   });
 
   it('says so when an added folder has no spec files', async () => {
-    api.addFolder = vi.fn(async () => ({ added: true, path: '/fake/Projects/', found: 0 }) as const);
+    api.addFolder = vi.fn(
+      async () => ({ added: true, path: '/fake/Projects/', found: 0 }) as const,
+    );
     await boot();
     await clickAddFolder();
     expect(screen.getByRole('status').textContent).toContain(
@@ -256,15 +332,22 @@ describe('App', () => {
   });
 
   it('shows why a folder could not be added', async () => {
-    api.addFolder = vi.fn(async () => ({ added: false, path: '/fake/proj', error: 'disk full' }) as const);
+    api.addFolder = vi.fn(
+      async () =>
+        ({ added: false, path: '/fake/proj', error: 'disk full' }) as const,
+    );
     await boot();
     await clickAddFolder();
-    expect(screen.getByRole('status').textContent).toContain("Couldn't add proj: disk full");
+    expect(screen.getByRole('status').textContent).toContain(
+      "Couldn't add proj: disk full",
+    );
     api.addFolder = vi.fn(async () => {
       throw new Error('IPC failed');
     });
     await clickAddFolder();
-    expect(screen.getByRole('status').textContent).toContain("Couldn't add the folder: IPC failed");
+    expect(screen.getByRole('status').textContent).toContain(
+      "Couldn't add the folder: IPC failed",
+    );
   });
 
   it('a cancelled folder choice shows nothing', async () => {
@@ -279,7 +362,9 @@ describe('App', () => {
     });
     list = [];
     await boot();
-    expect(screen.getByRole('alert').textContent).toContain("Spec Vault couldn't start syncing: IPC down");
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Spec Vault couldn't start syncing: IPC down",
+    );
     expect(screen.queryByText(/No specs found yet/)).toBeNull();
   });
 });

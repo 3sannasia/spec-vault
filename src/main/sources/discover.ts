@@ -2,7 +2,15 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { FoundSpec, Root } from '../../shared/types';
-import { libraryRelFor, ruleFor, rulesFor, segmentMatches, skillFileFor, specName, type SourceRule } from './toolPaths';
+import {
+  libraryRelFor,
+  ruleFor,
+  rulesFor,
+  segmentMatches,
+  skillFileFor,
+  specName,
+  type SourceRule,
+} from './toolPaths';
 
 /** Expand a rule pattern below root into existing file paths, walking only pattern segments. */
 async function expand(root: string, pattern: string): Promise<string[]> {
@@ -27,7 +35,12 @@ async function expand(root: string, pattern: string): Promise<string[]> {
   return current;
 }
 
-function foundSpec(root: Root, rule: SourceRule, sourcePath: string, resolvedPath: string): FoundSpec {
+function foundSpec(
+  root: Root,
+  rule: SourceRule,
+  sourcePath: string,
+  resolvedPath: string,
+): FoundSpec {
   return {
     id: createHash('sha256').update(resolvedPath).digest('hex').slice(0, 16),
     sourcePath,
@@ -44,7 +57,9 @@ function foundSpec(root: Root, rule: SourceRule, sourcePath: string, resolvedPat
   };
 }
 
-export async function discover(roots: Root[]): Promise<{ specs: FoundSpec[]; unreachable: string[] }> {
+export async function discover(
+  roots: Root[],
+): Promise<{ specs: FoundSpec[]; unreachable: string[] }> {
   const specs = new Map<string, FoundSpec>();
   const unreachable: string[] = [];
   /** earlier rules win when two files in one root map to the same library path */
@@ -80,12 +95,17 @@ export async function discover(roots: Root[]): Promise<{ specs: FoundSpec[]; unr
 }
 
 /** True when an earlier rule (same root and tool) has an existing file with the same library path. */
-async function loses(root: Root, rule: SourceRule, found: FoundSpec): Promise<boolean> {
+async function loses(
+  root: Root,
+  rule: SourceRule,
+  found: FoundSpec,
+): Promise<boolean> {
   for (const earlier of rulesFor(root)) {
     if (earlier === rule) return false;
     if (earlier.tool !== rule.tool) continue;
     for (const candidate of await expand(root.path, earlier.pattern)) {
-      if (libraryRelFor(earlier, root, candidate) !== found.libraryRel) continue;
+      if (libraryRelFor(earlier, root, candidate) !== found.libraryRel)
+        continue;
       try {
         if ((await fs.stat(candidate)).isFile()) return true;
       } catch {
@@ -100,7 +120,10 @@ async function loses(root: Root, rule: SourceRule, found: FoundSpec): Promise<bo
  * The spec at absPath, matched like `discover` does (first root, then first rule in RULES order),
  * or null when absPath matches no rule or is not an existing file.
  */
-export async function matchSpec(roots: Root[], absPath: string): Promise<FoundSpec | null> {
+export async function matchSpec(
+  roots: Root[],
+  absPath: string,
+): Promise<FoundSpec | null> {
   for (const root of roots) {
     let target = absPath;
     let rule = ruleFor(root, target);

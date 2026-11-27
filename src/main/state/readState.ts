@@ -6,9 +6,11 @@ type Seen = Record<string, string>;
 function parseSeen(raw: string): Seen {
   try {
     const data: unknown = JSON.parse(raw);
-    if (typeof data !== 'object' || data === null || Array.isArray(data)) return {};
+    if (typeof data !== 'object' || data === null || Array.isArray(data))
+      return {};
     const seen = (data as { seen?: unknown }).seen;
-    if (typeof seen !== 'object' || seen === null || Array.isArray(seen)) return {};
+    if (typeof seen !== 'object' || seen === null || Array.isArray(seen))
+      return {};
     const out: Seen = {};
     for (const [k, v] of Object.entries(seen)) {
       if (typeof v !== 'string') return {};
@@ -57,7 +59,10 @@ export class ReadState {
   private async write(): Promise<void> {
     const dir = path.dirname(this.file);
     await mkdir(dir, { recursive: true });
-    const tmp = path.join(dir, `.${path.basename(this.file)}.${process.pid}.${this.counter++}.tmp`);
+    const tmp = path.join(
+      dir,
+      `.${path.basename(this.file)}.${process.pid}.${this.counter++}.tmp`,
+    );
     await writeFile(tmp, JSON.stringify({ seen: this.seen }, null, 2) + '\n');
     await rename(tmp, this.file);
   }

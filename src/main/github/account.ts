@@ -17,7 +17,8 @@ function scrub(text: string, token: string): string {
 function safeError(err: unknown, token: string): Error {
   const e = err as { message?: string; status?: number };
   const out = new Error(scrub(String(e?.message ?? err), token));
-  if (typeof e?.status === 'number') (out as Error & { status?: number }).status = e.status;
+  if (typeof e?.status === 'number')
+    (out as Error & { status?: number }).status = e.status;
   return out;
 }
 
@@ -28,7 +29,8 @@ export async function startDeviceSignIn(
   const auth = createOAuthDeviceAuth({
     clientType: 'github-app',
     clientId: githubClientId(),
-    onVerification: (v) => onCode({ userCode: v.user_code, verificationUri: v.verification_uri }),
+    onVerification: (v) =>
+      onCode({ userCode: v.user_code, verificationUri: v.verification_uri }),
   });
   try {
     const result = await auth({ type: 'oauth' });
@@ -46,7 +48,12 @@ interface RepoData {
 }
 
 function toInfo(r: RepoData): RepoInfo {
-  return { fullName: r.full_name, private: r.private, cloneUrl: r.clone_url, htmlUrl: r.html_url };
+  return {
+    fullName: r.full_name,
+    private: r.private,
+    cloneUrl: r.clone_url,
+    htmlUrl: r.html_url,
+  };
 }
 
 export class GithubApi {
@@ -70,7 +77,9 @@ export class GithubApi {
   }
 
   private async installations(): Promise<{ id: number }[]> {
-    return (await this.octokit.paginate('GET /user/installations', { per_page: 100 })) as { id: number }[];
+    return (await this.octokit.paginate('GET /user/installations', {
+      per_page: 100,
+    })) as { id: number }[];
   }
 
   hasInstallation(): Promise<boolean> {
@@ -82,10 +91,13 @@ export class GithubApi {
     return this.guard(async () => {
       const out: RepoInfo[] = [];
       for (const inst of await this.installations()) {
-        const repos = (await this.octokit.paginate('GET /user/installations/{installation_id}/repositories', {
-          installation_id: inst.id,
-          per_page: 100,
-        })) as RepoData[];
+        const repos = (await this.octokit.paginate(
+          'GET /user/installations/{installation_id}/repositories',
+          {
+            installation_id: inst.id,
+            per_page: 100,
+          },
+        )) as RepoData[];
         out.push(...repos.map(toInfo));
       }
       return out;
@@ -95,15 +107,23 @@ export class GithubApi {
   getRepo(fullName: string): Promise<RepoInfo> {
     return this.guard(async () => {
       const [owner, repo] = fullName.split('/');
-      const res = await this.octokit.request('GET /repos/{owner}/{repo}', { owner, repo });
+      const res = await this.octokit.request('GET /repos/{owner}/{repo}', {
+        owner,
+        repo,
+      });
       return toInfo(res.data as RepoData);
     });
   }
 
   parseRepoUrl(url: string): string {
     const m =
-      /^(?:https:\/\/github\.com\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(url.trim());
-    if (!m) throw new Error('Enter a GitHub repository like https://github.com/owner/name or owner/name.');
+      /^(?:https:\/\/github\.com\/)?([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/.exec(
+        url.trim(),
+      );
+    if (!m)
+      throw new Error(
+        'Enter a GitHub repository like https://github.com/owner/name or owner/name.',
+      );
     return `${m[1]}/${m[2]}`;
   }
 }

@@ -26,7 +26,9 @@ const MIN_WIDTH = 200;
 const MAX_WIDTH = 420;
 
 function strings(v: unknown): string[] | null {
-  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null;
+  return Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === 'string')
+    : null;
 }
 
 function nullableString(v: unknown): string | null {
@@ -36,7 +38,12 @@ function nullableString(v: unknown): string | null {
 function parseGithub(v: unknown): GithubSettings | null {
   if (typeof v !== 'object' || v === null) return null;
   const g = v as Record<string, unknown>;
-  if (typeof g.repo !== 'string' || typeof g.cloneUrl !== 'string' || typeof g.htmlUrl !== 'string') return null;
+  if (
+    typeof g.repo !== 'string' ||
+    typeof g.cloneUrl !== 'string' ||
+    typeof g.htmlUrl !== 'string'
+  )
+    return null;
   if (g.auth !== 'app' && g.auth !== 'token') return null;
   return {
     repo: g.repo,
@@ -73,11 +80,15 @@ function parse(raw: string): SettingsData {
     const width = d.sidebarWidth;
     return {
       addedFolders: strings(d.addedFolders) ?? [],
-      macId: typeof d.macId === 'string' && d.macId !== '' ? d.macId : base.macId,
+      macId:
+        typeof d.macId === 'string' && d.macId !== '' ? d.macId : base.macId,
       lockedSpecs: strings(d.lockedSpecs) ?? [],
       closedFolders: strings(d.closedFolders),
       github: parseGithub(d.github),
-      sidebarWidth: typeof width === 'number' && Number.isFinite(width) ? clampWidth(width) : DEFAULT_WIDTH,
+      sidebarWidth:
+        typeof width === 'number' && Number.isFinite(width)
+          ? clampWidth(width)
+          : DEFAULT_WIDTH,
     };
   } catch {
     return base;
@@ -105,7 +116,10 @@ export class Settings {
     const settings = new Settings(file, data);
     let hasId = false;
     try {
-      hasId = raw !== null && typeof (JSON.parse(raw) as { macId?: unknown } | null)?.macId === 'string';
+      hasId =
+        raw !== null &&
+        typeof (JSON.parse(raw) as { macId?: unknown } | null)?.macId ===
+          'string';
     } catch {
       hasId = false;
     }
@@ -130,7 +144,9 @@ export class Settings {
 
   /** `null` means the open/closed state was never set; the caller applies its default. */
   get closedFolders(): string[] | null {
-    return this.data.closedFolders === null ? null : [...this.data.closedFolders];
+    return this.data.closedFolders === null
+      ? null
+      : [...this.data.closedFolders];
   }
 
   get github(): GithubSettings | null {
@@ -144,21 +160,27 @@ export class Settings {
   /** Adds a folder (once) and saves. The folder is kept only once the file is written. */
   addFolder(folder: string): Promise<void> {
     return this.change((d) =>
-      d.addedFolders.includes(folder) ? null : { ...d, addedFolders: [...d.addedFolders, folder] },
+      d.addedFolders.includes(folder)
+        ? null
+        : { ...d, addedFolders: [...d.addedFolders, folder] },
     );
   }
 
   /** Forgets an added folder and saves. Does nothing when it was not added. */
   removeFolder(folder: string): Promise<void> {
     return this.change((d) =>
-      d.addedFolders.includes(folder) ? { ...d, addedFolders: d.addedFolders.filter((f) => f !== folder) } : null,
+      d.addedFolders.includes(folder)
+        ? { ...d, addedFolders: d.addedFolders.filter((f) => f !== folder) }
+        : null,
     );
   }
 
   setLocked(id: string, locked: boolean): Promise<void> {
     return this.change((d) => {
       if (d.lockedSpecs.includes(id) === locked) return null;
-      const lockedSpecs = locked ? [...d.lockedSpecs, id] : d.lockedSpecs.filter((x) => x !== id);
+      const lockedSpecs = locked
+        ? [...d.lockedSpecs, id]
+        : d.lockedSpecs.filter((x) => x !== id);
       return { ...d, lockedSpecs };
     });
   }
@@ -166,8 +188,13 @@ export class Settings {
   setFolderOpen(key: string, open: boolean): Promise<void> {
     return this.change((d) => {
       const closed = d.closedFolders ?? [];
-      if (d.closedFolders !== null && closed.includes(key) === !open) return null;
-      const next = open ? closed.filter((x) => x !== key) : closed.includes(key) ? closed : [...closed, key];
+      if (d.closedFolders !== null && closed.includes(key) === !open)
+        return null;
+      const next = open
+        ? closed.filter((x) => x !== key)
+        : closed.includes(key)
+          ? closed
+          : [...closed, key];
       return { ...d, closedFolders: next };
     });
   }
@@ -178,7 +205,9 @@ export class Settings {
 
   /** Changes some GitHub fields. Does nothing when GitHub is not set up. */
   updateGithub(p: Partial<GithubSettings>): Promise<void> {
-    return this.change((d) => (d.github ? { ...d, github: { ...d.github, ...p } } : null));
+    return this.change((d) =>
+      d.github ? { ...d, github: { ...d.github, ...p } } : null,
+    );
   }
 
   setSidebarWidth(px: number): Promise<void> {
@@ -203,7 +232,10 @@ export class Settings {
   private async write(data: SettingsData): Promise<void> {
     const dir = path.dirname(this.file);
     await mkdir(dir, { recursive: true });
-    const tmp = path.join(dir, `.${path.basename(this.file)}.${process.pid}.${this.counter++}.tmp`);
+    const tmp = path.join(
+      dir,
+      `.${path.basename(this.file)}.${process.pid}.${this.counter++}.tmp`,
+    );
     await writeFile(tmp, JSON.stringify(data, null, 2) + '\n');
     await rename(tmp, this.file);
   }

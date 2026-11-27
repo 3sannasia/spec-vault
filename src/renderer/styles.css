@@ -14,7 +14,8 @@
   --hover: #e7e4d9;
   --hover-soft: #f6f4ec;
   --serif: 'Newsreader', Georgia, 'Times New Roman', serif;
-  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  --sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light;
 }
@@ -166,12 +167,24 @@ button:focus-visible {
   z-index: 1;
   cursor: col-resize;
   touch-action: none;
-  background: linear-gradient(to right, transparent 2px, transparent 2px, transparent 4px, transparent 4px);
+  background: linear-gradient(
+    to right,
+    transparent 2px,
+    transparent 2px,
+    transparent 4px,
+    transparent 4px
+  );
 }
 .resizer:hover,
 .resizer:focus-visible,
 .resizer.dragging {
-  background: linear-gradient(to right, transparent 2px, #b5562f 2px, #b5562f 4px, transparent 4px);
+  background: linear-gradient(
+    to right,
+    transparent 2px,
+    #b5562f 2px,
+    #b5562f 4px,
+    transparent 4px
+  );
 }
 .resizer:focus-visible {
   outline: none;

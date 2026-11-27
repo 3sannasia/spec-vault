@@ -20,8 +20,14 @@ describe('Settings', () => {
     await s.addFolder('/fake/b');
     await s.addFolder('/fake/a');
     expect(s.addedFolders).toEqual(['/fake/a', '/fake/b']);
-    expect((await Settings.load(f)).addedFolders).toEqual(['/fake/a', '/fake/b']);
-    expect(JSON.parse(await readFile(f, 'utf8')).addedFolders).toEqual(['/fake/a', '/fake/b']);
+    expect((await Settings.load(f)).addedFolders).toEqual([
+      '/fake/a',
+      '/fake/b',
+    ]);
+    expect(JSON.parse(await readFile(f, 'utf8')).addedFolders).toEqual([
+      '/fake/a',
+      '/fake/b',
+    ]);
   });
 
   it('removes a folder and persists it; removing an absent one does nothing', async () => {
@@ -121,7 +127,11 @@ describe('Settings', () => {
     await s.setGithub(g);
     expect((await Settings.load(f)).github).toEqual(g);
     await s.updateGithub({ lastPushAt: 'now', lastPushedVaultOid: 'abc' });
-    expect((await Settings.load(f)).github).toEqual({ ...g, lastPushAt: 'now', lastPushedVaultOid: 'abc' });
+    expect((await Settings.load(f)).github).toEqual({
+      ...g,
+      lastPushAt: 'now',
+      lastPushedVaultOid: 'abc',
+    });
     await s.updateGithub({ auth: 'token' });
     expect(s.github?.auth).toBe('token');
     await s.setGithub(null);
@@ -158,7 +168,16 @@ describe('Settings', () => {
 
   it('wrong-typed fields fall back to defaults', async () => {
     const f = await file();
-    await writeFile(f, JSON.stringify({ lockedSpecs: 5, closedFolders: 'x', github: { repo: 1 }, sidebarWidth: 'wide', macId: 7 }));
+    await writeFile(
+      f,
+      JSON.stringify({
+        lockedSpecs: 5,
+        closedFolders: 'x',
+        github: { repo: 1 },
+        sidebarWidth: 'wide',
+        macId: 7,
+      }),
+    );
     const s = await Settings.load(f);
     expect(s.lockedSpecs).toEqual([]);
     expect(s.closedFolders).toBeNull();

@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Splash } from '../../src/renderer/components/Splash';
 
@@ -21,7 +27,9 @@ describe('Splash', () => {
 
   it('[BRAND-01] waits for done, then calls onFinished once', () => {
     const onFinished = vi.fn();
-    const { rerender } = render(<Splash done={false} onFinished={onFinished} />);
+    const { rerender } = render(
+      <Splash done={false} onFinished={onFinished} />,
+    );
     act(() => {
       vi.advanceTimersByTime(2000);
     });
@@ -54,7 +62,10 @@ describe('Splash', () => {
   });
 
   it('[BRAND-02] skips the animation with reduced motion', () => {
-    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q }));
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: q.includes('reduce'),
+      media: q,
+    }));
     try {
       const onFinished = vi.fn();
       const onGone = vi.fn();
@@ -72,12 +83,16 @@ describe('Splash', () => {
   it('[BRAND-03] fades out over 0.3 s once finished, then reports it is gone', () => {
     const onFinished = vi.fn();
     const onGone = vi.fn();
-    const { container } = render(<Splash done={true} onFinished={onFinished} onGone={onGone} />);
+    const { container } = render(
+      <Splash done={true} onFinished={onFinished} onGone={onGone} />,
+    );
     act(() => {
       vi.advanceTimersByTime(600);
     });
     expect(onFinished).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('.splash')?.classList.contains('splash-leaving')).toBe(true);
+    expect(
+      container.querySelector('.splash')?.classList.contains('splash-leaving'),
+    ).toBe(true);
     expect(onGone).not.toHaveBeenCalled();
     act(() => {
       vi.advanceTimersByTime(300);
@@ -97,7 +112,9 @@ describe('Splash', () => {
 
   it('[BRAND-04] a key press skips the drop, but still waits for the startup scan', () => {
     const onFinished = vi.fn();
-    const { rerender } = render(<Splash done={false} onFinished={onFinished} />);
+    const { rerender } = render(
+      <Splash done={false} onFinished={onFinished} />,
+    );
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(onFinished).not.toHaveBeenCalled();
     rerender(<Splash done={true} onFinished={onFinished} />);

@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AddFolderResult, GithubState, SpecSummary, SyncStatus } from '../shared/types';
+import type {
+  AddFolderResult,
+  GithubState,
+  SpecSummary,
+  SyncStatus,
+} from '../shared/types';
 import { ConnectDialog } from './components/ConnectDialog';
 import { GithubSettingsDialog } from './components/GithubSettingsDialog';
 import { ContinueDialog } from './components/ContinueDialog';
@@ -21,7 +26,8 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function addFolderMessage(r: AddFolderResult): string | null {
   if (r.added) {
     const name = folderName(r.path);
-    if (r.found === 0) return `No spec files found directly inside ${name}. Choose the project folder itself.`;
+    if (r.found === 0)
+      return `No spec files found directly inside ${name}. Choose the project folder itself.`;
     return `Added ${name}: found ${r.found} ${r.found === 1 ? 'spec' : 'specs'}.`;
   }
   return 'error' in r ? `Couldn't add ${folderName(r.path)}: ${r.error}` : null;
@@ -89,11 +95,15 @@ export function App() {
         const { vaultError } = await api.whenReady();
         if (!alive.current) return;
         setVaultError(vaultError);
-        const [, st] = await Promise.all([refresh(), api.getStatus().catch(() => null)]);
+        const [, st] = await Promise.all([
+          refresh(),
+          api.getStatus().catch(() => null),
+        ]);
         // A status pushed while getStatus() was in flight is newer; keep it.
         if (alive.current && st) setStatus((prev) => prev ?? st);
       } catch (e) {
-        if (alive.current) setStartError(`Spec Vault couldn't start syncing: ${errorText(e)}`);
+        if (alive.current)
+          setStartError(`Spec Vault couldn't start syncing: ${errorText(e)}`);
       } finally {
         if (alive.current) setReady(true);
       }
@@ -108,7 +118,8 @@ export function App() {
     };
   }, [refresh, addRemoveFailed]);
 
-  const current = route.page === 'spec' ? specs.find((s) => s.id === route.id) : undefined;
+  const current =
+    route.page === 'spec' ? specs.find((s) => s.id === route.id) : undefined;
 
   // A spec that left the list (for example its vault entry is gone) falls back to Home.
   useEffect(() => {
@@ -118,14 +129,23 @@ export function App() {
   // The dialog closes itself once the connection is made, and the details panel once sync is no longer paused.
   const githubKind = github?.kind;
   useEffect(() => {
-    if (githubKind === 'uploading' || githubKind === 'idle' || githubKind === 'waiting' || githubKind === 'pushing' || githubKind === 'paused') {
+    if (
+      githubKind === 'uploading' ||
+      githubKind === 'idle' ||
+      githubKind === 'waiting' ||
+      githubKind === 'pushing' ||
+      githubKind === 'paused'
+    ) {
       setConnectOpen(false);
     }
     if (githubKind !== 'paused') setDetailsOpen(false);
     if (githubKind === 'disconnected') setSettingsOpen(false);
   }, [githubKind]);
   // A conflict needs the user to act, so its panel opens by itself (and can be dismissed).
-  const conflictKey = github?.kind === 'paused' && github.conflict ? `${github.conflict.specId}:${github.conflict.path}` : null;
+  const conflictKey =
+    github?.kind === 'paused' && github.conflict
+      ? `${github.conflict.specId}:${github.conflict.path}`
+      : null;
   useEffect(() => {
     if (conflictKey) setDetailsOpen(true);
   }, [conflictKey]);
@@ -141,11 +161,15 @@ export function App() {
         if (alive.current) setNotice(addFolderMessage(r));
       },
       (e: unknown) => {
-        if (alive.current) setNotice(`Couldn't add the folder: ${errorText(e)}`);
+        if (alive.current)
+          setNotice(`Couldn't add the folder: ${errorText(e)}`);
       },
     );
   }, []);
-  const commitWidth = useCallback((px: number) => void window.specVault.setSidebarWidth(px), []);
+  const commitWidth = useCallback(
+    (px: number) => void window.specVault.setSidebarWidth(px),
+    [],
+  );
   const connectGithub = useCallback(() => setConnectOpen(true), []);
   const showDetails = useCallback(() => setDetailsOpen(true), []);
   const closeConnect = useCallback(() => setConnectOpen(false), []);
@@ -153,69 +177,95 @@ export function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
 
-  const splash = splashGone ? null : <Splash done={ready} onFinished={finishSplash} onGone={removeSplash} />;
+  const splash = splashGone ? null : (
+    <Splash done={ready} onFinished={finishSplash} onGone={removeSplash} />
+  );
   if (!splashDone) return splash;
 
   // The main page fades in behind the splash while the splash fades out.
   return (
     <>
       {splash}
-    <div className="app app-enter" style={{ gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)` }}>
-      <Sidebar
-        specs={specs}
-        route={route}
-        onNavigate={setRoute}
-        onAddFolder={addFolder}
-        syncStatus={status}
-        onRemoveFailed={addRemoveFailed}
-        github={github}
-        onConnect={connectGithub}
-        onDetails={showDetails}
-        onSettings={openSettings}
-        width={sidebarWidth}
-        onWidthChange={setSidebarWidth}
-        onWidthCommit={commitWidth}
-      />
-      <main className="main">
-        <StatusBanner
-          status={status}
-          vaultError={vaultError ?? startError}
-          notices={notices}
-          onDismissNotice={(text) => setNotices((prev) => prev.filter((t) => t !== text))}
+      <div
+        className="app app-enter"
+        style={{ gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)` }}
+      >
+        <Sidebar
+          specs={specs}
+          route={route}
+          onNavigate={setRoute}
+          onAddFolder={addFolder}
+          syncStatus={status}
+          onRemoveFailed={addRemoveFailed}
+          github={github}
+          onConnect={connectGithub}
+          onDetails={showDetails}
+          onSettings={openSettings}
+          width={sidebarWidth}
+          onWidthChange={setSidebarWidth}
+          onWidthCommit={commitWidth}
         />
-        {notice && (
-          <div className="notice" role="status">
-            <span>{notice}</span>
-            <button type="button" className="notice-close" onClick={() => setNotice(null)}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        {github?.kind === 'paused' && detailsOpen && <SyncPausedPanel state={github} onDismiss={() => setDetailsOpen(false)} />}
-        {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
-        <ErrorBoundary key={route.page === 'spec' ? route.id : 'home'} onHome={goHome}>
-          {current ? (
-            <Viewer key={current.id} spec={current} onOpened={onOpened} />
-          ) : (
-            <div className="page-wrap">
-              {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
-              {!(startError && specs.length === 0) && (
-                <Home specs={specs} onOpen={(id) => setRoute({ page: 'spec', id })} />
-              )}
+        <main className="main">
+          <StatusBanner
+            status={status}
+            vaultError={vaultError ?? startError}
+            notices={notices}
+            onDismissNotice={(text) =>
+              setNotices((prev) => prev.filter((t) => t !== text))
+            }
+          />
+          {notice && (
+            <div className="notice" role="status">
+              <span>{notice}</span>
+              <button
+                type="button"
+                className="notice-close"
+                onClick={() => setNotice(null)}
+              >
+                Dismiss
+              </button>
             </div>
           )}
-        </ErrorBoundary>
-      </main>
-      {settingsOpen && !connectOpen && github && 'repo' in github && github.kind !== 'confirm-takeover' && (
-        <GithubSettingsDialog repo={github.repo} onClose={closeSettings} />
-      )}
-      {connectOpen &&
-        (github?.kind === 'confirm-takeover' ? (
-          <ContinueDialog state={github} onClose={closeConnect} />
-        ) : (
-          <ConnectDialog state={github} onClose={closeConnect} />
-        ))}
-    </div>
+          {github?.kind === 'paused' && detailsOpen && (
+            <SyncPausedPanel
+              state={github}
+              onDismiss={() => setDetailsOpen(false)}
+            />
+          )}
+          {/* Keyed by page, so choosing another page in the sidebar also clears a failure. */}
+          <ErrorBoundary
+            key={route.page === 'spec' ? route.id : 'home'}
+            onHome={goHome}
+          >
+            {current ? (
+              <Viewer key={current.id} spec={current} onOpened={onOpened} />
+            ) : (
+              <div className="page-wrap">
+                {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
+                {!(startError && specs.length === 0) && (
+                  <Home
+                    specs={specs}
+                    onOpen={(id) => setRoute({ page: 'spec', id })}
+                  />
+                )}
+              </div>
+            )}
+          </ErrorBoundary>
+        </main>
+        {settingsOpen &&
+          !connectOpen &&
+          github &&
+          'repo' in github &&
+          github.kind !== 'confirm-takeover' && (
+            <GithubSettingsDialog repo={github.repo} onClose={closeSettings} />
+          )}
+        {connectOpen &&
+          (github?.kind === 'confirm-takeover' ? (
+            <ContinueDialog state={github} onClose={closeConnect} />
+          ) : (
+            <ConnectDialog state={github} onClose={closeConnect} />
+          ))}
+      </div>
     </>
   );
 }

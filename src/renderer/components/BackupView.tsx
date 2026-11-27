@@ -22,10 +22,28 @@ const LOOK: Record<BackupGroup['key'], { color: string; line: string }> = {
   backed: { color: '#3f6b2a', line: '#cfdcc0' },
 };
 
-function GroupIcon({ kind, color }: { kind: BackupGroup['key']; color: string }) {
-  const svg = { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+function GroupIcon({
+  kind,
+  color,
+}: {
+  kind: BackupGroup['key'];
+  color: string;
+}) {
+  const svg = {
+    width: 12,
+    height: 12,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  } as const;
   return (
-    <span className="group-icon" aria-hidden="true" style={{ background: color }}>
+    <span
+      className="group-icon"
+      aria-hidden="true"
+      style={{ background: color }}
+    >
       {kind === 'locked' && (
         <svg {...svg} strokeWidth={2.6}>
           <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -43,7 +61,8 @@ function GroupIcon({ kind, color }: { kind: BackupGroup['key']; color: string })
 }
 
 function noteFor(s: SpecSummary): string | undefined {
-  if (s.syncStatus === 'local' && s.removing) return 'Removing from GitHub on next backup';
+  if (s.syncStatus === 'local' && s.removing)
+    return 'Removing from GitHub on next backup';
   if (s.syncStatus === 'error') return "Couldn't back up";
   return undefined;
 }
@@ -52,7 +71,16 @@ function noteFor(s: SpecSummary): string | undefined {
  * The sidebar's Backup view: the folder tree's look, grouped by where each spec stands.
  * Both the group's and each spec's upload icon start the full backup (backing up one spec alone is planned for v3).
  */
-export function BackupView({ specs, connected, selectedId, isClosed, onToggle, onOpen, onToggleLock, onConnect }: Props) {
+export function BackupView({
+  specs,
+  connected,
+  selectedId,
+  isClosed,
+  onToggle,
+  onOpen,
+  onToggleLock,
+  onConnect,
+}: Props) {
   const backUpNow = () => {
     window.specVault.pushNow().catch(() => undefined);
   };
@@ -75,13 +103,26 @@ export function BackupView({ specs, connected, selectedId, isClosed, onToggle, o
           return (
             <li key={g.key} className="folder">
               <div className="backup-head">
-                <button type="button" className="folder-row top" aria-expanded={open} onClick={() => onToggle(key)}>
+                <button
+                  type="button"
+                  className="folder-row top"
+                  aria-expanded={open}
+                  onClick={() => onToggle(key)}
+                >
                   <Chevron open={open} size={14} />
                   <GroupIcon kind={g.key} color={look.color} />
-                  <span className="folder-name">{g.key === 'backed' ? `${g.label} · ${g.count}` : g.label}</span>
+                  <span className="folder-name">
+                    {g.key === 'backed' ? `${g.label} · ${g.count}` : g.label}
+                  </span>
                 </button>
                 {g.key === 'needs' && (
-                  <button type="button" className="head-push" aria-label="Back up all now" title="Back up all now" onClick={backUpNow}>
+                  <button
+                    type="button"
+                    className="head-push"
+                    aria-label="Back up all now"
+                    title="Back up all now"
+                    onClick={backUpNow}
+                  >
                     <UploadIcon size={14} strokeWidth={2.4} />
                   </button>
                 )}
@@ -92,13 +133,25 @@ export function BackupView({ specs, connected, selectedId, isClosed, onToggle, o
                     const tOpen = !isClosed(t.key);
                     return (
                       <div key={t.key}>
-                        <button type="button" className="folder-row sub" aria-expanded={tOpen} onClick={() => onToggle(t.key)}>
+                        <button
+                          type="button"
+                          className="folder-row sub"
+                          aria-expanded={tOpen}
+                          onClick={() => onToggle(t.key)}
+                        >
                           <Chevron open={tOpen} size={12} />
-                          {t.tool ? <ToolBadge tool={t.tool} /> : <FolderIcon size={14} stroke="#7a776d" />}
+                          {t.tool ? (
+                            <ToolBadge tool={t.tool} />
+                          ) : (
+                            <FolderIcon size={14} stroke="#7a776d" />
+                          )}
                           <span className="folder-name">{t.label}</span>
                         </button>
                         {tOpen && (
-                          <ul className="spec-list indented" style={{ borderLeftColor: look.line }}>
+                          <ul
+                            className="spec-list indented"
+                            style={{ borderLeftColor: look.line }}
+                          >
                             {t.specs.map((s) => (
                               <SpecRow
                                 key={s.id}
@@ -106,7 +159,9 @@ export function BackupView({ specs, connected, selectedId, isClosed, onToggle, o
                                 selected={s.id === selectedId}
                                 onOpen={onOpen}
                                 onToggleLock={onToggleLock}
-                                onBackUp={g.key === 'needs' ? backUpNow : undefined}
+                                onBackUp={
+                                  g.key === 'needs' ? backUpNow : undefined
+                                }
                                 note={noteFor(s)}
                               />
                             ))}

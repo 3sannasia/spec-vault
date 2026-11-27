@@ -9,12 +9,23 @@ const showMessageBox = vi.fn(async (..._a: unknown[]) => ({ response: 1 }));
 const popup = vi.fn();
 let menuTemplate: { label: string; click: () => void }[] = [];
 vi.mock('electron', () => ({
-  app: { getVersion: () => '0', getLoginItemSettings: () => ({ openAtLogin: false }), setLoginItemSettings: () => undefined },
+  app: {
+    getVersion: () => '0',
+    getLoginItemSettings: () => ({ openAtLogin: false }),
+    setLoginItemSettings: () => undefined,
+  },
   BrowserWindow: {
-    getAllWindows: () => [{ isDestroyed: () => false, webContents: { send: (ch: string, ...a: unknown[]) => {
-      sent.push(ch);
-      sentArgs.push([ch, ...a]);
-    } } }],
+    getAllWindows: () => [
+      {
+        isDestroyed: () => false,
+        webContents: {
+          send: (ch: string, ...a: unknown[]) => {
+            sent.push(ch);
+            sentArgs.push([ch, ...a]);
+          },
+        },
+      },
+    ],
     getFocusedWindow: () => null,
   },
   clipboard: { writeText: () => undefined },
@@ -27,7 +38,10 @@ vi.mock('electron', () => ({
     },
   },
   shell: { openExternal: (u: string) => openExternal(u) },
-  ipcMain: { handle: (ch: string, fn: (...a: unknown[]) => unknown) => handlers.set(ch, fn) },
+  ipcMain: {
+    handle: (ch: string, fn: (...a: unknown[]) => unknown) =>
+      handlers.set(ch, fn),
+  },
 }));
 import { registerIpc } from '../../src/main/ipc';
 import { userRoot } from '../../src/main/sources/toolPaths';
@@ -58,7 +72,9 @@ function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
 
 describe('toSummaries', () => {
   it('sets unread from ReadState and sorts newest first', async () => {
-    const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
+    const rs = await ReadState.load(
+      path.join(await makeTmpDir(), 'read-state.json'),
+    );
     await rs.markSeen('b', 'hb');
     await rs.markSeen('c', 'old');
     const out = toSummaries(
@@ -77,16 +93,27 @@ describe('toSummaries', () => {
   });
 
   it('fills GitHub status and link from the sync info, or none and null without it', async () => {
-    const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
-    const input = [spec('a', '2026-01-01T00:00:00.000Z', 'ha'), spec('b', '2026-03-01T00:00:00.000Z', 'hb')];
-    expect(toSummaries(input, rs).map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
+    const rs = await ReadState.load(
+      path.join(await makeTmpDir(), 'read-state.json'),
+    );
+    const input = [
+      spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
+      spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
+    ];
+    expect(
+      toSummaries(input, rs).map((s) => [s.id, s.syncStatus, s.githubUrl]),
+    ).toEqual([
       ['b', 'none', null],
       ['a', 'none', null],
     ]);
     const out = toSummaries(input, rs, {
-      statuses: new Map([['a', 'ok'], ['b', 'local']]),
+      statuses: new Map([
+        ['a', 'ok'],
+        ['b', 'local'],
+      ]),
       removing: new Set(['b']),
-      githubUrl: (m) => (m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null),
+      githubUrl: (m) =>
+        m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null,
     });
     expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
       ['b', 'local', null],
@@ -96,12 +123,19 @@ describe('toSummaries', () => {
       ['b', true],
       ['a', false],
     ]);
-    expect(toSummaries(input, rs).every((s) => s.removing === false)).toBe(true);
+    expect(toSummaries(input, rs).every((s) => s.removing === false)).toBe(
+      true,
+    );
   });
 
   it('marks specs under the user root as user scope and others as project scope', async () => {
-    const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
-    const home = { ...spec('h', '2026-01-01T00:00:00.000Z', 'hh'), rootPath: userRoot().path };
+    const rs = await ReadState.load(
+      path.join(await makeTmpDir(), 'read-state.json'),
+    );
+    const home = {
+      ...spec('h', '2026-01-01T00:00:00.000Z', 'hh'),
+      rootPath: userRoot().path,
+    };
     const proj = spec('p', '2026-02-01T00:00:00.000Z', 'hp');
     expect(toSummaries([home, proj], rs).map((s) => [s.id, s.scope])).toEqual([
       ['p', 'project'],
@@ -110,27 +144,39 @@ describe('toSummaries', () => {
   });
 
   it('does not mutate its input', async () => {
-    const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
-    const input = [spec('a', '2026-01-01T00:00:00.000Z', 'ha'), spec('b', '2026-03-01T00:00:00.000Z', 'hb')];
+    const rs = await ReadState.load(
+      path.join(await makeTmpDir(), 'read-state.json'),
+    );
+    const input = [
+      spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
+      spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
+    ];
     toSummaries(input, rs);
     expect(input.map((s) => s.id)).toEqual(['a', 'b']);
     expect('unread' in input[0]).toBe(false);
   });
 });
 
-const call = async (m: string, ...a: unknown[]) => handlers.get(`spec-vault:${m}`)!({}, ...a);
+const call = async (m: string, ...a: unknown[]) =>
+  handlers.get(`spec-vault:${m}`)!({}, ...a);
 const ID = '0123456789abcdef';
 
-async function setup(opts: { sync?: boolean; htmlUrl?: string; engine?: unknown } = {}) {
+async function setup(
+  opts: { sync?: boolean; htmlUrl?: string; engine?: unknown } = {},
+) {
   handlers.clear();
   openExternal.mockClear();
-  const rs = await ReadState.load(path.join(await makeTmpDir(), 'read-state.json'));
+  const rs = await ReadState.load(
+    path.join(await makeTmpDir(), 'read-state.json'),
+  );
   const calls: string[] = [];
   const settings = {
     closedFolders: null as string[] | null,
     sidebarWidth: 280,
     github: opts.htmlUrl ? { htmlUrl: opts.htmlUrl } : null,
-    setFolderOpen: vi.fn(async (k: string, o: boolean) => void calls.push(`folder:${k}:${o}`)),
+    setFolderOpen: vi.fn(
+      async (k: string, o: boolean) => void calls.push(`folder:${k}:${o}`),
+    ),
     setSidebarWidth: vi.fn(async () => undefined),
     setLocked: vi.fn(async (id: string, on: boolean) => {
       settings.lockedSpecs = on ? [id] : [];
@@ -153,8 +199,12 @@ async function setup(opts: { sync?: boolean; htmlUrl?: string; engine?: unknown 
     setLocked: vi.fn(async () => undefined),
   };
   registerIpc({
-    vault: vault as never, readState: rs, engine: (opts.engine ?? null) as never, settings: settings as never,
-    githubSync: opts.sync === false ? null : (sync as never), ready: Promise.resolve({ vaultError: null }),
+    vault: vault as never,
+    readState: rs,
+    engine: (opts.engine ?? null) as never,
+    settings: settings as never,
+    githubSync: opts.sync === false ? null : (sync as never),
+    ready: Promise.resolve({ vaultError: null }),
   });
   return { settings, sync };
 }
@@ -165,7 +215,9 @@ describe('GitHub IPC', () => {
   it('openOnGitHub refuses other URLs', async () => {
     await setup({ htmlUrl: 'https://github.com/me/lib' });
     await expect(call('openOnGitHub', ID)).resolves.toBeUndefined();
-    expect(openExternal).toHaveBeenCalledWith('https://github.com/me/lib/blob/main/x.md');
+    expect(openExternal).toHaveBeenCalledWith(
+      'https://github.com/me/lib/blob/main/x.md',
+    );
     openExternal.mockClear();
     handlers.clear();
     await setup({ htmlUrl: 'https://github.com/other/lib' });
@@ -179,7 +231,10 @@ describe('GitHub IPC', () => {
     await call('openExternalGithub', 'new-repo');
     await call('openExternalGithub', 'device');
     await call('openExternalGithub', 'install');
-    expect(openExternal.mock.calls.map((c) => c[0]).slice(0, 2)).toEqual(['https://github.com/new', 'https://github.com/login/device']);
+    expect(openExternal.mock.calls.map((c) => c[0]).slice(0, 2)).toEqual([
+      'https://github.com/new',
+      'https://github.com/login/device',
+    ]);
     expect(openExternal.mock.calls[2]![0]).toContain('/installations/new');
     await expect(call('openExternalGithub', 'evil')).rejects.toThrow();
     await expect(call('openExternalGithub', 'repo')).rejects.toThrow(); // not connected
@@ -199,7 +254,13 @@ describe('GitHub IPC', () => {
 
   it('setFolderOpen rejects bad keys', async () => {
     const { settings } = await setup();
-    for (const k of ['tool:Claude Code', 'type:workflow', 'project:/a/b', 'projects', 'removed']) {
+    for (const k of [
+      'tool:Claude Code',
+      'type:workflow',
+      'project:/a/b',
+      'projects',
+      'removed',
+    ]) {
       await call('setFolderOpen', k, true);
     }
     expect(settings.setFolderOpen).toHaveBeenCalledTimes(5);
@@ -224,7 +285,10 @@ describe('GitHub IPC', () => {
 
   it('listSpecs includes syncStatus and githubUrl', async () => {
     await setup();
-    const out = (await call('listSpecs')) as { syncStatus: string; githubUrl: string }[];
+    const out = (await call('listSpecs')) as {
+      syncStatus: string;
+      githubUrl: string;
+    }[];
     expect(out[0]!.syncStatus).toBe('ok');
     expect((out[0] as unknown as { removing: boolean }).removing).toBe(true);
     expect(out[0]!.githubUrl).toBe('https://github.com/me/lib/blob/main/x.md');
@@ -232,25 +296,41 @@ describe('GitHub IPC', () => {
 
   it('useToken rejects malformed tokens', async () => {
     const { sync } = await setup();
-    await expect(call('useToken', 'a b', 'https://github.com/me/lib')).rejects.toThrow();
-    await expect(call('useToken', 'x'.repeat(256), 'https://github.com/me/lib')).rejects.toThrow();
-    await expect(call('useToken', '', 'https://github.com/me/lib')).rejects.toThrow();
+    await expect(
+      call('useToken', 'a b', 'https://github.com/me/lib'),
+    ).rejects.toThrow();
+    await expect(
+      call('useToken', 'x'.repeat(256), 'https://github.com/me/lib'),
+    ).rejects.toThrow();
+    await expect(
+      call('useToken', '', 'https://github.com/me/lib'),
+    ).rejects.toThrow();
     await expect(call('useToken', 'ghp_ok', 5)).rejects.toThrow();
     expect(sync.useToken).not.toHaveBeenCalled();
     await call('useToken', 'ghp_ok', 'https://github.com/me/lib');
-    expect(sync.useToken).toHaveBeenCalledWith('ghp_ok', 'https://github.com/me/lib');
+    expect(sync.useToken).toHaveBeenCalledWith(
+      'ghp_ok',
+      'https://github.com/me/lib',
+    );
   });
 
   it('without GitHub sync: state is disconnected, calls reject, setLocked uses settings', async () => {
     const { settings } = await setup({ sync: false });
-    expect(await call('getGithubState')).toEqual({ kind: 'disconnected', deviceSignIn: false });
+    expect(await call('getGithubState')).toEqual({
+      kind: 'disconnected',
+      deviceSignIn: false,
+    });
     await expect(call('pushNow')).rejects.toThrow();
-    expect(((await call('listSpecs')) as { syncStatus: string }[])[0].syncStatus).toBe('none');
+    expect(
+      ((await call('listSpecs')) as { syncStatus: string }[])[0].syncStatus,
+    ).toBe('none');
     sent.length = 0;
     await call('setLocked', ID, true);
     expect(settings.setLocked).toHaveBeenCalledWith(ID, true);
     expect(sent).toContain('spec-vault:specs-changed');
-    expect(((await call('listSpecs')) as { syncStatus: string }[])[0].syncStatus).toBe('local');
+    expect(
+      ((await call('listSpecs')) as { syncStatus: string }[])[0].syncStatus,
+    ).toBe('local');
   });
 
   it('setLocked goes through GithubSync when present', async () => {
@@ -263,7 +343,10 @@ describe('GitHub IPC', () => {
 });
 
 describe('removeFolder IPC', () => {
-  const engineMock = () => ({ on: vi.fn(), removeRoot: vi.fn(async () => undefined) });
+  const engineMock = () => ({
+    on: vi.fn(),
+    removeRoot: vi.fn(async () => undefined),
+  });
 
   beforeEach(() => {
     showMessageBox.mockClear();
@@ -306,7 +389,9 @@ describe('removeFolder IPC', () => {
     const engine = engineMock();
     const { settings } = await setup({ engine });
     showMessageBox.mockResolvedValueOnce({ response: 1 });
-    expect(await call('removeFolder', '/fake/proj')).toEqual({ removed: false });
+    expect(await call('removeFolder', '/fake/proj')).toEqual({
+      removed: false,
+    });
     expect(settings.removeFolder).not.toHaveBeenCalled();
     expect(engine.removeRoot).not.toHaveBeenCalled();
   });
@@ -319,7 +404,12 @@ describe('removeFolder IPC', () => {
     await call('showFolderMenu', '/fake/proj');
     showMessageBox.mockResolvedValueOnce({ response: 0 });
     menuTemplate[0]!.click();
-    await vi.waitFor(() => expect(sentArgs).toContainEqual(['spec-vault:remove-failed', '/fake/proj']));
+    await vi.waitFor(() =>
+      expect(sentArgs).toContainEqual([
+        'spec-vault:remove-failed',
+        '/fake/proj',
+      ]),
+    );
   });
 
   it('showFolderMenu pops up a Remove Folder… item that runs the same flow', async () => {
@@ -330,7 +420,9 @@ describe('removeFolder IPC', () => {
     expect(menuTemplate.map((m) => m.label)).toEqual(['Remove Folder…']);
     showMessageBox.mockResolvedValueOnce({ response: 0 });
     menuTemplate[0]!.click();
-    await vi.waitFor(() => expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj'));
+    await vi.waitFor(() =>
+      expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj'),
+    );
     expect(settings.removeFolder).toHaveBeenCalledWith('/fake/proj');
   });
 });

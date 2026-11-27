@@ -27,7 +27,9 @@ function scenarios(): Scenario[] {
       .split('\n')
       .flatMap((line) => {
         const m = ID.exec(line);
-        return m ? [{ id: m[1], byHand: line.includes('(checked by hand') }] : [];
+        return m
+          ? [{ id: m[1], byHand: line.includes('(checked by hand') }]
+          : [];
       }),
   );
 }
@@ -52,7 +54,9 @@ function layoutFiles(): string[] {
 function referenced(): Map<string, string[]> {
   const refs = new Map<string, string[]>();
   for (const file of [...testFiles(join(ROOT, 'test')), ...layoutFiles()]) {
-    for (const m of readFileSync(file, 'utf8').matchAll(/\[([A-Z]+-\d{2})\]/g)) {
+    for (const m of readFileSync(file, 'utf8').matchAll(
+      /\[([A-Z]+-\d{2})\]/g,
+    )) {
       refs.set(m[1], [...(refs.get(m[1]) ?? []), file]);
     }
   }

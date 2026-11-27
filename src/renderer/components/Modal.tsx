@@ -8,7 +8,8 @@ interface Props {
   children: React.ReactNode;
 }
 
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])';
 
 /** Accessible modal shell: focus moves in on open, Tab stays inside, Escape closes, focus returns on close. */
 export function Modal({ titleId, onEscape, className, children }: Props) {
@@ -29,7 +30,9 @@ export function Modal({ titleId, onEscape, className, children }: Props) {
       return;
     }
     if (e.key !== 'Tab' || !ref.current) return;
-    const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const items = Array.from(
+      ref.current.querySelectorAll<HTMLElement>(FOCUSABLE),
+    );
     if (items.length === 0) return;
     const first = items[0];
     const last = items[items.length - 1];

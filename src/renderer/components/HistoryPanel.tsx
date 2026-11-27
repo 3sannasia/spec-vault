@@ -12,7 +12,13 @@ interface Props {
   onSelect: (oid: string) => void;
 }
 
-export function HistoryPanel({ versions, shownOid, now, pushedUntil = null, onSelect }: Props) {
+export function HistoryPanel({
+  versions,
+  shownOid,
+  now,
+  pushedUntil = null,
+  onSelect,
+}: Props) {
   const currentOid = versions[0]?.oid ?? null;
   return (
     <aside className="hist" aria-label="Version history">
@@ -24,7 +30,9 @@ export function HistoryPanel({ versions, shownOid, now, pushedUntil = null, onSe
             {g.versions.map((v) => {
               const isCurrent = v.oid === currentOid;
               const sel = v.oid === shownOid;
-              const pushed = pushedUntil !== null && Date.parse(v.at) <= Date.parse(pushedUntil);
+              const pushed =
+                pushedUntil !== null &&
+                Date.parse(v.at) <= Date.parse(pushedUntil);
               return (
                 <button
                   type="button"
@@ -36,12 +44,19 @@ export function HistoryPanel({ versions, shownOid, now, pushedUntil = null, onSe
                   <span className="vtime">
                     {clockTime(new Date(v.at))}
                     {pushed && (
-                      <span className="pushed-mark" role="img" aria-label="Pushed to GitHub" title="Pushed to GitHub">
+                      <span
+                        className="pushed-mark"
+                        role="img"
+                        aria-label="Pushed to GitHub"
+                        title="Pushed to GitHub"
+                      >
                         {' '}
                         ✓
                       </span>
                     )}
-                    {isCurrent && <span className="current-tag"> · Current</span>}
+                    {isCurrent && (
+                      <span className="current-tag"> · Current</span>
+                    )}
                   </span>
                   <span className="vmeta">{v.label}</span>
                 </button>
