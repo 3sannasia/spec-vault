@@ -158,7 +158,10 @@ export class SyncEngine extends EventEmitter {
    */
   async addRoot(root: Root): Promise<number> {
     if (this.stopped) return 0;
-    if (!this.roots.some((r) => r.path === root.path)) this.roots.push(root);
+    if (!this.roots.some((r) => r.path === root.path)) {
+      this.roots.push(root);
+      this.emitStatus(); // the sidebar lists added folders from the status
+    }
     if (this.watcher && (await isDir(root.path))) this.watcher.add(root.path);
     let found = 0;
     let failure: unknown = null;

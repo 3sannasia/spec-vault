@@ -341,6 +341,20 @@ describe('SyncEngine', () => {
     await waitFor(async () => (await byName(ctx.vault, 'style')) !== undefined);
   });
 
+  it('[SB-25] adding a folder sends a status that lists it', async () => {
+    const ctx = await setup();
+    const engine = await startEngine(ctx);
+    const added = path.join(await makeTmpDir(), 'proj');
+    await mkdir(added, { recursive: true }); // nothing to find, so the scan alone sends no status
+    const lists: string[][] = [];
+    engine.on('status', (s: { addedFolders: string[] }) =>
+      lists.push(s.addedFolders),
+    );
+
+    await engine.addRoot({ path: added, scope: 'project', userAdded: true });
+    expect(lists.some((l) => l.includes(added))).toBe(true);
+  });
+
   it("removeRoot moves only that folder's specs to No longer in use and stops versioning it", async () => {
     const ctx = await setup();
     await writeAt(ctx.home, skill('alpha'), '# alpha\n');
