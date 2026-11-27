@@ -2,7 +2,7 @@
 
 ## Keep the spec current
 
-The spec is the source of truth for what the app does: `docs/superpowers/specs/2026-11-24-spec-vault-v1-design.md` for v1, and `docs/superpowers/specs/2026-11-25-spec-vault-v2-design.md` for what v2 adds and changes. It should be enough to rebuild the app and to understand why it behaves as it does.
+The spec is the source of truth for what the app does. Each version has its own spec in `docs/superpowers/specs/`, and together they should be enough to rebuild the app and to understand why it behaves as it does. Work from the spec for the version you're implementing. Read an earlier spec only when something seems wrong and you need the behavior it established.
 
 - **Every change to behavior updates the spec in the same pull request** as the code, ideally as its own `docs:` commit. That covers new features, removed features and changed behavior the user can see. Refactors, fixes that restore specified behavior, and test-only changes don't need a spec edit.
 - **Put the change in the section it belongs to** (for example Screens → Home page), written as how the app behaves now, not as a change log.
@@ -21,4 +21,4 @@ Each Design section of the spec ends with given/when/then **Scenarios**, each wi
 - **Every scenario has a test** naming its ID; `test/specScenarios.test.ts` fails otherwise, so `npm test` checks the list. Scenarios marked "(checked by hand)" are checked by running the app.
 - **A failing test means the code is wrong.** Don't change what a test checks, skip it or loosen it to make it pass; if the scenario itself seems wrong, ask the owner and change the spec first.
 - **Verify before a pull request:** after code review, test the app end to end once on the final state, as the v3 spec's Verify section describes. Until v3 builds `/test-app`, check the touched scenarios in the running app instead.
-- **Before a pull request goes to the owner:** `npm test`, `npx tsc --noEmit` and Verify pass, no touched "(checked by hand)" scenario is left unchecked, and the PR description lists each as pass, fail or not checked. The owner reviews work that already meets the spec.
+- **Before a pull request goes to the owner:** `npm test`, `npx tsc --noEmit` and Verify pass, no touched "(checked by hand)" scenario is left unchecked, and the PR description follows `.github/pull_request_template.md`. The owner reviews work that already meets the spec.
