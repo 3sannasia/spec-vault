@@ -32,10 +32,14 @@ Rollback stays manual (owner's decision): the developer copies an old version an
 - Changing the local vault's internal layout (owner's decision; see Approaches).
 - Code signing, notarization and silent updates. v2 stays unsigned (owner's decision).
 - Menu bar icon, MCP server configs, Windows and Linux.
-- Planned for v3 (owner's decision, 2026-11-26):
-  - **Backing up a single spec on its own.** For now every back-up icon starts the full backup, which keeps one push path and one batch.
-  - **Searching the text inside specs**, showing the matching line under each result. Search covers names, tools and types for now.
-  - **A CI check that flags pull requests changing the app's behavior without touching the spec**, so the spec can't quietly fall behind the code.
+
+## Future goals
+
+Planned for v3 (owner's decision, 2026-11-26). Kept apart from Non-goals, which are things v2 deliberately won't do, so neither list hides the other (owner's decision, 2026-11-26).
+
+- **Backing up a single spec on its own.** For now every back-up icon starts the full backup, which keeps one push path and one batch.
+- **Searching the text inside specs**, showing the matching line under each result. Search covers names, tools and types for now.
+- **A CI check that flags pull requests changing the app's behavior without touching the spec**, so the spec can't quietly fall behind the code.
 
 ## Anti-goals
 

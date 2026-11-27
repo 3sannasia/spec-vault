@@ -148,3 +148,6 @@ out/
 # Superpowers workflow
 .superpowers/
 .worktrees/
+
+# macOS
+.DS_Store
