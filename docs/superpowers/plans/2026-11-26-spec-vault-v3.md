@@ -18,7 +18,7 @@
 - **Node:** 26 everywhere (engines, CI).
 - **No new runtime dependency, and no Playwright.** Use Electron's own Chromium and Node's built-in `WebSocket` and `fetch`.
 - **Read-only toward tools:** Spec Vault never writes to a tool's folders, and Verify never reads or writes the owner's `~/SpecVault`, settings or Keychain token.
-- **Removal failure banner text, exactly:** `Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.` Here `<folder>` is the folder's last path part, with curly quotes as written.
+- **Removal failure banner text, exactly:** `Couldn’t remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.` Here `<folder>` is the folder's last path part, with curly quotes as written.
 - **Layout check window:** 440 px tall, with more specs than fit.
 - **CI runs on `ubuntu-latest` only.** macOS runners are not used.
 - **Test naming:** each scenario test's name starts with `[ID]`. Layout checks are `test/layout/*.layout.mjs`.
@@ -90,7 +90,7 @@
 
 - [ ] **Step 1: Write the failing tests:**
   - `sidebar.test.tsx`, `[SB-25] only added folders show the trash icon and the folder menu`. Two project folders, one of them in `status.addedFolders`. Only that row has a `Remove … from Spec Vault` button, and right-clicking the other row does not call `showFolderMenu`.
-  - `sidebar.test.tsx`, `[SB-25] a failed removal shows the banner`. The stub `removeFolder` rejects. After clicking the trash icon, the banner has `Couldn't remove “Spec Vault Test” from Spec Vault. Try again, or quit and reopen Spec Vault.`
+  - `sidebar.test.tsx`, `[SB-25] a failed removal shows the banner`. The stub `removeFolder` rejects. After clicking the trash icon, the banner has `Couldn’t remove “Spec Vault Test” from Spec Vault. Try again, or quit and reopen Spec Vault.`
   - `statusBanner.test.tsx`, `[SB-25] removal failure notices are dismissable`, with folders `Spec Vault Test` and `Café`. The texts match `removeFailedText`, and ✕ hides each one.
   - `ipc.test.ts`, `[SB-25] a failed removal from the folder menu sends remove-failed`. `settings.removeFolder` throws, and `'spec-vault:remove-failed'` is broadcast with the folder path.
 - [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts -t SB-25`. Expected: all four FAIL.

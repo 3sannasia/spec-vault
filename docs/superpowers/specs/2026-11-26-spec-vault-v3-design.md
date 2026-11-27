@@ -26,7 +26,7 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
   v3 behavior:
   - On every startup scan, a spec whose project folder isn't among the added folders moves to No longer in use, with its versions kept. The sidebar then only ever shows Projects folders Spec Vault is watching (builder's call).
   - The trash icon and Remove Folder… appear only on folders that are in the added folders.
-  - If removing a folder fails, the top banner says “Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.” with its usual close button, instead of failing silently. It reuses the existing banner, so there's no mockup; the owner approves the wording with this spec (builder's call).
+  - If removing a folder fails, the top banner says “Couldn’t remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.” with its usual close button, instead of failing silently. It reuses the existing banner, so there's no mockup. The apostrophe is curly, matching the app's other messages such as “couldn’t save versions” (owner's decision, 2026-11-26).
 - **Lint is clean and checked on every pull request.** `npm run lint` fails on `main`: `oxfmt --check` reports 98 of 118 files, and oxlint warns about an unused `sha256` (`src/main/vault/vault.ts:22`).
   - Reformat once with `npm run lint:fix`, in its own commit with nothing else in it, so the diff is reviewable.
   - After that, `npm run lint` runs in CI and before every pull request (builder's call).
@@ -34,7 +34,7 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
 **Scenarios: fixes**
 
 - **SB-24 Only watched project folders.** Given stored specs whose project folder is not among the added folders, when the app starts, then those specs are under No longer in use with their versions kept, and no Projects folder is shown for that folder.
-- **SB-25 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says “Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.”
+- **SB-25 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says “Couldn’t remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.”
 
 ## Automated checks before merge
 
