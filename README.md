@@ -12,18 +12,17 @@ Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructio
 
 Spec Vault only reads. It never changes, moves or deletes anything in a tool's folders. You can also back your library up to a private GitHub repo you own (see [Back up to GitHub](#back-up-to-github)).
 
-<table>
-  <tr>
-    <td width="33%"><a href="docs/screenshots/home-search.webp"><img src="docs/screenshots/home-search.webp" alt="The home page, filtered by a search for claude"></a></td>
-    <td width="33%"><a href="docs/screenshots/viewer.webp"><img src="docs/screenshots/viewer.webp" alt="A spec open in the viewer, with its version history on the right"></a></td>
-    <td width="33%"><a href="docs/screenshots/history-highlight.webp"><img src="docs/screenshots/history-highlight.webp" alt="An earlier version with removed lines in red and added lines in green"></a></td>
-  </tr>
-  <tr>
-    <td align="center">Find any spec</td>
-    <td align="center">Every version, by day</td>
-    <td align="center">See exactly what changed</td>
-  </tr>
-</table>
+### Find any spec
+
+Every spec from every tool is in one sidebar, grouped by tool and type. Search the Recent page to find one in a second.
+
+![Typing "claude" in the search box narrows the Recent page to the Claude Code specs](docs/screenshots/find-a-spec.gif)
+
+### See exactly what changed
+
+Open a spec and pick an earlier version in Version history. Removed lines are shown in red and added lines in green.
+
+![Opening the react spec, then choosing its earlier version: the old lines are highlighted in red and the new ones in green](docs/screenshots/see-what-changed.gif)
 
 ## What it reads
 
@@ -126,6 +125,8 @@ npm test      # run the tests
 
 The Vite and Vitest configs live in `config/`; `forge.config.mts` at the root points to them.
 
+The specs and plans live in `docs/superpowers/` (start with the [v1 spec](docs/superpowers/specs/2026-11-24-spec-vault-v1-design.md), then the [v2 spec](docs/superpowers/specs/2026-11-25-spec-vault-v2-design.md)). The design mockups they were built from are in `docs/design/`: `v1/index.html`, the screens in `v2/` (read its [README](docs/design/v2/README.md) first), and the icon placements in `logo/`. GitHub shows HTML files as source, so open them in a browser to see them rendered, for example `open docs/design/v1/index.html`. The mockups are a visual reference only: where they and the spec differ, the spec wins.
+
 To build the universal (Apple Silicon + Intel) unsigned DMG:
 
 ```sh
@@ -137,7 +138,7 @@ The DMG is written to `out/make/`.
 During development you can point the app at scratch folders instead of your real ones:
 
 - `SPEC_VAULT_DIR`: the vault folder (default `~/SpecVault`)
-- `SPEC_VAULT_HOME`: the folder treated as your home when looking for `.claude`, `.cursor`, `.codex` and `.agents` (default your home folder)
+- `SPEC_VAULT_HOME`: the folder treated as your home when looking for `.claude`, `.cursor`, `.codex`, `.agents` and Devin's folders (default your home folder)
 
 ```sh
 SPEC_VAULT_DIR=/tmp/test-vault SPEC_VAULT_HOME=/tmp/test-home npm start
