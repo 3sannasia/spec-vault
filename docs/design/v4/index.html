@@ -77,7 +77,7 @@ button{font:inherit;color:inherit}
 .spin{animation:spin .9s linear infinite;transform-origin:50% 50%}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
-.dots{position:absolute;left:100%;bottom:0;text-align:left;white-space:nowrap}
+.dots{display:inline-block;width:1.1em;text-align:left}
 .dots::after{content:'...';animation:dots 1.6s steps(1,end) infinite}
 @keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 @media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:'…'}}
@@ -320,7 +320,7 @@ function nav(){
 }
 function footer(){
   let status;
-  if(S.busy==='1') status=`<div aria-label="Backing up…"><span class="hang">Backing up<span class="dots" aria-hidden="true"></span></span></div>`;
+  if(S.busy==='1') status=`<div aria-label="Backing up…">Backing up<span class="dots" aria-hidden="true"></span></div>`;
   else if(S.busy==='err') status=`<div class="ftxt bad">Can’t reach GitHub. Retrying in 30s.</div>`;
   else status=`<div class="ftxt good"><span class="hang">Backed up to GitHub<span class="hang-icon">${ico.check}</span></span></div><div style="color:var(--muted)">Just now</div>`;
   return `<div class="foot">${status}
