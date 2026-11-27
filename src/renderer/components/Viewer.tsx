@@ -24,12 +24,10 @@ const SKIPPED_TEXT: Record<SkippedFile['reason'], string> = {
 
 interface Props {
   spec: SpecSummary;
-  /** Called after markOpened resolves, so the list can be re-fetched and the dot cleared. */
-  onOpened?: () => void;
 }
 
 /** Render with `key={spec.id}` so each spec starts with fresh selection and copy state. */
-export function Viewer({ spec, onOpened }: Props) {
+export function Viewer({ spec }: Props) {
   const now = useNow();
   const [versions, setVersions] = useState<VersionInfo[] | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
@@ -40,37 +38,12 @@ export function Viewer({ spec, onOpened }: Props) {
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
-  const openedId = useRef<string | null>(null);
-  const onOpenedRef = useRef(onOpened);
-  onOpenedRef.current = onOpened;
 
-  // Mark opened on open, and again for each new version while the user is looking at it.
-  // Also (re)load the version list whenever the stored content changes.
+  // (Re)load the version list whenever the stored content changes.
   useEffect(() => {
     const api = window.specVault;
     const id = spec.id;
     let alive = true;
-    const firstForSpec = openedId.current !== id;
-    openedId.current = id;
-
-    const mark = () => {
-      api
-        .markOpened(id)
-        .then(() => onOpenedRef.current?.())
-        .catch(() => undefined);
-    };
-    let offFocus = () => {};
-    if (firstForSpec || document.hasFocus()) {
-      mark();
-    } else {
-      const onFocus = () => {
-        offFocus();
-        mark();
-      };
-      window.addEventListener('focus', onFocus);
-      offFocus = () => window.removeEventListener('focus', onFocus);
-    }
-
     api
       .listVersions(id)
       .then((list) => {
@@ -82,7 +55,6 @@ export function Viewer({ spec, onOpened }: Props) {
 
     return () => {
       alive = false;
-      offFocus();
     };
   }, [spec.id, spec.contentHash, spec.updatedAt]);
 

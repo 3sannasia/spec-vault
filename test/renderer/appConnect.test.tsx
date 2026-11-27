@@ -26,10 +26,10 @@ const SPEC = {
   sourceRemoved: false,
   updatedAt: '2026-11-20T10:00:00.000Z',
   contentHash: 'h',
-  unread: false,
+  deleted: null,
   scope: 'user',
   syncStatus: 'none',
-  removing: false,
+  onGithub: false,
   githubUrl: null,
   alsoUsedBy: [],
   libraryRel: 'x.toml',
@@ -68,7 +68,6 @@ beforeEach(() => {
     listSpecs: vi.fn(async () => [SPEC]),
     listVersions: vi.fn(async () => []),
     readVersion: vi.fn(async () => 'body'),
-    markOpened: vi.fn(async () => undefined),
     getStatus: vi.fn(
       async () =>
         ({

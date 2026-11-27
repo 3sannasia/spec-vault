@@ -31,10 +31,10 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
     sourceRemoved: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
-    unread: false,
+    deleted: null,
     scope: 'user',
     syncStatus: 'ok',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',
@@ -45,12 +45,14 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
 }
 
 let api: {
-  [K in
-    | 'getClosedFolders'
-    | 'setFolderOpen'
-    | 'setLocked'
-    | 'getGithubState'
-    | 'onGithubState']: ReturnType<typeof vi.fn>;
+  [
+    K in
+      | 'getClosedFolders'
+      | 'setFolderOpen'
+      | 'setLocked'
+      | 'getGithubState'
+      | 'onGithubState'
+  ]: ReturnType<typeof vi.fn>;
 };
 let closed: string[];
 
@@ -194,7 +196,7 @@ describe('Sidebar', () => {
   });
 
   it('[SB-13] unread spec name is bold and has no dot', async () => {
-    await mount([spec('fresh', { unread: true }), spec('seen')]);
+    await mount([spec('fresh', { unread: true } as never), spec('seen')]);
     expect(screen.getByText('fresh')).toHaveProperty('style.fontWeight', '700');
     expect(screen.getByText('seen').style.fontWeight).toBe('');
     expect(

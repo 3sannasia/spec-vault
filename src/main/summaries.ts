@@ -23,10 +23,10 @@ export function toSummaries(
   return specs
     .map((s) => ({
       ...s,
-      unread: rs.isUnread(s.id, s.contentHash),
       scope: s.rootPath === home ? ('user' as const) : ('project' as const),
       syncStatus: sync?.statuses.get(s.id) ?? ('none' as const),
-      removing: sync?.removing?.has(s.id) ?? false,
+      deleted: s.sourceRemoved ? ('file' as const) : null,
+      onGithub: sync?.removing?.has(s.id) ?? false,
       githubUrl: sync ? sync.githubUrl(s) : null,
     }))
     .sort((a, b) =>

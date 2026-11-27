@@ -29,10 +29,10 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
     sourceRemoved: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
-    unread: false,
+    deleted: null,
     scope: 'user',
     syncStatus: 'ok',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',
@@ -286,7 +286,7 @@ describe('Backup view groups', () => {
 
   it('rows open on any click, are bold when unread, nest no buttons', async () => {
     const nav = await open([
-      spec('pe', { syncStatus: 'pending', unread: true }),
+      spec('pe', { syncStatus: 'pending', unread: true } as never),
     ]);
     const row = screen.getByText('pe').closest('li')!;
     expect(screen.getByText('pe').style.fontWeight).toBe('700');
@@ -346,7 +346,7 @@ describe('Backup view groups', () => {
 
   it('[SB-17] shows notes under locked specs still on GitHub and under failures', async () => {
     await open([
-      spec('gone', { syncStatus: 'local', removing: true }),
+      spec('gone', { syncStatus: 'local', removing: true } as never),
       spec('kept', { syncStatus: 'local' }),
       spec('bad', { syncStatus: 'error' }),
     ]);
@@ -368,7 +368,7 @@ describe('Backup view groups', () => {
 
   it('[LOCK-11] a locked spec still on GitHub says new edits are not pushed and the current copy goes next backup', async () => {
     await open([
-      spec('gone', { syncStatus: 'local', removing: true }),
+      spec('gone', { syncStatus: 'local', removing: true } as never),
       spec('kept', { syncStatus: 'local' }),
     ]);
     expect(

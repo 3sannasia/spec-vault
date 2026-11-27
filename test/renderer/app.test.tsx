@@ -27,10 +27,10 @@ function spec(id: string, name: string): SpecSummary {
     sourceRemoved: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
-    unread: false,
+    deleted: null,
     scope: 'user',
     syncStatus: 'none',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.toml',
@@ -69,7 +69,6 @@ beforeEach(() => {
       { oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' },
     ]),
     readVersion: vi.fn(async () => 'body text'),
-    markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
     onRemoveFailed: vi.fn(() => () => {}),
     getGithubState: vi.fn(
@@ -257,7 +256,9 @@ describe('App', () => {
       fireEvent.click(homeRow!);
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(api.markOpened).toHaveBeenCalledWith('a');
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledWith('a');
     expect(
       (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length,
     ).toBeGreaterThan(before);
@@ -284,8 +285,8 @@ describe('App', () => {
   });
 
   it('[SB-13] opening an unread spec makes its name regular again', async () => {
-    list = [{ ...spec('a', 'Reviewer'), unread: true }];
-    api.markOpened = vi.fn(async () => {
+    list = [{ ...spec('a', 'Reviewer'), unread: true } as never];
+    (api as unknown as { markOpened: unknown }).markOpened = vi.fn(async () => {
       list = [spec('a', 'Reviewer')];
     });
     await boot();
@@ -296,7 +297,9 @@ describe('App', () => {
       fireEvent.click(sideName());
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(api.markOpened).toHaveBeenCalledWith('a');
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledWith('a');
     expect(sideName().style.fontWeight).toBe('');
   });
 

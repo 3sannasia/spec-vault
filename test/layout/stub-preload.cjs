@@ -22,10 +22,10 @@ const specs = Array.from({ length: count }, (_, i) => ({
   libraryRel: `rules/spec-${i}.md`,
   files: [],
   skipped: [],
-  unread: false,
+  deleted: null,
   scope: 'project',
   syncStatus: 'none',
-  removing: false,
+  onGithub: false,
   githubUrl: null,
 }));
 
@@ -34,7 +34,6 @@ window.specVault = {
   listSpecs: async () => specs,
   listVersions: async () => [],
   readVersion: async () => '',
-  markOpened: empty,
   copyText: empty,
   addFolder: async () => ({ added: false }),
   removeFolder: async () => ({ removed: false }),

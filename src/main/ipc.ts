@@ -130,11 +130,23 @@ export function registerIpc(deps: IpcDeps): void {
     return vault.readVersion(id, oid);
   });
 
-  handle('markOpened', async (id): Promise<void> => {
-    assertId(id);
-    if (!vault) return;
-    const spec = (await vault.listSpecs()).find((s) => s.id === id);
-    if (spec) await readState.markSeen(id, spec.contentHash);
+  handle('searchSpecs', async (): Promise<never> => {
+    throw new Error('not implemented');
+  });
+  handle('deleteSpecs', async (): Promise<never> => {
+    throw new Error('not implemented');
+  });
+  handle('pushSpec', async (): Promise<never> => {
+    throw new Error('not implemented');
+  });
+  handle('getHistoryPanel', async (): Promise<never> => {
+    throw new Error('not implemented');
+  });
+  handle('setHistoryPanel', async (): Promise<never> => {
+    throw new Error('not implemented');
+  });
+  handle('setMinWindowWidth', async (): Promise<never> => {
+    throw new Error('not implemented');
   });
 
   handle('copyText', (text): void => {

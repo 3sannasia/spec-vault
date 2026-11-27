@@ -85,7 +85,9 @@ describe('toSummaries', () => {
       ],
       rs,
     );
-    expect(out.map((s) => [s.id, s.unread])).toEqual([
+    expect(
+      out.map((s) => [s.id, (s as unknown as { unread: boolean }).unread]),
+    ).toEqual([
       ['b', false],
       ['c', true],
       ['a', true],
@@ -119,13 +121,17 @@ describe('toSummaries', () => {
       ['b', 'local', null],
       ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
     ]);
-    expect(out.map((s) => [s.id, s.removing])).toEqual([
+    expect(
+      out.map((s) => [s.id, (s as unknown as { removing: boolean }).removing]),
+    ).toEqual([
       ['b', true],
       ['a', false],
     ]);
-    expect(toSummaries(input, rs).every((s) => s.removing === false)).toBe(
-      true,
-    );
+    expect(
+      toSummaries(input, rs).every(
+        (s) => (s as unknown as { removing: boolean }).removing === false,
+      ),
+    ).toBe(true);
   });
 
   it('marks specs under the user root as user scope and others as project scope', async () => {

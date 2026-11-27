@@ -38,12 +38,7 @@ export function SpecRow({
           aria-current={selected ? 'page' : undefined}
           aria-describedby={note ? noteId : undefined}
         >
-          <span style={spec.unread ? { fontWeight: 700 } : undefined}>
-            {spec.name}
-          </span>
-          {spec.unread && (
-            <span className="sr-only"> changed since you last opened it</span>
-          )}
+          <span>{spec.name}</span>
         </button>
         <StatusSwitch
           spec={spec}

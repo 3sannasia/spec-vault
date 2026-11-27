@@ -82,14 +82,30 @@ export interface SyncStatus {
 export type SpecSyncStatus = 'none' | 'pending' | 'ok' | 'error' | 'local';
 
 export interface SpecSummary extends StoredSpec {
-  unread: boolean;
   /** user: found under the user's home; project: under a folder the user added. */
   scope: 'user' | 'project';
   syncStatus: SpecSyncStatus;
-  /** Locked, but still on GitHub: the next push removes it. */
-  removing: boolean;
+  /** null when not deleted; 'project' when sourceRemoved and the spec's project folder isn't an added folder. */
+  deleted: 'file' | 'project' | null;
+  /** A copy of it is in the last pushed library. */
+  onGithub: boolean;
   /** The spec's file on GitHub once pushed; null when not connected, locked or not yet pushed. */
   githubUrl: string | null;
+}
+
+export interface MatchLine {
+  file: string | null;
+  number: number;
+  /** already shortened around the match */
+  text: string;
+  /** index of the match inside text */
+  start: number;
+  end: number;
+}
+
+export interface SearchHit {
+  id: string;
+  line: MatchLine | null;
 }
 
 export interface ConflictInfo {
@@ -163,7 +179,12 @@ export interface SpecVaultApi {
   listSpecs(): Promise<SpecSummary[]>;
   listVersions(id: string): Promise<VersionInfo[]>;
   readVersion(id: string, oid: string): Promise<string>;
-  markOpened(id: string): Promise<void>;
+  searchSpecs(query: string): Promise<SearchHit[]>;
+  deleteSpecs(ids: string[]): Promise<void>;
+  pushSpec(id: string): Promise<void>;
+  getHistoryPanel(): Promise<{ open: boolean; width: number }>;
+  setHistoryPanel(p: { open?: boolean; width?: number }): Promise<void>;
+  setMinWindowWidth(px: number): Promise<void>;
   copyText(text: string): Promise<void>;
   addFolder(): Promise<AddFolderResult>;
   /** Asks first (native dialog). Only a folder the user added can be removed. */

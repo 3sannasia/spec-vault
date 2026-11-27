@@ -150,8 +150,6 @@ export function App() {
     if (conflictKey) setDetailsOpen(true);
   }, [conflictKey]);
 
-  const onOpened = useCallback(() => void refresh(), [refresh]);
-
   const finishSplash = useCallback(() => setSplashDone(true), []);
   const removeSplash = useCallback(() => setSplashGone(true), []);
   const addFolder = useCallback(() => {
@@ -238,7 +236,7 @@ export function App() {
             onHome={goHome}
           >
             {current ? (
-              <Viewer key={current.id} spec={current} onOpened={onOpened} />
+              <Viewer key={current.id} spec={current} />
             ) : (
               <div className="page-wrap">
                 {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}

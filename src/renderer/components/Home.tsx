@@ -67,18 +67,7 @@ export function Home({ specs, onOpen }: Props) {
               >
                 <span className="row-main">
                   <span className="row-title">
-                    <span
-                      className="row-name"
-                      style={s.unread ? { fontWeight: 700 } : undefined}
-                    >
-                      {s.name}
-                    </span>
-                    {s.unread && (
-                      <span className="sr-only">
-                        {' '}
-                        changed since you last opened it
-                      </span>
-                    )}
+                    <span className="row-name">{s.name}</span>
                     {s.sourceRemoved && (
                       <span className="tag">source removed</span>
                     )}

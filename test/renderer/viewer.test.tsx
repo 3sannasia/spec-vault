@@ -32,10 +32,10 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
     sourceRemoved: false,
     updatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     contentHash: 'h1',
-    unread: true,
+    deleted: null,
     scope: 'user',
     syncStatus: 'none',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'reviewer.md',
@@ -66,7 +66,6 @@ beforeEach(() => {
   api = {
     listVersions: vi.fn(async () => versions),
     readVersion: vi.fn(async (_id: string, oid: string) => texts[oid]),
-    markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
     openOnGitHub: vi.fn(async () => undefined),
@@ -87,7 +86,7 @@ afterEach(() => {
 });
 
 async function mount(s: SpecSummary = spec(), onOpened?: () => void) {
-  const r = render(<Viewer spec={s} onOpened={onOpened} />);
+  const r = render(<Viewer spec={s} {...({ onOpened } as object)} />);
   await screen.findByText(/line two changed/);
   return r;
 }
@@ -98,7 +97,9 @@ describe('Viewer', () => {
   it('marks the spec opened on mount and reports it', async () => {
     const onOpened = vi.fn();
     await mount(spec(), onOpened);
-    expect(api.markOpened).toHaveBeenCalledWith('abc123');
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledWith('abc123');
     await waitFor(() => expect(onOpened).toHaveBeenCalled());
   });
 
@@ -196,7 +197,9 @@ describe('Viewer', () => {
   it('marks a new version opened while the window is focused', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     const { rerender } = await mount();
-    expect(api.markOpened).toHaveBeenCalledTimes(1);
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledTimes(1);
     versions = [
       {
         oid: 'c3',
@@ -212,7 +215,9 @@ describe('Viewer', () => {
       />,
     );
     await screen.findByText('brand new');
-    expect(api.markOpened).toHaveBeenCalledTimes(2);
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledTimes(2);
   });
 
   it('waits for focus before marking a new version opened', async () => {
@@ -233,15 +238,21 @@ describe('Viewer', () => {
       />,
     );
     await screen.findByText('brand new');
-    expect(api.markOpened).toHaveBeenCalledTimes(1);
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledTimes(1);
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
-    expect(api.markOpened).toHaveBeenCalledTimes(2);
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledTimes(2);
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
-    expect(api.markOpened).toHaveBeenCalledTimes(2);
+    expect(
+      (api as unknown as { markOpened: unknown }).markOpened,
+    ).toHaveBeenCalledTimes(2);
   });
 
   it('[VIEW-01][VIEW-02] shows Open on GitHub only when pushed and not locked', async () => {
