@@ -431,7 +431,7 @@ app.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.histOver){S.histOver=false;render();return;}if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
 // Resizing both panels. Widths are remembered (the app keeps them across launches).
-const LIM={left:[200,420,260], right:[220,420,270]};
+const LIM={left:[200,420,260], right:[180,420,270]};
 try{const w=JSON.parse(localStorage.getItem('sv4-widths')||'{}'); if(w.lw)S.lw=w.lw; if(w.rw)S.rw=w.rw;}catch(e){}
 const saveW=()=>{try{localStorage.setItem('sv4-widths',JSON.stringify({lw:S.lw,rw:S.rw}));}catch(e){}};
 let drag=null;
