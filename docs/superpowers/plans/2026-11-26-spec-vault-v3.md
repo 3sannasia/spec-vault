@@ -26,8 +26,8 @@
 
 ## Review Focus
 
-1. **An added folder whose stored path differs only by a symlink or trailing slash** must not be retired by SB-14. Compare real paths, as `removeRoot` does (Task 2 test).
-2. **A spec found through two folders, one of them not added any more,** stays where it is (SB-10 rule). SB-14 must use `matchSpec` against the remaining roots before retiring (Task 2 test).
+1. **An added folder whose stored path differs only by a symlink or trailing slash** must not be retired by SB-24. Compare real paths, as `removeRoot` does (Task 2 test).
+2. **A spec found through two folders, one of them not added any more,** stays where it is (SB-10 rule). SB-24 must use `matchSpec` against the remaining roots before retiring (Task 2 test).
 3. **An added folder that is unreachable** (unmounted drive) is still added, so its specs are not retired. They keep the "Can't reach" banner (Task 2 test).
 4. **The sidebar at its narrowest (200 px) and widest (420 px) widths, at 440 px tall,** keeps the footer in view (Task 4 checks both widths).
 5. **A folder name with spaces or non-ASCII characters** appears in the failure banner exactly as named (Task 3 test uses `Spec Vault Test` and `Café`).
@@ -40,13 +40,13 @@
 - Modify: `test/specScenarios.test.ts`
 
 **Interfaces:**
-- Produces: the checker reads every `docs/superpowers/specs/*-design.md` and scans `test/**/*.test.ts(x)` plus `test/layout/*.layout.mjs` for `[ID]`. Later tasks' `[SB-14]`, `[SB-15]` and `[SB-16]` tests are recognised.
+- Produces: the checker reads every `docs/superpowers/specs/*-design.md` and scans `test/**/*.test.ts(x)` plus `test/layout/*.layout.mjs` for `[ID]`. Later tasks' `[SB-24]`, `[SB-25]` and `[SB-26]` tests are recognised.
 
 - [ ] **Step 1:** Change `SPEC` to the list of all `*-design.md` files in `docs/superpowers/specs/`. `scenarios()` reads them all, and the "each ID once" test now spans every file. Make `testFiles()` also include `test/layout/*.layout.mjs`. Rename the `describe` to `'spec scenarios'`.
-- [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts test/specScenarios.test.ts`. Expected: "every scenario … has a test" fails listing exactly `SB-14`, `SB-15`, `SB-16`, and the other two tests pass. This list is the v3 checklist; it shrinks with each task and is empty after Task 4.
+- [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts test/specScenarios.test.ts`. Expected: "every scenario … has a test" fails listing exactly `SB-24`, `SB-25`, `SB-26`, and the other two tests pass. This list is the v3 checklist; it shrinks with each task and is empty after Task 4.
 - [ ] **Step 3:** Commit: `test: scenario checker reads every spec and the layout checks`.
 
-### Task 2: SB-14, retire specs from project folders that aren't added
+### Task 2: SB-24, retire specs from project folders that aren't added
 
 **Files:**
 - Modify: `src/main/sync/syncEngine.ts` (`start()`, and a new private method)
@@ -57,19 +57,19 @@
 - Produces: `private async retireUnwatchedProjects(): Promise<string[]>`, which returns the IDs it moved to No longer in use.
 
 - [ ] **Step 1: Write the failing tests** in `syncEngine.test.ts`, using the existing `setup()` and `startEngine()`:
-  - `[SB-14] specs of a project folder that is no longer added move to No longer in use on start`. Start with roots home + project A, and let A's spec be stored. Stop, then restart with roots home only. Expect A's spec `sourceRemoved === true`, its versions still listed by `vault.listVersions`, and its files on disk unchanged.
-  - `[SB-14] a spec also reachable through an added folder is not retired`: project A is nested in added folder B; restart without A. Expect `sourceRemoved === false`.
-  - `[SB-14] an added folder given through a symlink or with a trailing slash is not retired`. Expect `sourceRemoved === false`.
-  - `[SB-14] an added folder that is unreachable keeps its specs`: delete A's directory while A stays in the roots. Expect `sourceRemoved === false`.
-- [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts test/main/syncEngine.test.ts -t SB-14`. Expected: the first test FAILS (`sourceRemoved` is false) and the others pass.
+  - `[SB-24] specs of a project folder that is no longer added move to No longer in use on start`. Start with roots home + project A, and let A's spec be stored. Stop, then restart with roots home only. Expect A's spec `sourceRemoved === true`, its versions still listed by `vault.listVersions`, and its files on disk unchanged.
+  - `[SB-24] a spec also reachable through an added folder is not retired`: project A is nested in added folder B; restart without A. Expect `sourceRemoved === false`.
+  - `[SB-24] an added folder given through a symlink or with a trailing slash is not retired`. Expect `sourceRemoved === false`.
+  - `[SB-24] an added folder that is unreachable keeps its specs`: delete A's directory while A stays in the roots. Expect `sourceRemoved === false`.
+- [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts test/main/syncEngine.test.ts -t SB-24`. Expected: the first test FAILS (`sourceRemoved` is false) and the others pass.
 - [ ] **Step 3: Implement `retireUnwatchedProjects()`.** Call it in `start()` inside the enqueued block, before `scan`, and pass its IDs to `emitChanged`. A stored spec is retired when all of these hold:
   - its `scope` is `'project'` and it isn't already `sourceRemoved`;
   - no current root with `scope === 'project'` has `path` (or its `fs.realpath`) equal to the spec's `rootPath`, compared after trimming a trailing `/`;
   - `matchSpec` against the current roots, and their real paths, finds no spec with the same `id`.
-- [ ] **Step 4:** Run the same command. Expected: all `SB-14` tests PASS. Then run `npm test`: only the Task 1 checker still fails, now listing `SB-15` and `SB-16`.
-- [ ] **Step 5:** Commit: `fix: retire specs of project folders that are no longer added (SB-14)`.
+- [ ] **Step 4:** Run the same command. Expected: all `SB-24` tests PASS. Then run `npm test`: only the Task 1 checker still fails, now listing `SB-25` and `SB-26`.
+- [ ] **Step 5:** Commit: `fix: retire specs of project folders that are no longer added (SB-24)`.
 
-### Task 3: SB-15, removable only when added, and a banner on failure
+### Task 3: SB-25, removable only when added, and a banner on failure
 
 **Files:**
 - Modify: `src/shared/types.ts` (`SyncStatus`, renderer API type)
@@ -89,20 +89,20 @@
   - Exported helper `removeFailedText(folder: string): string` in `StatusBanner.tsx`, returning the exact banner text from Global Constraints.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `sidebar.test.tsx`, `[SB-15] only added folders show the trash icon and the folder menu`. Two project folders, one of them in `status.addedFolders`. Only that row has a `Remove … from Spec Vault` button, and right-clicking the other row does not call `showFolderMenu`.
-  - `sidebar.test.tsx`, `[SB-15] a failed removal shows the banner`. The stub `removeFolder` rejects. After clicking the trash icon, the banner has `Couldn't remove “Spec Vault Test” from Spec Vault. Try again, or quit and reopen Spec Vault.`
-  - `statusBanner.test.tsx`, `[SB-15] removal failure notices are dismissable`, with folders `Spec Vault Test` and `Café`. The texts match `removeFailedText`, and ✕ hides each one.
-  - `ipc.test.ts`, `[SB-15] a failed removal from the folder menu sends remove-failed`. `settings.removeFolder` throws, and `'spec-vault:remove-failed'` is broadcast with the folder path.
-- [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts -t SB-15`. Expected: all four FAIL.
+  - `sidebar.test.tsx`, `[SB-25] only added folders show the trash icon and the folder menu`. Two project folders, one of them in `status.addedFolders`. Only that row has a `Remove … from Spec Vault` button, and right-clicking the other row does not call `showFolderMenu`.
+  - `sidebar.test.tsx`, `[SB-25] a failed removal shows the banner`. The stub `removeFolder` rejects. After clicking the trash icon, the banner has `Couldn't remove “Spec Vault Test” from Spec Vault. Try again, or quit and reopen Spec Vault.`
+  - `statusBanner.test.tsx`, `[SB-25] removal failure notices are dismissable`, with folders `Spec Vault Test` and `Café`. The texts match `removeFailedText`, and ✕ hides each one.
+  - `ipc.test.ts`, `[SB-25] a failed removal from the folder menu sends remove-failed`. `settings.removeFolder` throws, and `'spec-vault:remove-failed'` is broadcast with the folder path.
+- [ ] **Step 2:** Run `npx vitest run --config config/vitest.config.mts -t SB-25`. Expected: all four FAIL.
 - [ ] **Step 3: Implement.**
   - **Main and preload:** add `addedFolders` to `status()`. In `ipc.ts`, `confirmRemoveFolder` catches errors from `settings.removeFolder` and `engine.removeRoot`, broadcasts `'spec-vault:remove-failed'` with the folder, and rethrows. The menu's `.catch` stays as it is, since the broadcast already reports the failure. Expose `onRemoveFailed` in the preload.
   - **Sidebar:** render the trash button and `onContextMenu` only when `status.addedFolders` includes the folder's path. The trash button's `.catch` calls the new `onRemoveFailed(folder)` prop. Pass `status` from `App`.
   - **App:** holds `notices: string[]`. Both the Sidebar prop and `window.specVault.onRemoveFailed` append `removeFailedText(folder)`, without duplicates, and `notices` is passed to `StatusBanner`.
   - **StatusBanner:** shows notices after `problems` with the same ✕ behavior. Dismissing a notice calls a new prop, `onDismissNotice(text: string)`, and `App` removes that text from `notices`.
-- [ ] **Step 4:** Run the same command, then `npm test`. Expected: SB-15 PASSES, and only the checker still fails, listing `SB-16`.
-- [ ] **Step 5:** Commit: `fix: only added folders can be removed, and a failed removal says so (SB-15)`.
+- [ ] **Step 4:** Run the same command, then `npm test`. Expected: SB-25 PASSES, and only the checker still fails, listing `SB-26`.
+- [ ] **Step 5:** Commit: `fix: only added folders can be removed, and a failed removal says so (SB-25)`.
 
-### Task 4: SB-16, the footer stays in view (layout fix and real-browser check)
+### Task 4: SB-26, the footer stays in view (layout fix and real-browser check)
 
 **Files:**
 - Create: `test/layout/run.mjs` (builds the renderer and launches Electron)
@@ -115,8 +115,8 @@
 
 **Interfaces:**
 - Produces:
-  - Layout module shape: `export default { id: 'SB-16', name: string, specCount: number, windows: Array<{ width: number; height: number; sidebarWidth: number }>, check: (exec: (js: string) => Promise<unknown>) => Promise<string[]> }`. `check` returns failure messages; an empty array means pass.
-  - Runner output: one line per check and window, `PASS [SB-16] <name> (<w>×<h>, sidebar <s>)` or `FAIL … — <message>`. It exits 1 if any check fails.
+  - Layout module shape: `export default { id: 'SB-26', name: string, specCount: number, windows: Array<{ width: number; height: number; sidebarWidth: number }>, check: (exec: (js: string) => Promise<unknown>) => Promise<string[]> }`. `check` returns failure messages; an empty array means pass.
+  - Runner output: one line per check and window, `PASS [SB-26] <name> (<w>×<h>, sidebar <s>)` or `FAIL … — <message>`. It exits 1 if any check fails.
 
 - [ ] **Step 1: Build the harness.**
   - `run.mjs` builds the renderer with Vite's JS API, using `config/vite.renderer.config.mts`, `base: './'`, and `outDir` set to a temporary directory. It then spawns Electron's binary (`(await import('electron')).default`) on `electron-main.mjs`, passing the out dir, and adds `--no-sandbox` when `process.env.CI` is set.
@@ -129,15 +129,15 @@
     - `whenReady` resolves `{ vaultError: null }`;
     - each `on*` returns a no-op unsubscribe;
     - other methods resolve with an empty value of their declared type.
-- [ ] **Step 2: Write the failing check.** `sidebar.layout.mjs` declares `id: 'SB-16'`, `name: 'Sidebar fits the window'`, `specCount: 60`, and three windows: `{1000×440, sidebar 260}`, `{1000×440, sidebar 200}` and `{1000×440, sidebar 420}`. `check` returns failures unless all of these hold:
+- [ ] **Step 2: Write the failing check.** `sidebar.layout.mjs` declares `id: 'SB-26'`, `name: 'Sidebar fits the window'`, `specCount: 60`, and three windows: `{1000×440, sidebar 260}`, `{1000×440, sidebar 200}` and `{1000×440, sidebar 420}`. `check` returns failures unless all of these hold:
   - `.side-scroll` has `scrollHeight > clientHeight`;
   - `.side-foot` and the `Add folder` button have `getBoundingClientRect().bottom <= innerHeight`;
   - `.side` has height `<= innerHeight`.
-- [ ] **Step 3:** Run `npm run check:layout`. Expected: three `FAIL [SB-16]` lines (the footer's bottom is far below 440) and exit code 1.
+- [ ] **Step 3:** Run `npm run check:layout`. Expected: three `FAIL [SB-26]` lines (the footer's bottom is far below 440) and exit code 1.
 - [ ] **Step 4:** Add `grid-template-rows: minmax(0, 1fr);` to `.app` in `styles.css`.
-- [ ] **Step 5:** Run `npm run check:layout`. Expected: three `PASS [SB-16]` lines and exit code 0. Then run `npm test`. Expected: all PASS, and the checker finds `[SB-16]` in `sidebar.layout.mjs`.
+- [ ] **Step 5:** Run `npm run check:layout`. Expected: three `PASS [SB-26]` lines and exit code 0. Then run `npm test`. Expected: all PASS, and the checker finds `[SB-26]` in `sidebar.layout.mjs`.
 - [ ] **Step 6:** Add `- run: xvfb-run -a npm run check:layout` after `npm test` in `test.yml`.
-- [ ] **Step 7:** Commit: `fix: keep the sidebar footer in view, checked in a real browser (SB-16)`.
+- [ ] **Step 7:** Commit: `fix: keep the sidebar footer in view, checked in a real browser (SB-26)`.
 
 ### Task 5: Lint passes, and CI runs it
 
@@ -195,10 +195,10 @@
 - [ ] **Step 2: Write `smoke.mjs`.** It covers the spec's smoke list. It reloads the page for the splash checks, using `Page.addScriptToEvaluateOnNewDocument` to record splash state changes:
   1. `launch`: the main page lists all fixture specs and no errors are logged.
   2. `splash`: the drop takes 600±150 ms and the fade 300±150 ms; a key and a click each skip the drop; with emulated reduced motion it switches with no fade.
-  3. `sidebar 440px`: same measurements as SB-16, using `Emulation.setDeviceMetricsOverride` with height 440.
+  3. `sidebar 440px`: same measurements as SB-26, using `Emulation.setDeviceMetricsOverride` with height 440.
   4. `lock cancel`: clicking a status icon, then Cancel, leaves every lock unchanged.
   5. `not-connected footer`: the footer offers to connect GitHub.
-  6. `retired folder`: `retired`'s spec is under No longer in use, with no trash icon on any non-added folder (SB-14, SB-15).
+  6. `retired folder`: `retired`'s spec is under No longer in use, with no trash icon on any non-added folder (SB-24, SB-25).
   7. `missing folder`: the banner says `Can't reach …/missing` (SB-11).
 - [ ] **Step 3:** Run `node scripts/verify/launch.mjs` in the background, then `node scripts/verify/smoke.mjs`. Expected: seven `PASS` lines. To show that `smoke` catches the footer bug, revert Task 4's CSS line locally: item 3 prints `FAIL`. Restore the line.
 - [ ] **Step 4: Write `.claude/skills/test-app/SKILL.md`.** Frontmatter `name: test-app`. The description says it is the feature loop's Verify step (CLAUDE.md step 7), for any version. The skill is the durable home of the Verify procedure: it names no spec version, and later versions update it in place. The body gives the steps:

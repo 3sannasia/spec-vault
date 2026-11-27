@@ -17,7 +17,7 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
 - **Sidebar footer pushed off-screen (restores SB-07).** When the folder tree is taller than the window, the tree doesn't scroll. The whole sidebar grows instead, and the backup footer and Add folder fall below the bottom of the window.
   - Cause: `.app` (`src/renderer/styles.css:122`) is a grid with no row size, so its row grows to the sidebar's content and `.side` is never held to the window height.
   - Fix: give the grid a single `minmax(0, 1fr)` row (builder's call).
-  - Why it got through: the automated SB-07 tests only check which elements sit inside the scroll area. The layout itself was SB-07's "(checked by hand)" part, and that check wasn't done with a full or short window. SB-16 now checks it automatically in a real browser.
+  - Why it got through: the automated SB-07 tests only check which elements sit inside the scroll area. The layout itself was SB-07's "(checked by hand)" part, and that check wasn't done with a full or short window. SB-26 now checks it automatically in a real browser.
 - **A project folder that is neither watched nor removable.** On the test Mac, the sidebar listed "Spec Vault Test" under Projects with three normal specs.
   - The folder no longer existed and wasn't in the added folders (`settings.json`). There was no "Can't reach" banner, and the specs weren't under No longer in use.
   - Its trash icon and Remove Folder… did nothing: `removeFolder` rejects it as "Not an added folder" (`src/main/ipc.ts:137`), and the sidebar swallows the error (`src/renderer/components/Sidebar.tsx:154`, `:168`).
@@ -33,24 +33,24 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
 
 **Scenarios: fixes**
 
-- **SB-14 Only watched project folders.** Given stored specs whose project folder is not among the added folders, when the app starts, then those specs are under No longer in use with their versions kept, and no Projects folder is shown for that folder.
-- **SB-15 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says “Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.”
+- **SB-24 Only watched project folders.** Given stored specs whose project folder is not among the added folders, when the app starts, then those specs are under No longer in use with their versions kept, and no Projects folder is shown for that folder.
+- **SB-25 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says “Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.”
 
 ## Automated checks before merge
 
 GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which cost the least) runs these on every push and pull request. The owner makes it a required check on `main`, so a pull request can't merge while one fails.
 
-- **`npm test`:** the unit tests, including SB-14 and SB-15 for the stuck project folder. They test the rule itself (only added folders show under Projects), so they catch the bug however the bad state arises.
+- **`npm test`:** the unit tests, including SB-24 and SB-25 for the stuck project folder. They test the rule itself (only added folders show under Projects), so they catch the bug however the bad state arises.
 - **`npm run lint`:** added once the one-time reformat has landed.
 - **`npm run check:layout`:** a layout check in a real browser. It catches what jsdom can't, such as the footer bug.
   - It opens the built main page in an Electron window (Electron already ships Chromium, so nothing new is installed).
   - A stand-in for the app's API returns more specs than fit, and the window is 440 px tall.
   - It measures that the folder tree scrolls and that the backup footer and Add folder sit fully inside the window, then exits pass or fail. It takes a few seconds; on Linux CI it runs under `xvfb-run` (builder's call).
-  - Layout checks live in `test/layout/` as `*.layout.mjs` files (plain JavaScript, so Electron runs them without a build step), and each names its scenario ID like the unit tests. `test/specScenarios.test.ts` also scans those files, so SB-16 counts as tested (builder's call).
+  - Layout checks live in `test/layout/` as `*.layout.mjs` files (plain JavaScript, so Electron runs them without a build step), and each names its scenario ID like the unit tests. `test/specScenarios.test.ts` also scans those files, so SB-26 counts as tested (builder's call).
 
 **Scenarios: automated checks**
 
-- **SB-16 Sidebar fits the window, in a real browser.** Given the built main page with more specs than fit, in a window 440 px tall, then the folder tree scrolls and the backup footer and Add folder are fully inside the window. This replaces the "checked by hand" part of SB-07.
+- **SB-26 Sidebar fits the window, in a real browser.** Given the built main page with more specs than fit, in a window 440 px tall, then the folder tree scrolls and the backup footer and Add folder are fully inside the window. This replaces the "checked by hand" part of SB-07.
 
 ## Verify: Claude tests the app end to end
 
@@ -104,6 +104,6 @@ The pull request goes to the owner only when every check it touches passes, or t
 - **Owner:** the README's Download for Mac link goes to a Releases page with no releases yet, and the repo is private. Publish a release before the repo goes public.
 - `npm ci` warns that `fs-xattr`, `fsevents` and `macos-alias` have install scripts not covered by `allowScripts`, and `npm audit` reports issues. Review both when the build tooling is next touched.
 - The first `npm start` of a fresh clone once showed a blank window: Vite's dependency hashes didn't match, and a reload fixed it. It didn't happen again with the cache cleared. Watch for it.
-- `test/specScenarios.test.ts` reads only the v2 spec, so SB-14 to SB-16 aren't enforced yet. Make it read this spec too when building v3.
+- `test/specScenarios.test.ts` reads only the v2 spec, so SB-24 to SB-26 aren't enforced yet. Make it read this spec too when building v3.
 - The app's current behavior is spread across the v1, v2 and v3 specs, and each agent reads only the spec it is implementing (owner's decision, 2026-11-26, as in GitHub Spec Kit and Kiro). If piecing behavior together across versions starts to cost more than it saves, merge them into one current spec, as OpenSpec does.
 - **Owner:** make the GitHub test workflow a required check on `main` (repo Settings → Branches), so failing checks block the merge.
