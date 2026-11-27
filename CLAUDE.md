@@ -25,7 +25,7 @@ Repeat until the owner says the app matches their vision.
 
 - The app's look and wording change only after the owner approves a mockup.
 - Commit without asking when the work is in the spec or was agreed in the chat; ask first for anything else.
-- Merging a PR asks for the owner's approval (`.claude/settings.json`), and force-push is blocked. Merge as a merge commit, not a squash, so the spec's history survives.
+- Merging a PR asks for the owner's approval (`.claude/settings.json`), and force-push is blocked. Merge as a squash, the only merge method the repo allows.
 - **Before a PR:** `npm test`, `npx tsc --noEmit` and Verify pass, no touched "(checked by hand)" scenario is left unchecked, and the PR description follows `.github/pull_request_template.md`. The owner reviews work that already meets the spec.
 
 ## Scenarios are the acceptance checklist
