@@ -1,10 +1,22 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from '../../src/renderer/components/Sidebar';
 import { SidebarResizer } from '../../src/renderer/components/SidebarResizer';
 import { SyncFooter } from '../../src/renderer/components/SyncFooter';
-import type { GithubState, SpecSummary, SpecVaultApi } from '../../src/shared/types';
+import type {
+  GithubState,
+  SpecSummary,
+  SpecVaultApi,
+  SyncStatus,
+} from '../../src/shared/types';
 
 function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
   return {
@@ -32,7 +44,14 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
   };
 }
 
-let api: { [K in 'getClosedFolders' | 'setFolderOpen' | 'setLocked' | 'getGithubState' | 'onGithubState']: ReturnType<typeof vi.fn> };
+let api: {
+  [K in
+    | 'getClosedFolders'
+    | 'setFolderOpen'
+    | 'setLocked'
+    | 'getGithubState'
+    | 'onGithubState']: ReturnType<typeof vi.fn>;
+};
 let closed: string[];
 
 beforeEach(() => {
@@ -41,7 +60,11 @@ beforeEach(() => {
     getClosedFolders: vi.fn(async () => closed),
     setFolderOpen: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
-    getGithubState: vi.fn(async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null })),
+    getGithubState: vi.fn(async () => ({
+      kind: 'idle',
+      repo: 'me/r',
+      lastPushAt: null,
+    })),
     onGithubState: vi.fn(() => () => {}),
   };
   window.specVault = api as unknown as SpecVaultApi;
@@ -50,7 +73,20 @@ afterEach(cleanup);
 
 const idle: GithubState = { kind: 'idle', repo: 'me/lib', lastPushAt: null };
 
-async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
+const statusWith = (addedFolders: string[]): SyncStatus => ({
+  state: 'watching',
+  problems: [],
+  unreachable: [],
+  addedFolders,
+  lastSavedAt: null,
+});
+
+async function mount(
+  specs: SpecSummary[],
+  github: GithubState | null = idle,
+  status: SyncStatus | null = statusWith(['/work/proj']),
+  onRemoveFailed: (f: string) => void = () => {},
+) {
   const onNavigate = vi.fn();
   render(
     <Sidebar
@@ -58,6 +94,8 @@ async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
       route={{ page: 'home' }}
       onNavigate={onNavigate}
       onAddFolder={() => {}}
+      syncStatus={status}
+      onRemoveFailed={onRemoveFailed}
       github={github}
       onConnect={() => {}}
       width={260}
@@ -70,13 +108,16 @@ async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
 }
 
 describe('Sidebar project folders', () => {
-  const proj = (id: string) => spec(id, { scope: 'project', rootPath: '/work/proj', tool: null as never });
+  const proj = (id: string) =>
+    spec(id, { scope: 'project', rootPath: '/work/proj', tool: null as never });
 
   it('[SB-09] the trash button removes the folder by its root path', async () => {
     const removeFolder = vi.fn(async () => ({ removed: true }));
     Object.assign(api, { removeFolder });
     const onNavigate = await mount([proj('a')]);
-    fireEvent.click(screen.getByRole('button', { name: 'Remove proj from Spec Vault' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove proj from Spec Vault' }),
+    );
     expect(removeFolder).toHaveBeenCalledWith('/work/proj');
     expect(onNavigate).not.toHaveBeenCalled();
   });
@@ -94,9 +135,47 @@ describe('Sidebar project folders', () => {
     await act(async () => {});
   });
 
+  it('[SB-25] only added folders show the trash icon and the folder menu', async () => {
+    const showFolderMenu = vi.fn(async () => undefined);
+    Object.assign(api, { showFolderMenu });
+    const other = (id: string) =>
+      spec(id, {
+        scope: 'project',
+        rootPath: '/work/other',
+        tool: null as never,
+      });
+    await mount([proj('a'), other('b')]);
+    expect(
+      screen.getByRole('button', { name: 'Remove proj from Spec Vault' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Remove other from Spec Vault' }),
+    ).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^other$/ }));
+    expect(showFolderMenu).not.toHaveBeenCalled();
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^proj$/ }));
+    expect(showFolderMenu).toHaveBeenCalledWith('/work/proj');
+  });
+
+  it('[SB-25] a failed removal is reported to the app', async () => {
+    const removeFolder = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    Object.assign(api, { removeFolder });
+    const onRemoveFailed = vi.fn();
+    await mount([proj('a')], idle, statusWith(['/work/proj']), onRemoveFailed);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove proj from Spec Vault' }),
+    );
+    await act(async () => {});
+    expect(onRemoveFailed).toHaveBeenCalledWith('/work/proj');
+  });
+
   it('[SB-09] tool folders have no remove button', async () => {
     await mount([spec('review')]);
-    expect(screen.queryByRole('button', { name: /Remove .* from Spec Vault/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Remove .* from Spec Vault/ }),
+    ).toBeNull();
   });
 });
 
@@ -118,7 +197,9 @@ describe('Sidebar', () => {
     await mount([spec('fresh', { unread: true }), spec('seen')]);
     expect(screen.getByText('fresh')).toHaveProperty('style.fontWeight', '700');
     expect(screen.getByText('seen').style.fontWeight).toBe('');
-    expect(screen.getAllByText(/changed since you last opened it/)).toHaveLength(1);
+    expect(
+      screen.getAllByText(/changed since you last opened it/),
+    ).toHaveLength(1);
     expect(screen.queryByRole('img')).toBeNull();
   });
 
@@ -127,18 +208,36 @@ describe('Sidebar', () => {
     const folder = screen.getByRole('button', { name: /Slash workflows/ });
     expect(folder.getAttribute('aria-expanded')).toBe('true');
     fireEvent.click(folder);
-    expect(api.setFolderOpen).toHaveBeenCalledWith('type:Claude Code/workflow', false);
+    expect(api.setFolderOpen).toHaveBeenCalledWith(
+      'type:Claude Code/workflow',
+      false,
+    );
     expect(screen.queryByText('review')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Slash workflows/ }));
-    expect(api.setFolderOpen).toHaveBeenLastCalledWith('type:Claude Code/workflow', true);
+    expect(api.setFolderOpen).toHaveBeenLastCalledWith(
+      'type:Claude Code/workflow',
+      true,
+    );
     expect(screen.getByText('review')).toBeTruthy();
   });
 
   it('[SB-03] folders open from getClosedFolders on mount', async () => {
     closed = ['tool:Codex', 'removed'];
-    await mount([spec('a'), spec('x', { tool: 'Codex' }), spec('old', { sourceRemoved: true })]);
-    expect(screen.getByRole('button', { name: /Codex/ }).getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByRole('button', { name: /No longer in use/ }).getAttribute('aria-expanded')).toBe('false');
+    await mount([
+      spec('a'),
+      spec('x', { tool: 'Codex' }),
+      spec('old', { sourceRemoved: true }),
+    ]);
+    expect(
+      screen
+        .getByRole('button', { name: /Codex/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(
+      screen
+        .getByRole('button', { name: /No longer in use/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
     expect(screen.queryByText('x')).toBeNull();
     expect(screen.queryByText('old')).toBeNull();
     expect(screen.getByText('a')).toBeTruthy();
@@ -148,8 +247,12 @@ describe('Sidebar', () => {
     await mount([spec('review')]);
     const scroll = screen.getByTestId('side-scroll');
     expect(scroll.contains(screen.getByText('review'))).toBe(true);
-    expect(scroll.contains(screen.getByText('Backed up to GitHub'))).toBe(false);
-    expect(scroll.contains(screen.getByRole('button', { name: 'Add folder' }))).toBe(false);
+    expect(scroll.contains(screen.getByText('Backed up to GitHub'))).toBe(
+      false,
+    );
+    expect(
+      scroll.contains(screen.getByRole('button', { name: 'Add folder' })),
+    ).toBe(false);
   });
 
   it('[SB-08] clicking a spec name navigates to it', async () => {
@@ -160,34 +263,69 @@ describe('Sidebar', () => {
 
   it('[LOCK-01][BATCH-02] clicking a check mark calls setLocked(id, true)', async () => {
     await mount([spec('review', { syncStatus: 'ok' })]);
-    fireEvent.click(screen.getByRole('button', { name: 'On GitHub. Click to lock it to this Mac' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'On GitHub. Click to lock it to this Mac',
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', true);
   });
 
   it('[LOCK-01] clicking a lock calls setLocked(id, false)', async () => {
     await mount([spec('review', { syncStatus: 'local' })]);
-    fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Locked to this Mac. Click to push it',
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', false);
   });
 
   it('[LOCK-01][BATCH-02] labels waiting and failed icons', async () => {
-    await mount([spec('a', { syncStatus: 'pending' }), spec('b', { syncStatus: 'error' })]);
-    expect(screen.getByRole('button', { name: 'Waiting to push. Click to lock it to this Mac' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Couldn’t push. Click to lock it to this Mac' })).toBeTruthy();
+    await mount([
+      spec('a', { syncStatus: 'pending' }),
+      spec('b', { syncStatus: 'error' }),
+    ]);
+    expect(
+      screen.getByRole('button', {
+        name: 'Waiting to push. Click to lock it to this Mac',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Couldn’t push. Click to lock it to this Mac',
+      }),
+    ).toBeTruthy();
   });
 
   it('[LOCK-01][LOCK-04][SB-22] a lock-only switch when disconnected', async () => {
-    await mount([spec('review', { syncStatus: 'none' }), spec('kept', { syncStatus: 'local' })], {
-      kind: 'disconnected',
-      deviceSignIn: true,
-    });
-    expect(screen.queryByRole('button', { name: /lock it to this Mac/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Not backed up. Click to keep it on this Mac only' }));
+    await mount(
+      [
+        spec('review', { syncStatus: 'none' }),
+        spec('kept', { syncStatus: 'local' }),
+      ],
+      {
+        kind: 'disconnected',
+        deviceSignIn: true,
+      },
+    );
+    expect(
+      screen.queryByRole('button', { name: /lock it to this Mac/ }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Not backed up. Click to keep it on this Mac only',
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', true);
-    fireEvent.click(screen.getByRole('button', { name: 'Locked to this Mac. Click to push it' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Locked to this Mac. Click to push it',
+      }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     expect(api.setLocked).toHaveBeenCalledWith('kept', false);
     expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeTruthy();
@@ -199,7 +337,9 @@ describe('SidebarResizer', () => {
   function setup(width = 260) {
     const onChange = vi.fn();
     const onCommit = vi.fn();
-    render(<SidebarResizer width={width} onChange={onChange} onCommit={onCommit} />);
+    render(
+      <SidebarResizer width={width} onChange={onChange} onCommit={onCommit} />,
+    );
     return { sep: screen.getByRole('separator'), onChange, onCommit };
   }
   const ptr = (type: string, clientX: number) =>
@@ -264,28 +404,53 @@ describe('SyncFooter', () => {
   afterEach(() => vi.useRealTimers());
 
   it('[SB-21] shows backed up with the time of the last backup', () => {
-    render(<SyncFooter state={{ kind: 'idle', repo: 'me/lib', lastPushAt: '2026-11-25T11:58:00.000Z' }} onConnect={() => {}} />);
+    render(
+      <SyncFooter
+        state={{
+          kind: 'idle',
+          repo: 'me/lib',
+          lastPushAt: '2026-11-25T11:58:00.000Z',
+        }}
+        onConnect={() => {}}
+      />,
+    );
     expect(screen.getByText('Backed up to GitHub')).toBeTruthy();
     expect(screen.getByText('2 minutes ago')).toBeTruthy();
   });
 
   it.each<GithubState>([
-    { kind: 'waiting', repo: 'me/lib', pushAt: new Date(NOW + 42_000).toISOString(), count: 3, locked: 1, lastPushAt: null },
+    {
+      kind: 'waiting',
+      repo: 'me/lib',
+      pushAt: new Date(NOW + 42_000).toISOString(),
+      count: 3,
+      locked: 1,
+      lastPushAt: null,
+    },
     { kind: 'pushing', repo: 'me/lib', lastPushAt: null },
     { kind: 'uploading', repo: 'me/lib', lastPushAt: null },
-  ])('[SB-20] shows a calm centered "Backing up…" with no numbers for %o', (state) => {
-    const onSettings = vi.fn();
-    const { container } = render(<SyncFooter state={state} onConnect={() => {}} onSettings={onSettings} />);
-    const footer = container.querySelector('.sync-footer')!;
-    expect(footer.classList.contains('centered')).toBe(true);
-    expect(footer.classList.contains('tone-wait')).toBe(false);
-    expect(footer.querySelector('svg')).toBeNull();
-    expect(footer.textContent).toBe('Backing up…GitHub settings');
-    act(() => void vi.advanceTimersByTime(5000));
-    expect(footer.textContent).toBe('Backing up…GitHub settings');
-    fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
-    expect(onSettings).toHaveBeenCalled();
-  });
+  ])(
+    '[SB-20] shows a calm centered "Backing up…" with no numbers for %o',
+    (state) => {
+      const onSettings = vi.fn();
+      const { container } = render(
+        <SyncFooter
+          state={state}
+          onConnect={() => {}}
+          onSettings={onSettings}
+        />,
+      );
+      const footer = container.querySelector('.sync-footer')!;
+      expect(footer.classList.contains('centered')).toBe(true);
+      expect(footer.classList.contains('tone-wait')).toBe(false);
+      expect(footer.querySelector('svg')).toBeNull();
+      expect(footer.textContent).toBe('Backing up…GitHub settings');
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(footer.textContent).toBe('Backing up…GitHub settings');
+      fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
+      expect(onSettings).toHaveBeenCalled();
+    },
+  );
 
   it('[SB-22] shows retry and paused lines', () => {
     const err: GithubState = {
@@ -297,11 +462,20 @@ describe('SyncFooter', () => {
       lastPushAt: null,
     };
     const { unmount } = render(<SyncFooter state={err} onConnect={() => {}} />);
-    expect(screen.getByText("Can't reach GitHub. Retrying in 30s.")).toBeTruthy();
+    expect(
+      screen.getByText("Can't reach GitHub. Retrying in 30s."),
+    ).toBeTruthy();
     unmount();
     render(
       <SyncFooter
-        state={{ kind: 'paused', repo: 'me/lib', reason: 'conflict', message: 'm', conflict: null, lastPushAt: null }}
+        state={{
+          kind: 'paused',
+          repo: 'me/lib',
+          reason: 'conflict',
+          message: 'm',
+          conflict: null,
+          lastPushAt: null,
+        }}
         onConnect={() => {}}
       />,
     );
@@ -311,7 +485,12 @@ describe('SyncFooter', () => {
 
   it('[SB-22] calls onConnect from the Connect GitHub button', () => {
     const onConnect = vi.fn();
-    render(<SyncFooter state={{ kind: 'disconnected', deviceSignIn: true }} onConnect={onConnect} />);
+    render(
+      <SyncFooter
+        state={{ kind: 'disconnected', deviceSignIn: true }}
+        onConnect={onConnect}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Connect GitHub' }));
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
@@ -328,8 +507,12 @@ describe('Sidebar scenarios', () => {
     fireEvent.click(folder);
     expect(chev().style.transform).toBe('rotate(90deg)');
     const rows = Array.from(document.querySelectorAll('.folder-row'));
-    expect(rows.map((r) => r.querySelector('.folder-name')!.textContent)).toEqual(['Claude Code', 'Slash workflows', 'Instructions']);
-    expect(rows.every((r) => !/\d/.test(r.textContent!.replace('CC', '')))).toBe(true);
+    expect(
+      rows.map((r) => r.querySelector('.folder-name')!.textContent),
+    ).toEqual(['Claude Code', 'Slash workflows', 'Instructions']);
+    expect(
+      rows.every((r) => !/\d/.test(r.textContent!.replace('CC', ''))),
+    ).toBe(true);
   });
 
   it('[SB-04] a gone spec whose file comes back returns to its normal folder', async () => {
@@ -338,19 +521,35 @@ describe('Sidebar scenarios', () => {
       route: { page: 'home' } as const,
       onNavigate: () => {},
       onAddFolder: () => {},
+      syncStatus: statusWith([]),
+      onRemoveFailed: () => {},
       github: idle,
       onConnect: () => {},
       width: 260,
       onWidthChange: () => {},
       onWidthCommit: () => {},
     });
-    const { rerender } = render(<Sidebar {...props([spec('kept'), spec('back', { sourceRemoved: true })])} />);
+    const { rerender } = render(
+      <Sidebar
+        {...props([spec('kept'), spec('back', { sourceRemoved: true })])}
+      />,
+    );
     await act(async () => {});
-    const removed = screen.getByRole('button', { name: 'No longer in use' }).closest('li.folder')!;
+    const removed = screen
+      .getByRole('button', { name: 'No longer in use' })
+      .closest('li.folder')!;
     expect(within(removed as HTMLElement).getByText('back')).toBeTruthy();
-    rerender(<Sidebar {...props([spec('kept'), spec('back', { sourceRemoved: false })])} />);
-    expect(screen.queryByRole('button', { name: 'No longer in use' })).toBeNull();
-    const workflows = screen.getByRole('button', { name: 'Slash workflows' }).parentElement!;
+    rerender(
+      <Sidebar
+        {...props([spec('kept'), spec('back', { sourceRemoved: false })])}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'No longer in use' }),
+    ).toBeNull();
+    const workflows = screen.getByRole('button', {
+      name: 'Slash workflows',
+    }).parentElement!;
     expect(within(workflows).getByText('back')).toBeTruthy();
   });
 
@@ -361,11 +560,19 @@ describe('Sidebar scenarios', () => {
       spec('p', { scope: 'project', rootPath: '/work/proj' }),
       spec('old', { sourceRemoved: true }),
     ]);
-    const top = (name: string) => screen.getByRole('button', { name }).closest('li.folder') as HTMLElement;
-    const guide = (name: string) => (top(name).querySelector(':scope > .guide') as HTMLElement).style.borderLeftColor;
+    const top = (name: string) =>
+      screen.getByRole('button', { name }).closest('li.folder') as HTMLElement;
+    const guide = (name: string) =>
+      (top(name).querySelector(':scope > .guide') as HTMLElement).style
+        .borderLeftColor;
     const subIcon = (folder: string, name: string) =>
-      within(top(folder)).getByRole('button', { name }).querySelector('svg:not(.chev)')!.getAttribute('stroke');
-    expect(top('Claude Code').querySelector('.tool-badge')!.textContent).toBe('CC');
+      within(top(folder))
+        .getByRole('button', { name })
+        .querySelector('svg:not(.chev)')!
+        .getAttribute('stroke');
+    expect(top('Claude Code').querySelector('.tool-badge')!.textContent).toBe(
+      'CC',
+    );
     expect(top('Codex').querySelector('.tool-badge')!.textContent).toBe('Cx');
     expect(guide('Claude Code')).toBe('rgb(232, 180, 160)');
     expect(guide('Codex')).toBe('rgb(159, 211, 194)');
@@ -379,8 +586,12 @@ describe('Sidebar scenarios', () => {
   it('[SB-07] the tiles also stay outside the scrolling folder tree', async () => {
     await mount([spec('review')]);
     const scroll = screen.getByTestId('side-scroll');
-    expect(scroll.contains(screen.getByRole('button', { name: 'Recent' }))).toBe(false);
-    expect(scroll.contains(screen.getByRole('group', { name: 'Sidebar view' }))).toBe(false);
+    expect(
+      scroll.contains(screen.getByRole('button', { name: 'Recent' })),
+    ).toBe(false);
+    expect(
+      scroll.contains(screen.getByRole('group', { name: 'Sidebar view' })),
+    ).toBe(false);
   });
 
   it('[SB-08] the spec name is a focusable button that opens the spec', async () => {

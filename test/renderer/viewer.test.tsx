@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Viewer } from '../../src/renderer/components/Viewer';
-import type { SpecSummary, SpecVaultApi, VersionInfo } from '../../src/shared/types';
+import type {
+  SpecSummary,
+  SpecVaultApi,
+  VersionInfo,
+} from '../../src/shared/types';
 
 const CURRENT = 'line one\nline two changed\nline three';
 const OLDER = 'line one\nline two\nline three';
@@ -40,8 +51,16 @@ let api: SpecVaultApi;
 
 beforeEach(() => {
   versions = [
-    { oid: 'c2', label: 'Updated in Claude Code', at: new Date(Date.now() - 5 * 60_000).toISOString() },
-    { oid: 'c1', label: 'Added from Claude Code', at: new Date(Date.now() - 60 * 60_000).toISOString() },
+    {
+      oid: 'c2',
+      label: 'Updated in Claude Code',
+      at: new Date(Date.now() - 5 * 60_000).toISOString(),
+    },
+    {
+      oid: 'c1',
+      label: 'Added from Claude Code',
+      at: new Date(Date.now() - 60 * 60_000).toISOString(),
+    },
   ];
   texts = { c2: CURRENT, c1: OLDER };
   api = {
@@ -51,7 +70,11 @@ beforeEach(() => {
     copyText: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
     openOnGitHub: vi.fn(async () => undefined),
-    getGithubState: vi.fn(async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null })),
+    getGithubState: vi.fn(async () => ({
+      kind: 'idle',
+      repo: 'me/r',
+      lastPushAt: null,
+    })),
     onGithubState: vi.fn(() => () => {}),
   } as unknown as SpecVaultApi;
   window.specVault = api;
@@ -82,7 +105,9 @@ describe('Viewer', () => {
   it('shows title, meta line, and current content as plain text', async () => {
     await mount();
     expect(screen.getByRole('heading', { name: 'Reviewer' })).toBeTruthy();
-    expect(screen.getByText('Subagents · Claude Code · Updated 5 minutes ago')).toBeTruthy();
+    expect(
+      screen.getByText('Subagents · Claude Code · Updated 5 minutes ago'),
+    ).toBeTruthy();
     expect(content()).toBe(CURRENT);
   });
 
@@ -115,14 +140,20 @@ describe('Viewer', () => {
   it('selects an older version with changes highlighted, copies it, turns highlight off and goes back', async () => {
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Added from Claude Code/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /Added from Claude Code/ }),
+      );
     });
     expect(screen.getByText(/^Viewing an earlier version from /)).toBeTruthy();
 
     // Highlight changes is on by default.
-    const box = screen.getByRole('checkbox', { name: 'Highlight changes' }) as HTMLInputElement;
+    const box = screen.getByRole('checkbox', {
+      name: 'Highlight changes',
+    }) as HTMLInputElement;
     expect(box.checked).toBe(true);
-    await waitFor(() => expect(document.querySelectorAll('.l.del')).toHaveLength(1));
+    await waitFor(() =>
+      expect(document.querySelectorAll('.l.del')).toHaveLength(1),
+    );
     const del = document.querySelectorAll('.l.del');
     const add = document.querySelectorAll('.l.add');
     expect([...del].map((e) => e.textContent)).toEqual(['line two']);
@@ -154,7 +185,9 @@ describe('Viewer', () => {
   it('has no Restore control and no "Lives at" line', async () => {
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Added from Claude Code/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /Added from Claude Code/ }),
+      );
     });
     expect(screen.queryByText(/Restore/)).toBeNull();
     expect(screen.queryByText(/Lives at/)).toBeNull();
@@ -164,9 +197,20 @@ describe('Viewer', () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     const { rerender } = await mount();
     expect(api.markOpened).toHaveBeenCalledTimes(1);
-    versions = [{ oid: 'c3', label: 'Updated in Claude Code', at: new Date().toISOString() }, ...versions];
+    versions = [
+      {
+        oid: 'c3',
+        label: 'Updated in Claude Code',
+        at: new Date().toISOString(),
+      },
+      ...versions,
+    ];
     texts.c3 = 'brand new';
-    rerender(<Viewer spec={spec({ contentHash: 'h2', updatedAt: new Date().toISOString() })} />);
+    rerender(
+      <Viewer
+        spec={spec({ contentHash: 'h2', updatedAt: new Date().toISOString() })}
+      />,
+    );
     await screen.findByText('brand new');
     expect(api.markOpened).toHaveBeenCalledTimes(2);
   });
@@ -174,9 +218,20 @@ describe('Viewer', () => {
   it('waits for focus before marking a new version opened', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(false);
     const { rerender } = await mount();
-    versions = [{ oid: 'c3', label: 'Updated in Claude Code', at: new Date().toISOString() }, ...versions];
+    versions = [
+      {
+        oid: 'c3',
+        label: 'Updated in Claude Code',
+        at: new Date().toISOString(),
+      },
+      ...versions,
+    ];
     texts.c3 = 'brand new';
-    rerender(<Viewer spec={spec({ contentHash: 'h2', updatedAt: new Date().toISOString() })} />);
+    rerender(
+      <Viewer
+        spec={spec({ contentHash: 'h2', updatedAt: new Date().toISOString() })}
+      />,
+    );
     await screen.findByText('brand new');
     expect(api.markOpened).toHaveBeenCalledTimes(1);
     await act(async () => {
@@ -210,8 +265,14 @@ describe('Viewer', () => {
 
   it('[LOCK-02] Always local toggles setLocked and the hint text', async () => {
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));
-    expect(screen.getByText('Keep this spec on this Mac only. It will never be pushed to GitHub.')).toBeTruthy();
-    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    expect(
+      screen.getByText(
+        'Keep this spec on this Mac only. It will never be pushed to GitHub.',
+      ),
+    ).toBeTruthy();
+    const box = screen.getByRole('checkbox', {
+      name: 'Always local',
+    }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     await act(async () => {
       fireEvent.click(box);
@@ -224,14 +285,24 @@ describe('Viewer', () => {
     expect(api.setLocked).toHaveBeenCalledWith('abc123', true);
     unmount();
     await mount(spec({ syncStatus: 'local' }));
-    expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
     expect(
-      screen.getByText("Not pushed to GitHub. Earlier versions already pushed stay in the repo's history there."),
+      (
+        screen.getByRole('checkbox', {
+          name: 'Always local',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      screen.getByText(
+        "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history.", // [LOCK-11]
+      ),
     ).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Always local' }));
     });
-    expect(screen.getByRole('dialog', { name: 'Back up to GitHub?' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Back up to GitHub?' }),
+    ).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     });
@@ -240,7 +311,9 @@ describe('Viewer', () => {
 
   it('shows Always local while GitHub is not connected', async () => {
     const { unmount } = await mount(spec({ syncStatus: 'none' }));
-    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    const box = screen.getByRole('checkbox', {
+      name: 'Always local',
+    }) as HTMLInputElement;
     expect(box.checked).toBe(false);
     await act(async () => {
       fireEvent.click(box);
@@ -252,16 +325,26 @@ describe('Viewer', () => {
     unmount();
     // Locked while disconnected: the spec is 'local' and the box is checked.
     await mount(spec({ syncStatus: 'local' }));
-    expect((screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement).checked).toBe(true);
+    expect(
+      (
+        screen.getByRole('checkbox', {
+          name: 'Always local',
+        }) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
   });
 
   it('[LOCK-10] cancelling the dialog puts Always local back as it was', async () => {
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));
-    const box = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    const box = screen.getByRole('checkbox', {
+      name: 'Always local',
+    }) as HTMLInputElement;
     await act(async () => {
       fireEvent.click(box);
     });
-    expect(screen.getByRole('dialog', { name: 'Lock to this Mac?' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Lock to this Mac?' }),
+    ).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     });
@@ -269,11 +352,15 @@ describe('Viewer', () => {
     expect(box.checked).toBe(false);
     unmount();
     await mount(spec({ syncStatus: 'local' }));
-    const locked = screen.getByRole('checkbox', { name: 'Always local' }) as HTMLInputElement;
+    const locked = screen.getByRole('checkbox', {
+      name: 'Always local',
+    }) as HTMLInputElement;
     await act(async () => {
       fireEvent.click(locked);
     });
-    expect(screen.getByRole('dialog', { name: 'Back up to GitHub?' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Back up to GitHub?' }),
+    ).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     });
@@ -300,10 +387,18 @@ describe('Viewer', () => {
 
   it('[VIEW-04] checks versions at or before the last push, unless locked', async () => {
     const pushed = new Date(Date.now() - 30 * 60_000).toISOString();
-    (api.getGithubState as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: 'idle', repo: 'me/r', lastPushAt: pushed });
+    (api.getGithubState as ReturnType<typeof vi.fn>).mockResolvedValue({
+      kind: 'idle',
+      repo: 'me/r',
+      lastPushAt: pushed,
+    });
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));
-    await waitFor(() => expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(1));
-    expect(screen.getByLabelText('Pushed to GitHub').closest('button')?.textContent).toContain('Added from Claude Code');
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(1),
+    );
+    expect(
+      screen.getByLabelText('Pushed to GitHub').closest('button')?.textContent,
+    ).toContain('Added from Claude Code');
     unmount();
     await mount(spec({ syncStatus: 'local' }));
     expect(screen.queryByLabelText('Pushed to GitHub')).toBeNull();

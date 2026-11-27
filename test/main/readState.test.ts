@@ -27,7 +27,9 @@ describe('ReadState', () => {
     await rs.markSeen('a', 'h1');
     const again = await ReadState.load(f);
     expect(again.isUnread('a', 'h1')).toBe(false);
-    expect(JSON.parse(await readFile(f, 'utf8'))).toEqual({ seen: { a: 'h1' } });
+    expect(JSON.parse(await readFile(f, 'utf8'))).toEqual({
+      seen: { a: 'h1' },
+    });
   });
 
   it('a corrupt file loads as empty', async () => {
@@ -49,7 +51,10 @@ describe('ReadState', () => {
   it('markAllSeen records every entry', async () => {
     const f = await file();
     const rs = await ReadState.load(f);
-    await rs.markAllSeen([{ id: 'a', contentHash: '1' }, { id: 'b', contentHash: '2' }]);
+    await rs.markAllSeen([
+      { id: 'a', contentHash: '1' },
+      { id: 'b', contentHash: '2' },
+    ]);
     const again = await ReadState.load(f);
     expect(again.isUnread('a', '1')).toBe(false);
     expect(again.isUnread('b', '2')).toBe(false);
@@ -58,9 +63,12 @@ describe('ReadState', () => {
   it('concurrent markSeen calls lose nothing and leave no temp files', async () => {
     const f = await file();
     const rs = await ReadState.load(f);
-    await Promise.all(Array.from({ length: 20 }, (_, i) => rs.markSeen(`id${i}`, `h${i}`)));
+    await Promise.all(
+      Array.from({ length: 20 }, (_, i) => rs.markSeen(`id${i}`, `h${i}`)),
+    );
     const again = await ReadState.load(f);
-    for (let i = 0; i < 20; i++) expect(again.isUnread(`id${i}`, `h${i}`)).toBe(false);
+    for (let i = 0; i < 20; i++)
+      expect(again.isUnread(`id${i}`, `h${i}`)).toBe(false);
     expect(await readdir(path.dirname(f))).toEqual(['read-state.json']);
   });
 });

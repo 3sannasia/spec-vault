@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildBackupGroups, buildTree } from '../../src/renderer/lib/sidebarTree';
+import {
+  buildBackupGroups,
+  buildTree,
+} from '../../src/renderer/lib/sidebarTree';
 import type { SpecSummary } from '../../src/shared/types';
 
 function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
@@ -37,26 +40,46 @@ describe('buildTree', () => {
       spec('rules', { type: 'instruction' }),
       spec('k', { tool: 'Devin' }),
     ]);
-    expect(tree.map((f) => f.key)).toEqual(['tool:Claude Code', 'tool:Codex', 'tool:Devin']);
+    expect(tree.map((f) => f.key)).toEqual([
+      'tool:Claude Code',
+      'tool:Codex',
+      'tool:Devin',
+    ]);
     const cc = tree[0];
     expect(cc.tool).toBe('Claude Code');
     expect(cc.children.map((c) => [c.key, c.label])).toEqual([
       ['type:Claude Code/workflow', 'Slash workflows'],
       ['type:Claude Code/instruction', 'Instructions'],
     ]);
-    expect(cc.children[0].specs.map((s) => s.id)).toEqual(['a-review', 'z-review']);
+    expect(cc.children[0].specs.map((s) => s.id)).toEqual([
+      'a-review',
+      'z-review',
+    ]);
   });
 
   it('[SB-01] puts project specs under their project folder and removed specs last', () => {
     const tree = buildTree([
       spec('u'),
       spec('p2', { scope: 'project', rootPath: '/work/my-app', name: 'b' }),
-      spec('p1', { scope: 'project', rootPath: '/work/my-app', name: 'a', tool: 'Cursor' }),
+      spec('p1', {
+        scope: 'project',
+        rootPath: '/work/my-app',
+        name: 'a',
+        tool: 'Cursor',
+      }),
       spec('q', { scope: 'project', rootPath: '/work/docs-site' }),
       spec('gone', { sourceRemoved: true }),
-      spec('gone2', { sourceRemoved: true, scope: 'project', rootPath: '/work/my-app' }),
+      spec('gone2', {
+        sourceRemoved: true,
+        scope: 'project',
+        rootPath: '/work/my-app',
+      }),
     ]);
-    expect(tree.map((f) => f.key)).toEqual(['tool:Claude Code', 'projects', 'removed']);
+    expect(tree.map((f) => f.key)).toEqual([
+      'tool:Claude Code',
+      'projects',
+      'removed',
+    ]);
     const projects = tree[1];
     expect(projects.tool).toBeNull();
     expect(projects.children.map((c) => [c.key, c.label])).toEqual([
@@ -90,7 +113,9 @@ describe('buildBackupGroups', () => {
     ]);
     expect(groups.map((g) => g.key)).toEqual(['locked', 'needs', 'backed']);
     expect(groups[1].tools[0].specs.map((s) => s.id)).toEqual(['e', 'p']);
-    expect(buildBackupGroups([spec('ok1', { syncStatus: 'ok' })]).map((g) => g.key)).toEqual(['backed']);
+    expect(
+      buildBackupGroups([spec('ok1', { syncStatus: 'ok' })]).map((g) => g.key),
+    ).toEqual(['backed']);
     expect(buildBackupGroups([])).toEqual([]);
   });
 
@@ -101,7 +126,12 @@ describe('buildBackupGroups', () => {
       spec('cc', { syncStatus: 'ok' }),
       spec('cx', { syncStatus: 'ok', tool: 'Codex' }),
     ]);
-    expect(groups[0].tools.map((t) => t.label)).toEqual(['Claude Code', 'Codex', 'Devin', 'Projects']);
+    expect(groups[0].tools.map((t) => t.label)).toEqual([
+      'Claude Code',
+      'Codex',
+      'Devin',
+      'Projects',
+    ]);
     expect(groups[0].tools.map((t) => t.key)).toEqual([
       'bt:backed/Claude Code',
       'bt:backed/Codex',

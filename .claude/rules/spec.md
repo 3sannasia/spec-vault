@@ -6,7 +6,7 @@ paths:
 
 # Writing the spec
 
-The spec is the source of truth for what the app does: `docs/superpowers/specs/2026-11-24-spec-vault-v1-design.md` for v1, and `docs/superpowers/specs/2026-11-25-spec-vault-v2-design.md` for what v2 adds and changes. It should be enough to rebuild the app and to understand why it behaves as it does.
+The spec is the source of truth for what the app does. Each version has its own spec in `docs/superpowers/specs/`, and together they should be enough to rebuild the app and to understand why it behaves as it does.
 
 - **Every behavior change updates the spec in the same PR** as the code, ideally as its own `docs:` commit. That covers new features, removed features and changed behavior the user can see. Refactors, fixes that restore specified behavior, and test-only changes don't need a spec edit.
 - **Write it in the section it belongs to** (for example Screens → Home page), as how the app behaves now, not as a change log.

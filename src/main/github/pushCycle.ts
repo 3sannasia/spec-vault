@@ -1,18 +1,31 @@
 import fs from 'node:fs';
 import git from 'isomorphic-git';
 import type { ConflictInfo } from '../../shared/types';
-import { type Library, LIBRARY_MARKER, type LibraryMarker, unsafeEntryAt } from '../library/library';
+import {
+  type Library,
+  LIBRARY_MARKER,
+  type LibraryMarker,
+  unsafeEntryAt,
+} from '../library/library';
 import type { GithubSettings, Settings } from '../settings';
 import type { Vault, VaultChange } from '../vault/vault';
 import type { RepoInfo } from './account';
-import { fetchRemote, GithubAuthError, GithubNetworkError, outsideTouched, pushRemote } from './remote';
+import {
+  fetchRemote,
+  GithubAuthError,
+  GithubNetworkError,
+  outsideTouched,
+  pushRemote,
+} from './remote';
 
 export const PUBLIC_MESSAGE =
   'Your library repo is now public, so syncing is paused. Make it private again on GitHub, or connect another repo.';
-export const TAKEN_OVER_MESSAGE = 'Another Mac is now backing up to this library, so this Mac has stopped pushing.';
+export const TAKEN_OVER_MESSAGE =
+  'Another Mac is now backing up to this library, so this Mac has stopped pushing.';
 export const unsafeMessage = (p: string) =>
   `Your library repo on GitHub contains a link Spec Vault can't safely use (${p}). Remove it on GitHub to keep syncing.`;
-export const conflictMessage = (name: string) => `${name} was edited on GitHub. Use your Mac's version to keep syncing.`;
+export const conflictMessage = (name: string) =>
+  `${name} was edited on GitHub. Use your Mac's version to keep syncing.`;
 
 /** GitHub says the repo does not exist (or this sign-in cannot see it). */
 export class RepoMissingError extends Error {}
@@ -22,7 +35,10 @@ export class CycleCancelledError extends Error {}
 /** Rejects with GithubNetworkError when p takes longer than ms. */
 export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject(new GithubNetworkError('GitHub took too long to respond')), ms);
+    const t = setTimeout(
+      () => reject(new GithubNetworkError('GitHub took too long to respond')),
+      ms,
+    );
     p.then(
       (v) => {
         clearTimeout(t);
@@ -40,9 +56,12 @@ export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 export function apiError(e: unknown): unknown {
   if (e instanceof GithubNetworkError || e instanceof GithubAuthError) return e;
   const status = (e as { status?: unknown })?.status;
-  if (status === 401 || status === 403) return new GithubAuthError('GitHub refused the sign-in');
-  if (status === 404) return new RepoMissingError('GitHub cannot find the repo');
-  if (typeof status !== 'number' || status >= 500) return new GithubNetworkError('GitHub could not be reached');
+  if (status === 401 || status === 403)
+    return new GithubAuthError('GitHub refused the sign-in');
+  if (status === 404)
+    return new RepoMissingError('GitHub cannot find the repo');
+  if (typeof status !== 'number' || status >= 500)
+    return new GithubNetworkError('GitHub could not be reached');
   return e;
 }
 
@@ -76,21 +95,32 @@ export interface CycleDeps {
   setAttempt(a: { remote: string; vault: string } | null): void;
 }
 
-async function readAt(dir: string, oid: string, filepath: string): Promise<string | null> {
+async function readAt(
+  dir: string,
+  oid: string,
+  filepath: string,
+): Promise<string | null> {
   try {
-    return new TextDecoder().decode((await git.readBlob({ fs, dir, oid, filepath })).blob);
+    return new TextDecoder().decode(
+      (await git.readBlob({ fs, dir, oid, filepath })).blob,
+    );
   } catch {
     return null;
   }
 }
 
 /** Vault versions after base up to head, oldest first; an unknown base replays everything. */
-async function changesUpTo(vault: Vault, base: string | null, head: string): Promise<VaultChange[]> {
+async function changesUpTo(
+  vault: Vault,
+  base: string | null,
+  head: string,
+): Promise<VaultChange[]> {
   let changes: VaultChange[];
   try {
     changes = await vault.changesSince(base);
   } catch (e) {
-    if (!/vault history does not contain/.test(String((e as Error)?.message))) throw e;
+    if (!/vault history does not contain/.test(String((e as Error)?.message)))
+      throw e;
     changes = await vault.changesSince(null);
   }
   const i = changes.findIndex((c) => c.oid === head);
@@ -98,28 +128,52 @@ async function changesUpTo(vault: Vault, base: string | null, head: string): Pro
 }
 
 /** True when no commit after `from` names a locked spec and the marker places none. */
-async function freeOfLocked(dir: string, from: string | null, to: string | null, locked: Set<string>, marker: LibraryMarker) {
+async function freeOfLocked(
+  dir: string,
+  from: string | null,
+  to: string | null,
+  locked: Set<string>,
+  marker: LibraryMarker,
+) {
   if (Object.keys(marker.paths).some((id) => locked.has(id))) return false;
   if (!to || to === from) return true;
   for (const { oid, commit } of await git.log({ fs, dir, ref: to })) {
     if (oid === from) break;
-    for (const m of commit.message.matchAll(/^spec: (\S+)$/gm)) if (locked.has(m[1])) return false;
+    for (const m of commit.message.matchAll(/^spec: (\S+)$/gm))
+      if (locked.has(m[1])) return false;
   }
   return true;
 }
 
-async function conflictInfo(d: CycleDeps, fetched: string, marker: LibraryMarker | null, p: string): Promise<ConflictInfo> {
+async function conflictInfo(
+  d: CycleDeps,
+  fetched: string,
+  marker: LibraryMarker | null,
+  p: string,
+): Promise<ConflictInfo> {
   const githubText = (await readAt(d.library.directory, fetched, p)) ?? '';
-  const entry = Object.entries(marker?.paths ?? {}).find(([, lp]) => p === lp || p.startsWith(`${lp}/`));
-  if (!entry) return { path: p, specId: '', specName: p, githubText, macText: '' };
+  const entry = Object.entries(marker?.paths ?? {}).find(
+    ([, lp]) => p === lp || p.startsWith(`${lp}/`),
+  );
+  if (!entry)
+    return { path: p, specId: '', specName: p, githubText, macText: '' };
   const [specId, lp] = entry;
-  const cur = (await d.vault.currentVersions()).find((c) => c.meta.id === specId);
+  const cur = (await d.vault.currentVersions()).find(
+    (c) => c.meta.id === specId,
+  );
   let macText = '';
   if (cur) {
     const sub = p === lp ? null : p.slice(lp.length + 1);
-    macText = sub === null || sub === 'SKILL.md' ? cur.content : (cur.files[sub] ?? '');
+    macText =
+      sub === null || sub === 'SKILL.md' ? cur.content : (cur.files[sub] ?? '');
   }
-  return { path: p, specId, specName: cur?.meta.name ?? lp.split('/').pop()!, githubText, macText };
+  return {
+    path: p,
+    specId,
+    specName: cur?.meta.name ?? lp.split('/').pop()!,
+    githubText,
+    macText,
+  };
 }
 
 /**
@@ -136,14 +190,34 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   } catch (e) {
     throw apiError(e);
   }
-  if (!info.private) return { kind: 'paused', reason: 'public', message: PUBLIC_MESSAGE, conflict: null, fetchedOid: null };
+  if (!info.private)
+    return {
+      kind: 'paused',
+      reason: 'public',
+      message: PUBLIC_MESSAGE,
+      conflict: null,
+      fetchedOid: null,
+    };
 
   const dir = library.directory;
-  const fetched = await withTimeout(fetchRemote(dir, g0.cloneUrl, d.token), d.timeoutMs);
+  const fetched = await withTimeout(
+    fetchRemote(dir, g0.cloneUrl, d.token),
+    d.timeoutMs,
+  );
   // A push that timed out or failed after sending may have landed: if so, it is our base.
   const a = d.attempt();
-  if (a && fetched && (fetched === a.remote || (await git.isDescendent({ fs, dir, oid: fetched, ancestor: a.remote, depth: -1 }).catch(() => false)))) {
-    await settings.updateGithub({ lastPushedRemoteOid: a.remote, lastPushedVaultOid: a.vault });
+  if (
+    a &&
+    fetched &&
+    (fetched === a.remote ||
+      (await git
+        .isDescendent({ fs, dir, oid: fetched, ancestor: a.remote, depth: -1 })
+        .catch(() => false)))
+  ) {
+    await settings.updateGithub({
+      lastPushedRemoteOid: a.remote,
+      lastPushedVaultOid: a.vault,
+    });
   }
   d.setAttempt(null);
   const g = settings.github as GithubSettings;
@@ -159,20 +233,45 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   // A symlink or submodule link from GitHub could point a later write outside the library: stop.
   const unsafe = fetched ? await unsafeEntryAt(dir, fetched) : null;
   if (unsafe !== null) {
-    return { kind: 'paused', reason: 'unsafe', message: unsafeMessage(unsafe), conflict: null, fetchedOid: fetched };
+    return {
+      kind: 'paused',
+      reason: 'unsafe',
+      message: unsafeMessage(unsafe),
+      conflict: null,
+      fetchedOid: fetched,
+    };
   }
   await library.resetTo(fetched);
   const fetchedMarker = fetched ? await library.readMarker() : null;
   if (fetchedMarker && fetchedMarker.macId !== settings.macId) {
-    return { kind: 'paused', reason: 'taken-over', message: TAKEN_OVER_MESSAGE, conflict: null, fetchedOid: fetched };
+    return {
+      kind: 'paused',
+      reason: 'taken-over',
+      message: TAKEN_OVER_MESSAGE,
+      conflict: null,
+      fetchedOid: fetched,
+    };
   }
   if (fetched !== null && fetched !== remoteBase) {
     // managedPaths holds each spec's path itself, so a skill folder's entry covers every file below it.
-    const managed = fetchedMarker ? library.managedPaths(fetchedMarker) : new Set(['README.md', LIBRARY_MARKER]);
+    const managed = fetchedMarker
+      ? library.managedPaths(fetchedMarker)
+      : new Set(['README.md', LIBRARY_MARKER]);
     const touched = await outsideTouched(dir, remoteBase, fetched, managed);
     if (touched.length > 0) {
-      const conflict = await conflictInfo(d, fetched, fetchedMarker, touched[0]);
-      return { kind: 'paused', reason: 'conflict', message: conflictMessage(conflict.specName), conflict, fetchedOid: fetched };
+      const conflict = await conflictInfo(
+        d,
+        fetched,
+        fetchedMarker,
+        touched[0],
+      );
+      return {
+        kind: 'paused',
+        reason: 'conflict',
+        message: conflictMessage(conflict.specName),
+        conflict,
+        fetchedOid: fetched,
+      };
     }
   }
 
@@ -181,12 +280,23 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
     const locked = d.locked();
     const marker: LibraryMarker = fetchedMarker
       ? structuredClone(fetchedMarker)
-      : { version: 1, macId: settings.macId, macName: d.macName, paths: {}, projectNames: {} };
+      : {
+          version: 1,
+          macId: settings.macId,
+          macName: d.macName,
+          paths: {},
+          projectNames: {},
+        };
     const head = await vault.headOid();
     for (const c of await changesUpTo(vault, vaultBase, head)) {
       if (!locked.has(c.meta.id)) await library.apply(c, marker);
     }
-    await library.reconcile(await vault.currentVersions(head), locked, marker, d.now());
+    await library.reconcile(
+      await vault.currentVersions(head),
+      locked,
+      marker,
+      d.now(),
+    );
     const libHead = await library.head();
     const clean = await freeOfLocked(dir, fetched, libHead, d.locked(), marker);
     if (!d.alive()) throw new CycleCancelledError('disconnected');
@@ -205,13 +315,17 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
       });
       return { kind: 'done' };
     }
-    if (tries >= 4) throw new Error('Spec locks kept changing while preparing the push');
+    if (tries >= 4)
+      throw new Error('Spec locks kept changing while preparing the push');
     await library.resetTo(fetched);
   }
 }
 
 /** spec id → its entry file on GitHub as of oid (a skill's SKILL.md, otherwise the file itself). */
-export async function entriesAt(dir: string, oid: string | null): Promise<Map<string, string>> {
+export async function entriesAt(
+  dir: string,
+  oid: string | null,
+): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (!oid) return out;
   try {

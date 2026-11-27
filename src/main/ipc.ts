@@ -1,7 +1,23 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
-import type { AddFolderResult, GithubState, SpecSummary, SyncStatus, UpdateInfo, VersionInfo } from '../shared/types';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  shell,
+  type IpcMainInvokeEvent,
+} from 'electron';
+import type {
+  AddFolderResult,
+  GithubState,
+  SpecSummary,
+  SyncStatus,
+  UpdateInfo,
+  VersionInfo,
+} from '../shared/types';
 import { installUrl } from './github/config';
 import type { GithubSync } from './github/githubSync';
 import type { Settings } from './settings';
@@ -33,20 +49,24 @@ const DEFAULT_CLOSED_FOLDERS = ['removed'];
 const OID_RE = /^[0-9a-f]{40}$/;
 
 function assertId(v: unknown): asserts v is string {
-  if (typeof v !== 'string' || !ID_RE.test(v)) throw new Error('Invalid spec id');
+  if (typeof v !== 'string' || !ID_RE.test(v))
+    throw new Error('Invalid spec id');
 }
 function assertOid(v: unknown): asserts v is string {
-  if (typeof v !== 'string' || !OID_RE.test(v)) throw new Error('Invalid version id');
+  if (typeof v !== 'string' || !OID_RE.test(v))
+    throw new Error('Invalid version id');
 }
 
 /** Opens url in the browser only when it is one of this project's GitHub release pages. */
 export async function openReleasePage(url: unknown): Promise<void> {
-  if (typeof url !== 'string' || !isReleaseUrl(url)) throw new Error('Not a Spec Vault release page');
+  if (typeof url !== 'string' || !isReleaseUrl(url))
+    throw new Error('Not a Spec Vault release page');
   await shell.openExternal(url);
 }
 
 function assertFolderKey(v: unknown): asserts v is string {
-  if (typeof v !== 'string' || v.length > 300 || !FOLDER_KEY_RE.test(v)) throw new Error('Invalid folder');
+  if (typeof v !== 'string' || v.length > 300 || !FOLDER_KEY_RE.test(v))
+    throw new Error('Invalid folder');
 }
 function assertBool(v: unknown): asserts v is boolean {
   if (typeof v !== 'boolean') throw new Error('Invalid value');
@@ -59,7 +79,10 @@ function broadcast(channel: string, ...args: unknown[]): void {
 }
 
 function handle(method: string, fn: (...args: unknown[]) => unknown): void {
-  ipcMain.handle(`spec-vault:${method}`, (_e: IpcMainInvokeEvent, ...args: unknown[]) => fn(...args));
+  ipcMain.handle(
+    `spec-vault:${method}`,
+    (_e: IpcMainInvokeEvent, ...args: unknown[]) => fn(...args),
+  );
 }
 
 /** Registers the `spec-vault:<method>` channels behind window.specVault. */
@@ -78,7 +101,12 @@ export function registerIpc(deps: IpcDeps): void {
     if (!githubSync) {
       const locked = new Set(settings.lockedSpecs);
       return toSummaries(specs, readState, {
-        statuses: new Map(specs.map((m) => [m.id, locked.has(m.id) ? ('local' as const) : ('none' as const)])),
+        statuses: new Map(
+          specs.map((m) => [
+            m.id,
+            locked.has(m.id) ? ('local' as const) : ('none' as const),
+          ]),
+        ),
         githubUrl: () => null,
       });
     }
@@ -118,7 +146,9 @@ export function registerIpc(deps: IpcDeps): void {
     if (!engine) return { added: false };
     const win = BrowserWindow.getFocusedWindow();
     const opts = { properties: ['openDirectory' as const] };
-    const res = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+    const res = win
+      ? await dialog.showOpenDialog(win, opts)
+      : await dialog.showOpenDialog(opts);
     const folder = res.filePaths[0];
     if (res.canceled || !folder) return { added: false };
     // Read it once now, so any macOS folder-access prompt appears while the user is here.
@@ -126,18 +156,29 @@ export function registerIpc(deps: IpcDeps): void {
     await readdir(folder).catch(() => undefined);
     try {
       await settings.addFolder(folder);
-      const found = await engine.addRoot({ path: folder, scope: 'project', userAdded: true });
+      const found = await engine.addRoot({
+        path: folder,
+        scope: 'project',
+        userAdded: true,
+      });
       return { added: true, path: folder, found };
     } catch (e) {
-      return { added: false, path: folder, error: e instanceof Error ? e.message : String(e) };
+      return {
+        added: false,
+        path: folder,
+        error: e instanceof Error ? e.message : String(e),
+      };
     }
   });
 
   function assertAddedFolder(v: unknown): asserts v is string {
-    if (typeof v !== 'string' || !settings.addedFolders.includes(v)) throw new Error('Not an added folder');
+    if (typeof v !== 'string' || !settings.addedFolders.includes(v))
+      throw new Error('Not an added folder');
   }
 
-  const confirmRemoveFolder = async (folder: string): Promise<{ removed: boolean }> => {
+  const confirmRemoveFolder = async (
+    folder: string,
+  ): Promise<{ removed: boolean }> => {
     if (!engine) return { removed: false };
     const win = BrowserWindow.getFocusedWindow();
     const opts = {
@@ -149,10 +190,17 @@ export function registerIpc(deps: IpcDeps): void {
       defaultId: 1,
       cancelId: 1,
     };
-    const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    const res = win
+      ? await dialog.showMessageBox(win, opts)
+      : await dialog.showMessageBox(opts);
     if (res.response !== 0) return { removed: false };
-    await settings.removeFolder(folder);
-    await engine.removeRoot(folder);
+    try {
+      await settings.removeFolder(folder);
+      await engine.removeRoot(folder);
+    } catch (e) {
+      broadcast('spec-vault:remove-failed', folder);
+      throw e;
+    }
     broadcast('spec-vault:specs-changed');
     return { removed: true };
   };
@@ -166,7 +214,10 @@ export function registerIpc(deps: IpcDeps): void {
     assertAddedFolder(folder);
     const win = BrowserWindow.getFocusedWindow();
     const menu = Menu.buildFromTemplate([
-      { label: 'Remove Folder…', click: () => void confirmRemoveFolder(folder).catch(() => undefined) },
+      {
+        label: 'Remove Folder…',
+        click: () => void confirmRemoveFolder(folder).catch(() => undefined),
+      },
     ]);
     if (win) menu.popup({ window: win });
     else menu.popup();
@@ -175,35 +226,61 @@ export function registerIpc(deps: IpcDeps): void {
   handle('getStatus', async (): Promise<SyncStatus> => {
     if (engine) return engine.status();
     const { vaultError } = await ready;
-    return { state: 'error', problems: vaultError ? [vaultError] : [], unreachable: [], lastSavedAt: null };
+    return {
+      state: 'error',
+      problems: vaultError ? [vaultError] : [],
+      unreachable: [],
+      addedFolders: [],
+      lastSavedAt: null,
+    };
   });
 
-  handle('getOpenAtLogin', (): boolean => app.getLoginItemSettings().openAtLogin);
+  handle(
+    'getOpenAtLogin',
+    (): boolean => app.getLoginItemSettings().openAtLogin,
+  );
 
   handle('setOpenAtLogin', (on): void => {
     if (typeof on !== 'boolean') throw new Error('Invalid value');
     app.setLoginItemSettings({ openAtLogin: on });
-    const item = Menu.getApplicationMenu()?.getMenuItemById(OPEN_AT_LOGIN_MENU_ID);
+    const item = Menu.getApplicationMenu()?.getMenuItemById(
+      OPEN_AT_LOGIN_MENU_ID,
+    );
     if (item) item.checked = on;
   });
 
-  handle('checkForUpdate', (): Promise<UpdateInfo> => checkForUpdate(app.getVersion()));
+  handle(
+    'checkForUpdate',
+    (): Promise<UpdateInfo> => checkForUpdate(app.getVersion()),
+  );
 
   handle('openReleasePage', (url) => openReleasePage(url));
 
-  handle('getGithubState', (): GithubState =>
-    githubSync ? githubSync.state() : { kind: 'disconnected', deviceSignIn: false });
+  handle(
+    'getGithubState',
+    (): GithubState =>
+      githubSync
+        ? githubSync.state()
+        : { kind: 'disconnected', deviceSignIn: false },
+  );
   handle('beginDeviceSignIn', () => needSync().beginDeviceSignIn());
   handle('useToken', (token, repoUrl) => {
-    if (typeof token !== 'string' || token.length === 0 || token.length > 255 || /\s/.test(token)) {
+    if (
+      typeof token !== 'string' ||
+      token.length === 0 ||
+      token.length > 255 ||
+      /\s/.test(token)
+    ) {
       throw new Error('That token does not look right');
     }
-    if (typeof repoUrl !== 'string' || repoUrl.length > 500) throw new Error('Invalid repository link');
+    if (typeof repoUrl !== 'string' || repoUrl.length > 500)
+      throw new Error('Invalid repository link');
     return needSync().useToken(token, repoUrl);
   });
   handle('installDone', () => needSync().installDone());
   handle('chooseRepo', (fullName) => {
-    if (typeof fullName !== 'string' || fullName.length > 300) throw new Error('Invalid repository');
+    if (typeof fullName !== 'string' || fullName.length > 300)
+      throw new Error('Invalid repository');
     return needSync().chooseRepo(fullName);
   });
   handle('confirmTakeover', () => needSync().confirmTakeover());
@@ -222,7 +299,10 @@ export function registerIpc(deps: IpcDeps): void {
     }
   });
 
-  handle('getClosedFolders', (): string[] => settings.closedFolders ?? [...DEFAULT_CLOSED_FOLDERS]);
+  handle(
+    'getClosedFolders',
+    (): string[] => settings.closedFolders ?? [...DEFAULT_CLOSED_FOLDERS],
+  );
   handle('setFolderOpen', async (key, open): Promise<void> => {
     assertFolderKey(key);
     assertBool(open);
@@ -230,17 +310,20 @@ export function registerIpc(deps: IpcDeps): void {
   });
   handle('getSidebarWidth', (): number => settings.sidebarWidth);
   handle('setSidebarWidth', async (px): Promise<void> => {
-    if (typeof px !== 'number' || !Number.isFinite(px)) throw new Error('Invalid width');
+    if (typeof px !== 'number' || !Number.isFinite(px))
+      throw new Error('Invalid width');
     await settings.setSidebarWidth(px);
   });
 
   handle('openOnGitHub', async (id): Promise<void> => {
     assertId(id);
     const htmlUrl = settings.github?.htmlUrl;
-    if (!vault || !githubSync || !htmlUrl) throw new Error('Not connected to GitHub');
+    if (!vault || !githubSync || !htmlUrl)
+      throw new Error('Not connected to GitHub');
     const spec = (await vault.listSpecs()).find((s) => s.id === id);
     const url = spec ? githubSync.githubUrlFor(spec) : null;
-    if (!url || !url.startsWith(`${htmlUrl}/blob/main/`)) throw new Error('Not a page in the connected repository');
+    if (!url || !url.startsWith(`${htmlUrl}/blob/main/`))
+      throw new Error('Not a page in the connected repository');
     await shell.openExternal(url);
   });
 
@@ -252,14 +335,20 @@ export function registerIpc(deps: IpcDeps): void {
     };
     // The connected repo's page, only while one is connected and only on github.com.
     const repoUrl = settings.github?.htmlUrl;
-    if (repoUrl && /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(repoUrl)) pages.repo = repoUrl;
-    const url = typeof kind === 'string' && Object.hasOwn(pages, kind) ? pages[kind] : undefined;
+    if (repoUrl && /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+$/.test(repoUrl))
+      pages.repo = repoUrl;
+    const url =
+      typeof kind === 'string' && Object.hasOwn(pages, kind)
+        ? pages[kind]
+        : undefined;
     if (!url) throw new Error('Not an allowed page');
     await shell.openExternal(url);
   });
 
   githubSync?.on('statuses', () => broadcast('spec-vault:specs-changed'));
-  githubSync?.on('state', (s: GithubState) => broadcast('spec-vault:github-state', s));
+  githubSync?.on('state', (s: GithubState) =>
+    broadcast('spec-vault:github-state', s),
+  );
   engine?.on('specs-changed', () => broadcast('spec-vault:specs-changed'));
   engine?.on('status', (s: SyncStatus) => broadcast('spec-vault:status', s));
 }

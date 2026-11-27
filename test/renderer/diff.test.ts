@@ -27,7 +27,10 @@ describe('diffLines', () => {
   it('keeps a shared prefix and suffix as same lines', () => {
     const head = Array.from({ length: 50 }, (_, i) => `h${i}`);
     const tail = Array.from({ length: 50 }, (_, i) => `t${i}`);
-    const out = diffLines([...head, 'old', ...tail].join('\n'), [...head, 'new', ...tail].join('\n'));
+    const out = diffLines(
+      [...head, 'old', ...tail].join('\n'),
+      [...head, 'new', ...tail].join('\n'),
+    );
     expect(out).toHaveLength(102);
     expect(out.slice(0, 50).every((l) => l.kind === 'same')).toBe(true);
     expect(out.slice(50, 52)).toEqual([
@@ -48,7 +51,9 @@ describe('diffLines', () => {
     expect(out).toHaveLength(2 * n + 2);
     expect(out[0]).toEqual({ kind: 'same', text: 'top' });
     expect(out.slice(1, n + 1).every((l) => l.kind === 'del')).toBe(true);
-    expect(out.slice(n + 1, 2 * n + 1).every((l) => l.kind === 'add')).toBe(true);
+    expect(out.slice(n + 1, 2 * n + 1).every((l) => l.kind === 'add')).toBe(
+      true,
+    );
     expect(out[2 * n + 1]).toEqual({ kind: 'same', text: 'end' });
   });
 });

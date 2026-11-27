@@ -13,7 +13,16 @@ interface Props {
 
 type Tone = 'ok' | 'wait' | 'error' | 'idle';
 
-const SVG = { 'aria-hidden': true, width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.6, strokeLinecap: 'round' } as const;
+const SVG = {
+  'aria-hidden': true,
+  width: 16,
+  height: 16,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2.6,
+  strokeLinecap: 'round',
+} as const;
 
 function ToneIcon({ tone }: { tone: Tone }) {
   if (tone === 'ok')
@@ -37,15 +46,30 @@ function ToneIcon({ tone }: { tone: Tone }) {
   return null;
 }
 
-const seconds = (iso: string, now: number) => Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
+const seconds = (iso: string, now: number) =>
+  Math.max(0, Math.ceil((Date.parse(iso) - now) / 1000));
 
 /** The error's own message, with any "Retrying in Ns." kept counting down live. */
-function liveMessage(message: string, retryAt: string | null, now: number): string {
+function liveMessage(
+  message: string,
+  retryAt: string | null,
+  now: number,
+): string {
   if (!retryAt) return message;
-  return message.replace(/Retrying in \d+s\./, `Retrying in ${seconds(retryAt, now)}s.`);
+  return message.replace(
+    /Retrying in \d+s\./,
+    `Retrying in ${seconds(retryAt, now)}s.`,
+  );
 }
 
-const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
+const CONNECTED = new Set<GithubState['kind']>([
+  'uploading',
+  'idle',
+  'waiting',
+  'pushing',
+  'error',
+  'paused',
+]);
 
 export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   const ticking = state?.kind === 'error' && state.retryAt !== null;
@@ -68,10 +92,18 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
           <strong>Backed up to GitHub</strong>
           <ToneIcon tone="ok" />
         </span>
-        {state.lastPushAt && <span className="sync-sub">{relativeTime(state.lastPushAt, new Date(now))}</span>}
+        {state.lastPushAt && (
+          <span className="sync-sub">
+            {relativeTime(state.lastPushAt, new Date(now))}
+          </span>
+        )}
         {onSettings && (
           <span className="footer-actions">
-            <button type="button" className="footer-link footer-settings" onClick={onSettings}>
+            <button
+              type="button"
+              className="footer-link footer-settings"
+              onClick={onSettings}
+            >
               GitHub settings
             </button>
           </span>
@@ -81,7 +113,11 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   }
 
   // Routine syncing is calm: no spinner, counts or countdown while changes wait or push.
-  if (state.kind === 'waiting' || state.kind === 'pushing' || state.kind === 'uploading') {
+  if (
+    state.kind === 'waiting' ||
+    state.kind === 'pushing' ||
+    state.kind === 'uploading'
+  ) {
     return (
       <div className="sync-footer centered">
         <span className="sync-line">
@@ -89,7 +125,11 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
         </span>
         {onSettings && (
           <span className="footer-actions">
-            <button type="button" className="footer-link footer-settings" onClick={onSettings}>
+            <button
+              type="button"
+              className="footer-link footer-settings"
+              onClick={onSettings}
+            >
               GitHub settings
             </button>
           </span>
@@ -122,7 +162,9 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
       break;
     case 'error':
       tone = 'error';
-      title = state.signInAgain ? 'Sign in to GitHub again' : liveMessage(state.message, state.retryAt, now);
+      title = state.signInAgain
+        ? 'Sign in to GitHub again'
+        : liveMessage(state.message, state.retryAt, now);
       sub = state.repo;
       if (state.signInAgain) button = connectButton('Sign in again');
       break;
@@ -140,7 +182,9 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   }
 
   return (
-    <div className={`sync-footer tone-${tone}${state.kind === 'disconnected' ? ' centered' : ''}`}>
+    <div
+      className={`sync-footer tone-${tone}${state.kind === 'disconnected' ? ' centered' : ''}`}
+    >
       <span className="sync-line">
         <ToneIcon tone={tone} />
         <span>
@@ -157,7 +201,11 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
         <span className="footer-actions">
           {button}
           {onSettings && CONNECTED.has(state.kind) && (
-            <button type="button" className="footer-link footer-settings" onClick={onSettings}>
+            <button
+              type="button"
+              className="footer-link footer-settings"
+              onClick={onSettings}
+            >
               GitHub settings
             </button>
           )}

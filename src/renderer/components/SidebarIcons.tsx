@@ -18,7 +18,15 @@ export function Chevron({ open, size }: { open: boolean; size: number }) {
   );
 }
 
-export function FolderIcon({ size, stroke, fill }: { size: number; stroke: string; fill?: string }) {
+export function FolderIcon({
+  size,
+  stroke,
+  fill,
+}: {
+  size: number;
+  stroke: string;
+  fill?: string;
+}) {
   return (
     <svg
       aria-hidden="true"
@@ -37,7 +45,13 @@ export function FolderIcon({ size, stroke, fill }: { size: number; stroke: strin
 }
 
 /** The upload arrow used for "Back up now" controls and the Needs backing up group. */
-export function UploadIcon({ size, strokeWidth }: { size: number; strokeWidth: number }) {
+export function UploadIcon({
+  size,
+  strokeWidth,
+}: {
+  size: number;
+  strokeWidth: number;
+}) {
   return (
     <svg
       aria-hidden="true"

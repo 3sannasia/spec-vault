@@ -3,10 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import git from 'isomorphic-git';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adopt, checkRepo, REFUSAL_COPY } from '../../src/main/github/connector';
+import {
+  adopt,
+  checkRepo,
+  REFUSAL_COPY,
+} from '../../src/main/github/connector';
 import type { RepoInfo } from '../../src/main/github/account';
 import { fetchRemote, pushRemote } from '../../src/main/github/remote';
-import { Library, LIBRARY_MARKER, type LibraryMarker } from '../../src/main/library/library';
+import {
+  Library,
+  LIBRARY_MARKER,
+  type LibraryMarker,
+} from '../../src/main/library/library';
 import { Settings } from '../../src/main/settings';
 import { startGitServer, type GitServer } from '../helpers/gitServer';
 import { makeTmpDir, writeAt } from '../helpers/tmp';
@@ -23,9 +31,17 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-async function remote(files: Record<string, string> | null, extraCommits = 0): Promise<RepoInfo> {
+async function remote(
+  files: Record<string, string> | null,
+  extraCommits = 0,
+): Promise<RepoInfo> {
   const name = `r${n++}.git`;
-  await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+  await git.init({
+    fs,
+    dir: path.join(root, name),
+    bare: true,
+    defaultBranch: 'main',
+  });
   if (files) {
     const dir = await makeTmpDir();
     await git.init({ fs, dir, defaultBranch: 'main' });
@@ -38,15 +54,28 @@ async function remote(files: Record<string, string> | null, extraCommits = 0): P
     }
     await pushRemote(dir, server.urlFor(name), TOKEN);
   }
-  return { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
+  return {
+    fullName: `me/${name}`,
+    private: true,
+    cloneUrl: server.urlFor(name),
+    htmlUrl: `https://github.com/me/${name}`,
+  };
 }
 
 const marker = (macId: string): string =>
-  JSON.stringify({ version: 1, macId, macName: 'Old Mac', paths: { a: 'x/a.md', b: 'x/b.md' }, projectNames: {} });
+  JSON.stringify({
+    version: 1,
+    macId,
+    macName: 'Old Mac',
+    paths: { a: 'x/a.md', b: 'x/b.md' },
+    projectNames: {},
+  });
 
 async function deps() {
   const dir = await makeTmpDir();
-  const library = await Library.open(path.join(dir, 'lib'), { userRootPath: '/u' });
+  const library = await Library.open(path.join(dir, 'lib'), {
+    userRootPath: '/u',
+  });
   const settings = await Settings.load(path.join(dir, 'settings.json'));
   return { library, settings, token: TOKEN, auth: 'token' as const };
 }
@@ -60,12 +89,18 @@ describe('connector', () => {
   it('[CONN-10] public repo is refused', async () => {
     const d = await deps();
     const repo = { ...(await remote(null)), private: false };
-    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'public' });
+    expect(await checkRepo(repo, d)).toEqual({
+      kind: 'refused',
+      reason: 'public',
+    });
   });
 
   it('[CONN-09] repo with foreign files is refused', async () => {
     const d = await deps();
-    expect(await checkRepo(await remote({ 'README.md': 'hi' }), d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+    expect(await checkRepo(await remote({ 'README.md': 'hi' }), d)).toEqual({
+      kind: 'refused',
+      reason: 'not-a-library',
+    });
   });
 
   it('[CONN-09][CONN-10] refusal copy is exact', () => {
@@ -81,8 +116,13 @@ describe('connector', () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
     await d.settings.setGithub({
-      repo: repo.fullName, cloneUrl: repo.cloneUrl, htmlUrl: repo.htmlUrl, auth: 'token',
-      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: null, lastPushAt: 'T1',
+      repo: repo.fullName,
+      cloneUrl: repo.cloneUrl,
+      htmlUrl: repo.htmlUrl,
+      auth: 'token',
+      lastPushedVaultOid: 'vault1',
+      lastPushedRemoteOid: null,
+      lastPushAt: 'T1',
     });
     const check = await checkRepo(repo, d);
     expect(check).toEqual({ kind: 'resume' });
@@ -95,14 +135,22 @@ describe('connector', () => {
 
   it('resume keeps the saved remote oid when the remote head descends from it', async () => {
     const d = await deps();
-    const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) }, 1);
+    const repo = await remote(
+      { [LIBRARY_MARKER]: marker(d.settings.macId) },
+      1,
+    );
     const probe = await makeTmpDir();
     await git.init({ fs, dir: probe, defaultBranch: 'main' });
     const head = (await fetchRemote(probe, repo.cloneUrl, TOKEN))!;
     const older = (await git.log({ fs, dir: probe, ref: head }))[1].oid;
     await d.settings.setGithub({
-      repo: repo.fullName, cloneUrl: repo.cloneUrl, htmlUrl: repo.htmlUrl, auth: 'token',
-      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: older, lastPushAt: 'T1',
+      repo: repo.fullName,
+      cloneUrl: repo.cloneUrl,
+      htmlUrl: repo.htmlUrl,
+      auth: 'token',
+      lastPushedVaultOid: 'vault1',
+      lastPushedRemoteOid: older,
+      lastPushAt: 'T1',
     });
     const check = await checkRepo(repo, d);
     await adopt(repo, check, d);
@@ -114,8 +162,13 @@ describe('connector', () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
     await d.settings.setGithub({
-      repo: repo.fullName, cloneUrl: repo.cloneUrl, htmlUrl: repo.htmlUrl, auth: 'token',
-      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: 'a'.repeat(40), lastPushAt: 'T1',
+      repo: repo.fullName,
+      cloneUrl: repo.cloneUrl,
+      htmlUrl: repo.htmlUrl,
+      auth: 'token',
+      lastPushedVaultOid: 'vault1',
+      lastPushedRemoteOid: 'a'.repeat(40),
+      lastPushAt: 'T1',
     });
     const check = await checkRepo(repo, d);
     await adopt(repo, check, d);
@@ -126,8 +179,13 @@ describe('connector', () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
     await d.settings.setGithub({
-      repo: 'me/other.git', cloneUrl: 'x', htmlUrl: 'y', auth: 'app',
-      lastPushedVaultOid: 'vault1', lastPushedRemoteOid: 'r1', lastPushAt: 'T1',
+      repo: 'me/other.git',
+      cloneUrl: 'x',
+      htmlUrl: 'y',
+      auth: 'app',
+      lastPushedVaultOid: 'vault1',
+      lastPushedRemoteOid: 'r1',
+      lastPushAt: 'T1',
     });
     const check = await checkRepo(repo, d);
     expect(check).toEqual({ kind: 'resume' });
@@ -144,40 +202,82 @@ describe('connector', () => {
     const d = await deps();
     const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') }, 2);
     const check = await checkRepo(repo, d);
-    expect(check).toMatchObject({ kind: 'takeover', macName: 'Old Mac', specCount: 2, versionCount: 3 });
+    expect(check).toMatchObject({
+      kind: 'takeover',
+      macName: 'Old Mac',
+      specCount: 2,
+      versionCount: 3,
+    });
     // lastPushAt is the fetched head commit's committer time
-    const head = await git.readCommit({ fs, dir: d.library.directory, oid: (await d.library.head())! });
-    expect(check.kind === 'takeover' && check.lastPushAt).toBe(new Date(head.commit.committer.timestamp * 1000).toISOString());
+    const head = await git.readCommit({
+      fs,
+      dir: d.library.directory,
+      oid: (await d.library.head())!,
+    });
+    expect(check.kind === 'takeover' && check.lastPushAt).toBe(
+      new Date(head.commit.committer.timestamp * 1000).toISOString(),
+    );
   });
 
   it('takeover writes the given Mac name into the marker', async () => {
     const d = { ...(await deps()), macName: 'Studio Mac' };
     const repo = await remote({ [LIBRARY_MARKER]: marker('other-mac') });
     await adopt(repo, await checkRepo(repo, d), d);
-    expect(((await d.library.readMarker()) as LibraryMarker).macName).toBe('Studio Mac');
+    expect(((await d.library.readMarker()) as LibraryMarker).macName).toBe(
+      'Studio Mac',
+    );
   });
 
   it('[CONN-09] a non-empty repo without a main branch is refused, not treated as empty', async () => {
     const d = await deps();
     const name = `r${n++}.git`;
-    await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+    await git.init({
+      fs,
+      dir: path.join(root, name),
+      bare: true,
+      defaultBranch: 'main',
+    });
     const src = await makeTmpDir();
     await git.init({ fs, dir: src, defaultBranch: 'master' });
     await writeAt(src, 'a.md', 'a');
     await git.add({ fs, dir: src, filepath: 'a.md' });
     await git.commit({ fs, dir: src, message: 'c', author: AUTHOR });
-    await git.push({ fs, http: (await import('isomorphic-git/http/node')).default, dir: src, url: server.urlFor(name), ref: 'master', remoteRef: 'master' });
-    const repo = { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
-    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+    await git.push({
+      fs,
+      http: (await import('isomorphic-git/http/node')).default,
+      dir: src,
+      url: server.urlFor(name),
+      ref: 'master',
+      remoteRef: 'master',
+    });
+    const repo = {
+      fullName: `me/${name}`,
+      private: true,
+      cloneUrl: server.urlFor(name),
+      htmlUrl: `https://github.com/me/${name}`,
+    };
+    expect(await checkRepo(repo, d)).toEqual({
+      kind: 'refused',
+      reason: 'not-a-library',
+    });
   });
 
   it('[CONN-09] a repo holding a submodule link is refused and nothing is checked out', async () => {
     const d = await deps();
     const name = `r${n++}.git`;
-    await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+    await git.init({
+      fs,
+      dir: path.join(root, name),
+      bare: true,
+      defaultBranch: 'main',
+    });
     const src = await makeTmpDir();
     await git.init({ fs, dir: src, defaultBranch: 'main' });
-    const blob = await git.writeBlob({ fs, dir: src, blob: new TextEncoder().encode(marker('other-mac')) });
+    const blob = await git.writeBlob({
+      fs,
+      dir: src,
+      blob: new TextEncoder().encode(marker('other-mac')),
+    });
     const tree = await git.writeTree({
       fs,
       dir: src,
@@ -187,18 +287,47 @@ describe('connector', () => {
       ],
     });
     const when = { ...AUTHOR, timestamp: 1_700_000_000, timezoneOffset: 0 };
-    const oid = await git.writeCommit({ fs, dir: src, commit: { message: 'c\n', tree, parent: [], author: when, committer: when } });
-    await git.writeRef({ fs, dir: src, ref: 'refs/heads/main', value: oid, force: true });
+    const oid = await git.writeCommit({
+      fs,
+      dir: src,
+      commit: {
+        message: 'c\n',
+        tree,
+        parent: [],
+        author: when,
+        committer: when,
+      },
+    });
+    await git.writeRef({
+      fs,
+      dir: src,
+      ref: 'refs/heads/main',
+      value: oid,
+      force: true,
+    });
     await pushRemote(src, server.urlFor(name), TOKEN);
-    const repo = { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
-    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+    const repo = {
+      fullName: `me/${name}`,
+      private: true,
+      cloneUrl: server.urlFor(name),
+      htmlUrl: `https://github.com/me/${name}`,
+    };
+    expect(await checkRepo(repo, d)).toEqual({
+      kind: 'refused',
+      reason: 'not-a-library',
+    });
     expect(fs.readdirSync(d.library.directory)).toEqual(['.git']);
   });
 
   it('[CONN-09] a repo holding a symlink is refused and nothing is checked out', async () => {
     const d = await deps();
     const name = `r${n++}.git`;
-    await git.init({ fs, dir: path.join(root, name), bare: true, defaultBranch: 'main' });
+    await git.init({
+      fs,
+      dir: path.join(root, name),
+      bare: true,
+      defaultBranch: 'main',
+    });
     const src = await makeTmpDir();
     await git.init({ fs, dir: src, defaultBranch: 'main' });
     await writeAt(src, LIBRARY_MARKER, marker('other-mac'));
@@ -207,8 +336,16 @@ describe('connector', () => {
     await git.add({ fs, dir: src, filepath: 'devin' });
     await git.commit({ fs, dir: src, message: 'c', author: AUTHOR });
     await pushRemote(src, server.urlFor(name), TOKEN);
-    const repo = { fullName: `me/${name}`, private: true, cloneUrl: server.urlFor(name), htmlUrl: `https://github.com/me/${name}` };
-    expect(await checkRepo(repo, d)).toEqual({ kind: 'refused', reason: 'not-a-library' });
+    const repo = {
+      fullName: `me/${name}`,
+      private: true,
+      cloneUrl: server.urlFor(name),
+      htmlUrl: `https://github.com/me/${name}`,
+    };
+    expect(await checkRepo(repo, d)).toEqual({
+      kind: 'refused',
+      reason: 'not-a-library',
+    });
     expect(fs.readdirSync(d.library.directory)).toEqual(['.git']);
   });
 
@@ -244,14 +381,24 @@ describe('connector', () => {
     const dir = await makeTmpDir();
     const own = await startGitServer(dir);
     const name = 'x.git';
-    await git.init({ fs, dir: path.join(dir, name), bare: true, defaultBranch: 'main' });
+    await git.init({
+      fs,
+      dir: path.join(dir, name),
+      bare: true,
+      defaultBranch: 'main',
+    });
     const src = await makeTmpDir();
     await git.init({ fs, dir: src, defaultBranch: 'main' });
     await writeAt(src, LIBRARY_MARKER, marker('other-mac'));
     await git.add({ fs, dir: src, filepath: LIBRARY_MARKER });
     await git.commit({ fs, dir: src, message: 'c', author: AUTHOR });
     await pushRemote(src, own.urlFor(name), TOKEN);
-    const repo: RepoInfo = { fullName: 'me/x', private: true, cloneUrl: own.urlFor(name), htmlUrl: 'https://github.com/me/x' };
+    const repo: RepoInfo = {
+      fullName: 'me/x',
+      private: true,
+      cloneUrl: own.urlFor(name),
+      htmlUrl: 'https://github.com/me/x',
+    };
     const check = await checkRepo(repo, d);
     expect(check.kind).toBe('takeover');
     await own.close();
@@ -265,6 +412,12 @@ describe('connector', () => {
     await adopt(repo, { kind: 'refused', reason: 'public' }, d);
     expect(d.settings.github).toBeNull();
     await adopt(repo, { kind: 'empty' }, d);
-    expect(d.settings.github).toMatchObject({ repo: repo.fullName, auth: 'token', lastPushedVaultOid: null, lastPushedRemoteOid: null, lastPushAt: null });
+    expect(d.settings.github).toMatchObject({
+      repo: repo.fullName,
+      auth: 'token',
+      lastPushedVaultOid: null,
+      lastPushedRemoteOid: null,
+      lastPushAt: null,
+    });
   });
 });

@@ -5,7 +5,8 @@ export const MAX_WIDTH = 420;
 export const DEFAULT_WIDTH = 260;
 const STEP = 16;
 
-export const clampWidth = (w: number) => Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(w)));
+export const clampWidth = (w: number) =>
+  Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(w)));
 
 interface Props {
   width: number;
@@ -57,7 +58,9 @@ export function SidebarResizer({ width, onChange, onCommit }: Props) {
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
-        const next = clampWidth(width + (e.key === 'ArrowRight' ? STEP : -STEP));
+        const next = clampWidth(
+          width + (e.key === 'ArrowRight' ? STEP : -STEP),
+        );
         onChange(next);
         onCommit(next);
       }}

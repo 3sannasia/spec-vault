@@ -1,12 +1,13 @@
-// The v2 spec's scenarios are the acceptance checklist: every one needs a test that names its ID,
+// The specs' scenarios are the acceptance checklist: every one needs a test that names its ID,
 // for example it('[LOCK-03] unlocking while disconnected …'). Scenarios marked "(checked by hand)"
 // are checked by running the app before each pull request instead.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '..');
-const SPEC = join(ROOT, 'docs/superpowers/specs/2026-11-25-spec-vault-v2-design.md');
+const SPEC_DIR = join(ROOT, 'docs/superpowers/specs');
+const LAYOUT_DIR = join(ROOT, 'test/layout');
 const ID = /^- \*\*([A-Z]+-\d{2})\b/;
 
 interface Scenario {
@@ -14,13 +15,23 @@ interface Scenario {
   byHand: boolean;
 }
 
+function specFiles(): string[] {
+  return readdirSync(SPEC_DIR)
+    .filter((name) => name.endsWith('-design.md'))
+    .map((name) => join(SPEC_DIR, name));
+}
+
 function scenarios(): Scenario[] {
-  return readFileSync(SPEC, 'utf8')
-    .split('\n')
-    .flatMap((line) => {
-      const m = ID.exec(line);
-      return m ? [{ id: m[1], byHand: line.includes('(checked by hand') }] : [];
-    });
+  return specFiles().flatMap((file) =>
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .flatMap((line) => {
+        const m = ID.exec(line);
+        return m
+          ? [{ id: m[1], byHand: line.includes('(checked by hand') }]
+          : [];
+      }),
+  );
 }
 
 function testFiles(dir: string): string[] {
@@ -31,18 +42,28 @@ function testFiles(dir: string): string[] {
   });
 }
 
-/** Every [ID] named in a test file, with the files that name it. */
+/** The layout checks under test/layout/. The directory may not exist yet. */
+function layoutFiles(): string[] {
+  if (!existsSync(LAYOUT_DIR)) return [];
+  return readdirSync(LAYOUT_DIR)
+    .filter((name) => name.endsWith('.layout.mjs'))
+    .map((name) => join(LAYOUT_DIR, name));
+}
+
+/** Every [ID] named in a test or layout check, with the files that name it. */
 function referenced(): Map<string, string[]> {
   const refs = new Map<string, string[]>();
-  for (const file of testFiles(join(ROOT, 'test'))) {
-    for (const m of readFileSync(file, 'utf8').matchAll(/\[([A-Z]+-\d{2})\]/g)) {
+  for (const file of [...testFiles(join(ROOT, 'test')), ...layoutFiles()]) {
+    for (const m of readFileSync(file, 'utf8').matchAll(
+      /\[([A-Z]+-\d{2})\]/g,
+    )) {
       refs.set(m[1], [...(refs.get(m[1]) ?? []), file]);
     }
   }
   return refs;
 }
 
-describe('v2 spec scenarios', () => {
+describe('spec scenarios', () => {
   it('the spec lists scenarios, each ID once', () => {
     const ids = scenarios().map((s) => s.id);
     expect(ids.length).toBeGreaterThan(0);

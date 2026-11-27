@@ -1,6 +1,13 @@
 import os from 'node:os';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, Menu, safeStorage, type MessageBoxOptions } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  safeStorage,
+  type MessageBoxOptions,
+} from 'electron';
 import type { Root } from '../shared/types';
 import { GithubSync } from './github/githubSync';
 import { TokenStore } from './github/tokenStore';
@@ -11,6 +18,7 @@ import { userRoot } from './sources/toolPaths';
 import { ReadState } from './state/readState';
 import { SyncEngine } from './sync/syncEngine';
 import { checkForUpdate } from './update';
+import { applyUserDataOverride } from './userDataOverride';
 import { Vault, VaultConflictError } from './vault/vault';
 
 const VAULT_CONFLICT_MESSAGE =
@@ -53,7 +61,9 @@ function createWindow(): BrowserWindow {
     void win.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
     win.webContents.openDevTools();
   } else {
-    void win.loadFile(path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`));
+    void win.loadFile(
+      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
+    );
   }
   return win;
 }
@@ -62,25 +72,41 @@ function createWindow(): BrowserWindow {
 function tokenStore(userData: string): TokenStore {
   return new TokenStore(path.join(userData, 'github-token.bin'), {
     encrypt: async (s) => {
-      if (typeof safeStorage.encryptStringAsync !== 'function') throw new Error('safeStorage.encryptStringAsync is unavailable');
+      if (typeof safeStorage.encryptStringAsync !== 'function')
+        throw new Error('safeStorage.encryptStringAsync is unavailable');
       return safeStorage.encryptStringAsync(s);
     },
     decrypt: async (b) => {
-      if (typeof safeStorage.decryptStringAsync !== 'function') throw new Error('safeStorage.decryptStringAsync is unavailable');
+      if (typeof safeStorage.decryptStringAsync !== 'function')
+        throw new Error('safeStorage.decryptStringAsync is unavailable');
       return (await safeStorage.decryptStringAsync(b)).result;
     },
   });
 }
 
 /** GitHub backup of the vault; a failure to set it up leaves the app working without it. */
-async function startGithubSync(vault: Vault, settings: Settings, userData: string): Promise<GithubSync | null> {
+async function startGithubSync(
+  vault: Vault,
+  settings: Settings,
+  userData: string,
+): Promise<GithubSync | null> {
   try {
-    const library = await Library.open(path.join(userData, 'library'), { userRootPath: userRoot().path });
-    const sync = new GithubSync({ vault, settings, library, tokens: tokenStore(userData) });
+    const library = await Library.open(path.join(userData, 'library'), {
+      userRootPath: userRoot().path,
+    });
+    const sync = new GithubSync({
+      vault,
+      settings,
+      library,
+      tokens: tokenStore(userData),
+    });
     await sync.start();
     return sync;
   } catch (e) {
-    console.error('GitHub sync could not start:', e instanceof Error ? e.message : String(e));
+    console.error(
+      'GitHub sync could not start:',
+      e instanceof Error ? e.message : String(e),
+    );
     return null;
   }
 }
@@ -105,15 +131,23 @@ async function onCheckForUpdates(): Promise<void> {
           cancelId: 1,
         }
       : info.state === 'current'
-        ? { type: 'info', message: "You're up to date.", detail: `Spec Vault ${current} is the latest version.`, buttons: ['OK'] }
+        ? {
+            type: 'info',
+            message: "You're up to date.",
+            detail: `Spec Vault ${current} is the latest version.`,
+            buttons: ['OK'],
+          }
         : {
             type: 'warning',
             message: "Couldn't check for updates.",
             detail: 'Check your internet connection and try again later.',
             buttons: ['OK'],
           };
-  const { response } = mainWindow ? await dialog.showMessageBox(mainWindow, opts) : await dialog.showMessageBox(opts);
-  if (info.state === 'available' && response === 0) await openReleasePage(info.url).catch(() => undefined);
+  const { response } = mainWindow
+    ? await dialog.showMessageBox(mainWindow, opts)
+    : await dialog.showMessageBox(opts);
+  if (info.state === 'available' && response === 0)
+    await openReleasePage(info.url).catch(() => undefined);
 }
 
 function buildMenu(): void {
@@ -129,7 +163,8 @@ function buildMenu(): void {
           label: 'Open at Login',
           type: 'checkbox',
           checked: app.getLoginItemSettings().openAtLogin,
-          click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+          click: (item) =>
+            app.setLoginItemSettings({ openAtLogin: item.checked }),
         },
         { type: 'separator' },
         { role: 'services' },
@@ -151,9 +186,12 @@ function buildMenu(): void {
 async function boot(): Promise<void> {
   const userData = app.getPath('userData');
   const settings = await Settings.load(path.join(userData, 'settings.json'));
-  const readState = await ReadState.load(path.join(userData, 'read-state.json'));
+  const readState = await ReadState.load(
+    path.join(userData, 'read-state.json'),
+  );
 
-  const vaultDir = process.env.SPEC_VAULT_DIR ?? path.join(os.homedir(), 'SpecVault');
+  const vaultDir =
+    process.env.SPEC_VAULT_DIR ?? path.join(os.homedir(), 'SpecVault');
   let vault: Vault | null = null;
   let vaultError: string | null = null;
   try {
@@ -169,7 +207,9 @@ async function boot(): Promise<void> {
   if (vault) {
     const roots: Root[] = [
       userRoot(),
-      ...settings.addedFolders.map((p): Root => ({ path: p, scope: 'project', userAdded: true })),
+      ...settings.addedFolders.map(
+        (p): Root => ({ path: p, scope: 'project', userAdded: true }),
+      ),
     ];
     // Exactly one engine per opened vault.
     engine = new SyncEngine({ vault, readState, roots });
@@ -197,6 +237,10 @@ function setDevDockIcon(): void {
   app.dock?.setIcon(path.join(app.getAppPath(), 'assets/icon/icon.png'));
 }
 
+// First, so a test copy (SPEC_VAULT_USER_DATA) gets its own settings folder and its own
+// single-instance lock, and nothing below reads the default userData path.
+applyUserDataOverride(app, process.env);
+
 if (!app.requestSingleInstanceLock()) {
   // Another Spec Vault is running (and syncing the same vault); let it handle things.
   app.quit();
@@ -212,7 +256,10 @@ if (!app.requestSingleInstanceLock()) {
       return boot();
     })
     .catch((e: unknown) => {
-      dialog.showErrorBox("Spec Vault couldn't start", e instanceof Error ? e.message : String(e));
+      dialog.showErrorBox(
+        "Spec Vault couldn't start",
+        e instanceof Error ? e.message : String(e),
+      );
       app.exit(1);
     });
 

@@ -71,6 +71,8 @@ export interface SyncStatus {
   problems: string[];
   /** added folders that can't be reached right now; the banner offers to remove each */
   unreachable: string[];
+  /** paths of the folders the user added, in order; only these can be removed */
+  addedFolders: string[];
   lastSavedAt: string | null;
 }
 
@@ -103,13 +105,38 @@ export type GithubState =
   | { kind: 'disconnected'; deviceSignIn: boolean }
   | { kind: 'signing-in'; userCode: string; verificationUri: string }
   | { kind: 'needs-install'; installUrl: string }
-  | { kind: 'choose-repo'; repos: { fullName: string; private: boolean }[]; error: string | null }
-  | { kind: 'confirm-takeover'; repo: string; macName: string; lastPushAt: string | null; specCount: number; versionCount: number }
+  | {
+      kind: 'choose-repo';
+      repos: { fullName: string; private: boolean }[];
+      error: string | null;
+    }
+  | {
+      kind: 'confirm-takeover';
+      repo: string;
+      macName: string;
+      lastPushAt: string | null;
+      specCount: number;
+      versionCount: number;
+    }
   | { kind: 'uploading'; repo: string; lastPushAt: string | null }
   | { kind: 'idle'; repo: string; lastPushAt: string | null }
-  | { kind: 'waiting'; repo: string; pushAt: string; count: number; locked: number; lastPushAt: string | null }
+  | {
+      kind: 'waiting';
+      repo: string;
+      pushAt: string;
+      count: number;
+      locked: number;
+      lastPushAt: string | null;
+    }
   | { kind: 'pushing'; repo: string; lastPushAt: string | null }
-  | { kind: 'error'; repo: string; message: string; signInAgain: boolean; retryAt: string | null; lastPushAt: string | null }
+  | {
+      kind: 'error';
+      repo: string;
+      message: string;
+      signInAgain: boolean;
+      retryAt: string | null;
+      lastPushAt: string | null;
+    }
   | {
       kind: 'paused';
       repo: string;
@@ -125,7 +152,10 @@ export type AddFolderResult =
   | { added: false }
   | { added: false; path: string; error: string };
 
-export type UpdateInfo = { state: 'current' } | { state: 'available'; version: string; url: string } | { state: 'failed' };
+export type UpdateInfo =
+  | { state: 'current' }
+  | { state: 'available'; version: string; url: string }
+  | { state: 'failed' };
 
 export interface SpecVaultApi {
   /** Resolves after the initial scan. */
@@ -148,6 +178,8 @@ export interface SpecVaultApi {
   openReleasePage(url: string): Promise<void>;
   onSpecsChanged(cb: () => void): () => void;
   onStatus(cb: (s: SyncStatus) => void): () => void;
+  /** A removal from the folder menu failed; `folder` is its path. */
+  onRemoveFailed(cb: (folder: string) => void): () => void;
   getGithubState(): Promise<GithubState>;
   onGithubState(cb: (s: GithubState) => void): () => void;
   beginDeviceSignIn(): Promise<void>;
@@ -168,7 +200,9 @@ export interface SpecVaultApi {
   /** Only opens a file page inside the connected repo. */
   openOnGitHub(id: string): Promise<void>;
   /** Only opens github.com/new, the device sign-in page, the app install page or the connected repo. */
-  openExternalGithub(kind: 'new-repo' | 'device' | 'install' | 'repo'): Promise<void>;
+  openExternalGithub(
+    kind: 'new-repo' | 'device' | 'install' | 'repo',
+  ): Promise<void>;
 }
 
 declare global {

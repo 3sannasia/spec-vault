@@ -14,7 +14,11 @@ export interface SummarySync {
  * Adds the unread flag and GitHub status (none and no link without `sync`) and sorts newest first.
  * Pure: kept free of Electron so it can be tested.
  */
-export function toSummaries(specs: StoredSpec[], rs: ReadState, sync?: SummarySync): SpecSummary[] {
+export function toSummaries(
+  specs: StoredSpec[],
+  rs: ReadState,
+  sync?: SummarySync,
+): SpecSummary[] {
   const home = userRoot().path;
   return specs
     .map((s) => ({
@@ -25,5 +29,7 @@ export function toSummaries(specs: StoredSpec[], rs: ReadState, sync?: SummarySy
       removing: sync?.removing?.has(s.id) ?? false,
       githubUrl: sync ? sync.githubUrl(s) : null,
     }))
-    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+    .sort((a, b) =>
+      a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0,
+    );
 }

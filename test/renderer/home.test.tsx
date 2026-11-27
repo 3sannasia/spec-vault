@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Home } from '../../src/renderer/components/Home';
 import type { SpecSummary } from '../../src/shared/types';
 
-function spec(id: string, name: string, updatedAt: string, unread = false): SpecSummary {
+function spec(
+  id: string,
+  name: string,
+  updatedAt: string,
+  unread = false,
+): SpecSummary {
   return {
     id,
     name,
@@ -37,11 +42,18 @@ const specs = [
 
 afterEach(cleanup);
 
-const lockedSpec = { ...spec('l', 'Secret', '2026-11-05T10:00:00.000Z'), syncStatus: 'local' as const };
+const lockedSpec = {
+  ...spec('l', 'Secret', '2026-11-05T10:00:00.000Z'),
+  syncStatus: 'local' as const,
+};
 
 /** The lock confirmation reads the GitHub state; connected keeps its usual wording. */
 const github = {
-  getGithubState: async () => ({ kind: 'idle', repo: 'me/r', lastPushAt: null }),
+  getGithubState: async () => ({
+    kind: 'idle',
+    repo: 'me/r',
+    lastPushAt: null,
+  }),
   onGithubState: () => () => {},
 };
 
@@ -49,7 +61,11 @@ describe('Home', () => {
   it('lists rows newest first', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
     const rows = screen.getAllByRole('listitem');
-    expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Newest', 'Middle', 'Oldest']);
+    expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual([
+      'Newest',
+      'Middle',
+      'Oldest',
+    ]);
   });
 
   it('[SB-13] shows the unread spec name in bold with hidden text and no dot', () => {
@@ -71,27 +87,47 @@ describe('Home', () => {
 
   it('filters rows by name as you type, ignoring case', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), { target: { value: 'mid' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), {
+      target: { value: 'mid' },
+    });
     const rows = screen.getAllByRole('listitem');
-    expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Middle']);
+    expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual([
+      'Middle',
+    ]);
   });
 
   it('matches the tool and type label too', () => {
     const mixed = [
-      { ...spec('x', 'Alpha', '2026-11-02T10:00:00.000Z'), tool: 'Cursor' as const },
-      { ...spec('y', 'Beta', '2026-11-03T10:00:00.000Z'), type: 'instruction' as const },
+      {
+        ...spec('x', 'Alpha', '2026-11-02T10:00:00.000Z'),
+        tool: 'Cursor' as const,
+      },
+      {
+        ...spec('y', 'Beta', '2026-11-03T10:00:00.000Z'),
+        type: 'instruction' as const,
+      },
     ];
     render(<Home specs={mixed} onOpen={() => {}} />);
     const box = screen.getByRole('searchbox', { name: 'Search specs' });
     fireEvent.change(box, { target: { value: 'cursor' } });
-    expect(screen.getAllByRole('listitem').map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Alpha']);
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((r) => r.querySelector('.row-name')?.textContent),
+    ).toEqual(['Alpha']);
     fireEvent.change(box, { target: { value: 'instruction' } });
-    expect(screen.getAllByRole('listitem').map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Beta']);
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((r) => r.querySelector('.row-name')?.textContent),
+    ).toEqual(['Beta']);
   });
 
   it('says when nothing matches the search', () => {
     render(<Home specs={specs} onOpen={() => {}} />);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), { target: { value: 'zzz' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), {
+      target: { value: 'zzz' },
+    });
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.getByText('No specs match "zzz".')).toBeTruthy();
   });
@@ -113,7 +149,11 @@ describe('Home', () => {
     render(<Home specs={[...specs, lockedSpec]} onOpen={() => {}} />);
     const box = screen.getByRole('searchbox', { name: 'Search specs' });
     fireEvent.change(box, { target: { value: 'local' } });
-    expect(screen.getAllByRole('listitem').map((r) => r.querySelector('.row-name')?.textContent)).toEqual(['Secret']);
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .map((r) => r.querySelector('.row-name')?.textContent),
+    ).toEqual(['Secret']);
     fireEvent.change(box, { target: { value: 'local only' } });
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText('Local only')).toBeTruthy();
@@ -123,9 +163,14 @@ describe('Home', () => {
     const setLocked = vi.fn(async () => undefined);
     window.specVault = { setLocked, ...github } as never;
     const onOpen = vi.fn();
-    const ok = { ...spec('o', 'Pushed', '2026-11-05T10:00:00.000Z'), syncStatus: 'ok' as const };
+    const ok = {
+      ...spec('o', 'Pushed', '2026-11-05T10:00:00.000Z'),
+      syncStatus: 'ok' as const,
+    };
     render(<Home specs={[ok]} onOpen={onOpen} />);
-    fireEvent.click(screen.getByRole('button', { name: /Click to lock it to this Mac/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Click to lock it to this Mac/ }),
+    );
     expect(setLocked).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(setLocked).toHaveBeenCalledWith('o', true);
@@ -145,7 +190,10 @@ describe('Home', () => {
   });
 
   it('also-used-by tag shows', () => {
-    const s = { ...spec('s', 'Shared', '2026-11-05T10:00:00.000Z'), alsoUsedBy: ['Cursor' as const, 'Codex' as const] };
+    const s = {
+      ...spec('s', 'Shared', '2026-11-05T10:00:00.000Z'),
+      alsoUsedBy: ['Cursor' as const, 'Codex' as const],
+    };
     render(<Home specs={[s]} onOpen={() => {}} />);
     expect(screen.getByText('Also used by Cursor')).toBeTruthy();
     expect(screen.getByText('Also used by Codex')).toBeTruthy();

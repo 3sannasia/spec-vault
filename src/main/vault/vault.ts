@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import git from 'isomorphic-git';
-import type { FoundSpec, SkippedFile, SpecFormat, StoredSpec, VersionInfo } from '../../shared/types';
+import type {
+  FoundSpec,
+  SkippedFile,
+  SpecFormat,
+  StoredSpec,
+  VersionInfo,
+} from '../../shared/types';
 
 export class VaultConflictError extends Error {
   constructor(message: string) {
@@ -17,15 +23,21 @@ const MARKER_CONTENT = 'spec-vault 1\n';
 const README =
   'This folder is a Spec Vault. It keeps a version history of your AI tool spec files in a local git repository. It is managed by the Spec Vault app, so please do not edit it by hand.\n';
 const AUTHOR = { name: 'Spec Vault', email: 'spec-vault@localhost' };
-const EXT: Record<SpecFormat, string> = { markdown: 'md', toml: 'toml', json: 'json' };
-
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+const EXT: Record<SpecFormat, string> = {
+  markdown: 'md',
+  toml: 'toml',
+  json: 'json',
+};
 
 /**
  * Hash of everything a version holds: content, then each file in sorted order, then the skipped
  * list. With no files and nothing skipped it is exactly v1's sha256(content), so v1 specs stay unchanged.
  */
-function hashVersion(content: string, files: Record<string, string>, skipped: SkippedFile[]): string {
+function hashVersion(
+  content: string,
+  files: Record<string, string>,
+  skipped: SkippedFile[],
+): string {
   const h = createHash('sha256').update(content);
   for (const p of Object.keys(files).sort()) h.update(`\0${p}\0${files[p]}`);
   if (skipped.length > 0) h.update(`\0skipped\0${JSON.stringify(skipped)}`);
@@ -34,7 +46,12 @@ function hashVersion(content: string, files: Record<string, string>, skipped: Sk
 
 /** v1 records lack some fields. */
 function normalizeMeta(m: StoredSpec): StoredSpec {
-  return { ...m, files: m.files ?? [], skipped: m.skipped ?? [], alsoUsedBy: m.alsoUsedBy ?? [] };
+  return {
+    ...m,
+    files: m.files ?? [],
+    skipped: m.skipped ?? [],
+    alsoUsedBy: m.alsoUsedBy ?? [],
+  };
 }
 
 /** One version of one spec as of a vault commit, for replaying history into the library. */
@@ -67,12 +84,16 @@ export class Vault {
       try {
         await git.resolveRef({ fs, dir, ref: 'refs/heads/main' });
       } catch {
-        throw new Error(`${dir} is a Spec Vault but its history (.git) is missing or damaged`);
+        throw new Error(
+          `${dir} is a Spec Vault but its history (.git) is missing or damaged`,
+        );
       }
       return new Vault(dir, false);
     }
     if (entries && entries.length > 0) {
-      throw new VaultConflictError(`${dir} already exists and is not a Spec Vault`);
+      throw new VaultConflictError(
+        `${dir} already exists and is not a Spec Vault`,
+      );
     }
     await mkdir(dir, { recursive: true });
     await git.init({ fs, dir, defaultBranch: 'main' });
@@ -80,7 +101,13 @@ export class Vault {
     await writeFile(path.join(dir, 'README.md'), README);
     await git.add({ fs, dir, filepath: MARKER });
     await git.add({ fs, dir, filepath: 'README.md' });
-    await git.commit({ fs, dir, message: 'Create vault', author: AUTHOR, ref: 'refs/heads/main' });
+    await git.commit({
+      fs,
+      dir,
+      message: 'Create vault',
+      author: AUTHOR,
+      ref: 'refs/heads/main',
+    });
     return new Vault(dir, true);
   }
 
@@ -97,7 +124,11 @@ export class Vault {
 
   private async readMeta(id: string): Promise<StoredSpec | null> {
     try {
-      return normalizeMeta(JSON.parse(await readFile(path.join(this.specDir(id), 'meta.json'), 'utf8')) as StoredSpec);
+      return normalizeMeta(
+        JSON.parse(
+          await readFile(path.join(this.specDir(id), 'meta.json'), 'utf8'),
+        ) as StoredSpec,
+      );
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw e;
@@ -107,11 +138,26 @@ export class Vault {
   /** meta.json as of the last commit: what a save is compared with, so a failed commit is retried. */
   private async readCommittedMeta(id: string): Promise<StoredSpec | null> {
     try {
-      const oid = await git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' });
-      const { blob } = await git.readBlob({ fs, dir: this.dir, oid, filepath: `specs/${id}/meta.json` });
-      return normalizeMeta(JSON.parse(new TextDecoder().decode(blob)) as StoredSpec);
+      const oid = await git.resolveRef({
+        fs,
+        dir: this.dir,
+        ref: 'refs/heads/main',
+      });
+      const { blob } = await git.readBlob({
+        fs,
+        dir: this.dir,
+        oid,
+        filepath: `specs/${id}/meta.json`,
+      });
+      return normalizeMeta(
+        JSON.parse(new TextDecoder().decode(blob)) as StoredSpec,
+      );
     } catch (e) {
-      if ((e as { code?: string }).code === 'NotFoundError' || e instanceof SyntaxError) return null;
+      if (
+        (e as { code?: string }).code === 'NotFoundError' ||
+        e instanceof SyntaxError
+      )
+        return null;
       throw e;
     }
   }
@@ -138,18 +184,26 @@ export class Vault {
     }
     try {
       for (const rel of Object.keys(files)) {
-        await mkdir(path.dirname(path.join(this.dir, rel)), { recursive: true });
+        await mkdir(path.dirname(path.join(this.dir, rel)), {
+          recursive: true,
+        });
         await writeFile(path.join(this.dir, rel), files[rel]);
       }
-      for (const rel of deletes) await unlink(path.join(this.dir, rel)).catch(() => undefined);
+      for (const rel of deletes)
+        await unlink(path.join(this.dir, rel)).catch(() => undefined);
       return await this.commit(Object.keys(files), deletes, message, at);
     } catch (e) {
       for (const rel of paths) {
         const old = before.get(rel);
-        await git.resetIndex({ fs, dir: this.dir, filepath: rel }).catch(() => undefined);
-        if (old === null || old === undefined) await unlink(path.join(this.dir, rel)).catch(() => undefined);
+        await git
+          .resetIndex({ fs, dir: this.dir, filepath: rel })
+          .catch(() => undefined);
+        if (old === null || old === undefined)
+          await unlink(path.join(this.dir, rel)).catch(() => undefined);
         else {
-          await mkdir(path.dirname(path.join(this.dir, rel)), { recursive: true }).catch(() => undefined);
+          await mkdir(path.dirname(path.join(this.dir, rel)), {
+            recursive: true,
+          }).catch(() => undefined);
           await writeFile(path.join(this.dir, rel), old).catch(() => undefined);
         }
       }
@@ -157,9 +211,16 @@ export class Vault {
     }
   }
 
-  private async commit(files: string[], deletes: string[], message: string, at: Date): Promise<string> {
-    for (const filepath of files) await git.add({ fs, dir: this.dir, filepath });
-    for (const filepath of deletes) await git.remove({ fs, dir: this.dir, filepath });
+  private async commit(
+    files: string[],
+    deletes: string[],
+    message: string,
+    at: Date,
+  ): Promise<string> {
+    for (const filepath of files)
+      await git.add({ fs, dir: this.dir, filepath });
+    for (const filepath of deletes)
+      await git.remove({ fs, dir: this.dir, filepath });
     const timestamp = Math.floor(at.getTime() / 1000);
     return git.commit({
       fs,
@@ -197,8 +258,14 @@ export class Vault {
           await mkdir(this.specDir(spec.id), { recursive: true });
           await writeFile(path.join(this.specDir(spec.id), specFile), content);
           for (const p of filePaths) {
-            await mkdir(path.dirname(path.join(this.specDir(spec.id), 'files', p)), { recursive: true });
-            await writeFile(path.join(this.specDir(spec.id), 'files', p), files[p]);
+            await mkdir(
+              path.dirname(path.join(this.specDir(spec.id), 'files', p)),
+              { recursive: true },
+            );
+            await writeFile(
+              path.join(this.specDir(spec.id), 'files', p),
+              files[p],
+            );
           }
           await writeFile(metaPath, JSON.stringify(prev, null, 2) + '\n');
         }
@@ -221,14 +288,23 @@ export class Vault {
         files: filePaths,
         skipped,
       };
-      const label = prev ? `Updated in ${spec.tool}` : `Added from ${spec.tool}`;
+      const label = prev
+        ? `Updated in ${spec.tool}`
+        : `Added from ${spec.tool}`;
       const toWrite: Record<string, string> = {
         [`${rel}/${specFile}`]: content,
         [`${rel}/meta.json`]: JSON.stringify(meta, null, 2) + '\n',
       };
       for (const p of filePaths) toWrite[`${rel}/files/${p}`] = files[p];
-      const gone = (prev?.files ?? []).filter((p) => !(p in files)).map((p) => `${rel}/files/${p}`);
-      return this.writeAndCommit(toWrite, `${label}\n\nspec: ${spec.id}\n`, at, gone);
+      const gone = (prev?.files ?? [])
+        .filter((p) => !(p in files))
+        .map((p) => `${rel}/files/${p}`);
+      return this.writeAndCommit(
+        toWrite,
+        `${label}\n\nspec: ${spec.id}\n`,
+        at,
+        gone,
+      );
     });
   }
 
@@ -251,7 +327,9 @@ export class Vault {
     return this.enqueue(async () => {
       let ids: string[];
       try {
-        const entries = await readdir(path.join(this.dir, 'specs'), { withFileTypes: true });
+        const entries = await readdir(path.join(this.dir, 'specs'), {
+          withFileTypes: true,
+        });
         ids = entries.filter((e) => e.isDirectory()).map((e) => e.name); // never .DS_Store and the like
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
@@ -290,10 +368,10 @@ export class Vault {
       return commits
         .filter((c) => !/^Source (removed|restored)\n/.test(c.commit.message))
         .map((c) => ({
-        oid: c.oid,
-        label: c.commit.message.split('\n')[0],
-        at: new Date(c.commit.committer.timestamp * 1000).toISOString(),
-      }));
+          oid: c.oid,
+          label: c.commit.message.split('\n')[0],
+          at: new Date(c.commit.committer.timestamp * 1000).toISOString(),
+        }));
     });
   }
 
@@ -312,7 +390,9 @@ export class Vault {
   }
 
   headOid(): Promise<string> {
-    return this.enqueue(() => git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }));
+    return this.enqueue(() =>
+      git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }),
+    );
   }
 
   /** Every version commit after oid (oldest first); null means all history. */
@@ -341,9 +421,13 @@ export class Vault {
   /** Every stored spec's version as of oid (default: the head), with at = meta.updatedAt. */
   currentVersions(oid?: string): Promise<VaultChange[]> {
     return this.enqueue(async () => {
-      const ref = oid ?? (await git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }));
+      const ref =
+        oid ??
+        (await git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }));
       const listed = await git.listFiles({ fs, dir: this.dir, ref });
-      const ids = listed.map((f) => /^specs\/([^/]+)\/meta\.json$/.exec(f)?.[1]).filter((x): x is string => !!x);
+      const ids = listed
+        .map((f) => /^specs\/([^/]+)\/meta\.json$/.exec(f)?.[1])
+        .filter((x): x is string => !!x);
       const out: VaultChange[] = [];
       for (const id of ids.sort()) {
         const v = await this.versionAt(ref, id, listed);
@@ -354,15 +438,23 @@ export class Vault {
   }
 
   /** One spec's stored version at commit oid; `listed` is that commit's file list. */
-  private async versionAt(oid: string, id: string, listed: string[]): Promise<Omit<VaultChange, 'at'>> {
+  private async versionAt(
+    oid: string,
+    id: string,
+    listed: string[],
+  ): Promise<Omit<VaultChange, 'at'>> {
     const dir = this.dir;
     const dec = new TextDecoder();
-    const read = async (filepath: string) => dec.decode((await git.readBlob({ fs, dir, oid, filepath })).blob);
-    const meta = normalizeMeta(JSON.parse(await read(`specs/${id}/meta.json`)) as StoredSpec);
+    const read = async (filepath: string) =>
+      dec.decode((await git.readBlob({ fs, dir, oid, filepath })).blob);
+    const meta = normalizeMeta(
+      JSON.parse(await read(`specs/${id}/meta.json`)) as StoredSpec,
+    );
     const content = await read(`specs/${id}/spec.${EXT[meta.format]}`);
     const prefix = `specs/${id}/files/`;
     const files: Record<string, string> = {};
-    for (const f of listed) if (f.startsWith(prefix)) files[f.slice(prefix.length)] = await read(f);
+    for (const f of listed)
+      if (f.startsWith(prefix)) files[f.slice(prefix.length)] = await read(f);
     return { oid, meta, content, files };
   }
 }

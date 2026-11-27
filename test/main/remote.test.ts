@@ -34,7 +34,11 @@ async function newLib(): Promise<string> {
   return dir;
 }
 
-async function commitFiles(dir: string, files: Record<string, string>, message = 'c'): Promise<string> {
+async function commitFiles(
+  dir: string,
+  files: Record<string, string>,
+  message = 'c',
+): Promise<string> {
   for (const [rel, content] of Object.entries(files)) {
     await writeAt(dir, rel, content);
     await git.add({ fs, dir, filepath: rel });
@@ -45,7 +49,10 @@ async function commitFiles(dir: string, files: Record<string, string>, message =
 beforeAll(async () => {
   root = await makeTmpDir();
   server = await startGitServer(root);
-  authServer = await startGitServer(root, { user: 'x-access-token', pass: TOKEN });
+  authServer = await startGitServer(root, {
+    user: 'x-access-token',
+    pass: TOKEN,
+  });
 });
 
 afterAll(async () => {
@@ -68,7 +75,9 @@ describe('remote transport', () => {
     const oid = await commitFiles(dir, { 'a.md': 'one' });
     await pushRemote(dir, server.urlFor(name), TOKEN);
     expect(await fetchRemote(dir, server.urlFor(name), TOKEN)).toBe(oid);
-    expect(await git.resolveRef({ fs, dir, ref: 'refs/remotes/origin/main' })).toBe(oid);
+    expect(
+      await git.resolveRef({ fs, dir, ref: 'refs/remotes/origin/main' }),
+    ).toBe(oid);
   });
 
   it('[BATCH-11] push never forces: a diverged remote raises PushRejectedError', async () => {
@@ -80,19 +89,28 @@ describe('remote transport', () => {
     await pushRemote(other, url, TOKEN);
     const dir = await newLib();
     await commitFiles(dir, { 'b.md': 'mine' });
-    await expect(pushRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(PushRejectedError);
+    await expect(pushRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(
+      PushRejectedError,
+    );
   });
 
   it('a declined push (branch protection hook) raises ProtectedBranchError', async () => {
     const name = `prot${n++}.git`;
     const b = await bare(name);
     fs.mkdirSync(path.join(b, 'hooks'), { recursive: true });
-    fs.writeFileSync(path.join(b, 'hooks', 'pre-receive'), '#!/bin/sh\necho "GH006: Protected branch update failed" >&2\nexit 1\n', {
-      mode: 0o755,
-    });
+    fs.writeFileSync(
+      path.join(b, 'hooks', 'pre-receive'),
+      '#!/bin/sh\necho "GH006: Protected branch update failed" >&2\nexit 1\n',
+      {
+        mode: 0o755,
+      },
+    );
     const dir = await newLib();
     await commitFiles(dir, { 'a.md': 'one' });
-    const err = await pushRemote(dir, server.urlFor(name), TOKEN).then(() => null, (e: unknown) => e);
+    const err = await pushRemote(dir, server.urlFor(name), TOKEN).then(
+      () => null,
+      (e: unknown) => e,
+    );
     expect(err).toBeInstanceOf(ProtectedBranchError);
     expect(err).not.toBeInstanceOf(PushRejectedError);
   });
@@ -103,8 +121,14 @@ describe('remote transport', () => {
     const dir = await newLib();
     await commitFiles(dir, { 'a.md': 'one' });
     const bad = 'ghp_wrongTOKEN999';
-    for (const op of [() => fetchRemote(dir, authServer.urlFor(name), bad), () => pushRemote(dir, authServer.urlFor(name), bad)]) {
-      const err = await op().then(() => null, (e: unknown) => e);
+    for (const op of [
+      () => fetchRemote(dir, authServer.urlFor(name), bad),
+      () => pushRemote(dir, authServer.urlFor(name), bad),
+    ]) {
+      const err = await op().then(
+        () => null,
+        (e: unknown) => e,
+      );
       expect(err).toBeInstanceOf(GithubAuthError);
       expect((err as Error).message).not.toContain(bad);
       expect((err as Error).message).not.toContain(TOKEN);
@@ -119,26 +143,52 @@ describe('remote transport', () => {
     await dead.close();
     const dir = await newLib();
     await commitFiles(dir, { 'a.md': 'one' });
-    await expect(fetchRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(GithubNetworkError);
-    await expect(pushRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(GithubNetworkError);
+    await expect(fetchRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(
+      GithubNetworkError,
+    );
+    await expect(pushRemote(dir, url, TOKEN)).rejects.toBeInstanceOf(
+      GithubNetworkError,
+    );
   });
 
   it('outsideTouched ignores unmanaged files and commits up to fromOid', async () => {
     const dir = await newLib();
-    const c0 = await commitFiles(dir, { 'claude-code/x.md': '0', 'other/y.md': '0' });
-    await commitFiles(dir, { 'claude-code/x.md': '1', 'notes.txt': '1', 'claude-code/skills/s/SKILL.md': '1' });
-    const c2 = await commitFiles(dir, { 'other/y.md': '2', 'claude-code/skills/s/ref/z.md': '2', 'claude-code/new.md': '2' });
+    const c0 = await commitFiles(dir, {
+      'claude-code/x.md': '0',
+      'other/y.md': '0',
+    });
+    await commitFiles(dir, {
+      'claude-code/x.md': '1',
+      'notes.txt': '1',
+      'claude-code/skills/s/SKILL.md': '1',
+    });
+    const c2 = await commitFiles(dir, {
+      'other/y.md': '2',
+      'claude-code/skills/s/ref/z.md': '2',
+      'claude-code/new.md': '2',
+    });
     const c3 = await commitFiles(dir, { 'claude-code/late.md': '3' });
-    const managed = new Set(['claude-code/x.md', 'claude-code/new.md', 'claude-code/late.md', 'claude-code/skills/s']);
-    expect(await outsideTouched(dir, c0, c2, managed)).toEqual([
-      'claude-code/new.md',
-      'claude-code/skills/s/SKILL.md',
-      'claude-code/skills/s/ref/z.md',
+    const managed = new Set([
       'claude-code/x.md',
-    ].sort());
-    expect(await outsideTouched(dir, c2, c3, managed)).toEqual(['claude-code/late.md']);
+      'claude-code/new.md',
+      'claude-code/late.md',
+      'claude-code/skills/s',
+    ]);
+    expect(await outsideTouched(dir, c0, c2, managed)).toEqual(
+      [
+        'claude-code/new.md',
+        'claude-code/skills/s/SKILL.md',
+        'claude-code/skills/s/ref/z.md',
+        'claude-code/x.md',
+      ].sort(),
+    );
+    expect(await outsideTouched(dir, c2, c3, managed)).toEqual([
+      'claude-code/late.md',
+    ]);
     expect(await outsideTouched(dir, c3, c3, managed)).toEqual([]);
     // null fromOid: every commit up to toOid counts, including the first
-    expect(await outsideTouched(dir, null, c0, managed)).toEqual(['claude-code/x.md']);
+    expect(await outsideTouched(dir, null, c0, managed)).toEqual([
+      'claude-code/x.md',
+    ]);
   });
 });

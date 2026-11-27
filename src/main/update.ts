@@ -1,6 +1,7 @@
 import type { UpdateInfo } from '../shared/types';
 
-const LATEST_URL = 'https://api.github.com/repos/3sannasia/spec-vault/releases/latest';
+const LATEST_URL =
+  'https://api.github.com/repos/3sannasia/spec-vault/releases/latest';
 const RELEASES_PATH = '/3sannasia/spec-vault/releases/';
 
 function parseVersion(v: string): [number, number, number] | null {
@@ -35,18 +36,29 @@ export function isReleaseUrl(url: string): boolean {
 }
 
 /** Asks GitHub Releases for the latest version. Any failure (offline, non-200, odd body) is `failed`. */
-export async function checkForUpdate(current: string, fetchFn: typeof fetch = fetch): Promise<UpdateInfo> {
+export async function checkForUpdate(
+  current: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<UpdateInfo> {
   try {
     const res = await fetchFn(LATEST_URL, {
       headers: { Accept: 'application/vnd.github+json' },
       signal: AbortSignal.timeout(10_000),
     });
     if (res.status !== 200) return { state: 'failed' };
-    const body = (await res.json()) as { tag_name?: unknown; html_url?: unknown };
-    if (typeof body.tag_name !== 'string' || typeof body.html_url !== 'string') return { state: 'failed' };
+    const body = (await res.json()) as {
+      tag_name?: unknown;
+      html_url?: unknown;
+    };
+    if (typeof body.tag_name !== 'string' || typeof body.html_url !== 'string')
+      return { state: 'failed' };
     if (!parseVersion(body.tag_name)) return { state: 'failed' };
     if (!isNewer(body.tag_name, current)) return { state: 'current' };
-    return { state: 'available', version: body.tag_name.trim().replace(/^v/, ''), url: body.html_url };
+    return {
+      state: 'available',
+      version: body.tag_name.trim().replace(/^v/, ''),
+      url: body.html_url,
+    };
   } catch {
     return { state: 'failed' };
   }

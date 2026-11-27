@@ -17,15 +17,24 @@ export interface GitServer {
   /** Changes the basic-auth credentials the server accepts. */
   setAuth(auth: { user: string; pass: string } | undefined): void;
   /** Runs before a request is served; `service` is git-upload-pack or git-receive-pack. */
-  setHook(hook: ((req: { service: string; advertise: boolean }) => Promise<void> | void) | null): void;
+  setHook(
+    hook:
+      | ((req: { service: string; advertise: boolean }) => Promise<void> | void)
+      | null,
+  ): void;
   /** Number of receive-pack POSTs (actual pushes) served. */
   pushes(): number;
 }
 
-export async function startGitServer(root: string, initialAuth?: { user: string; pass: string }): Promise<GitServer> {
+export async function startGitServer(
+  root: string,
+  initialAuth?: { user: string; pass: string },
+): Promise<GitServer> {
   let auth = initialAuth;
   let down = false;
-  let hook: ((req: { service: string; advertise: boolean }) => Promise<void> | void) | null = null;
+  let hook:
+    | ((req: { service: string; advertise: boolean }) => Promise<void> | void)
+    | null = null;
   let pushes = 0;
   const server = http.createServer(async (req, res) => {
     if (down) {
@@ -34,7 +43,8 @@ export async function startGitServer(root: string, initialAuth?: { user: string;
     }
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (auth) {
-      const expected = 'Basic ' + Buffer.from(`${auth.user}:${auth.pass}`).toString('base64');
+      const expected =
+        'Basic ' + Buffer.from(`${auth.user}:${auth.pass}`).toString('base64');
       if (req.headers.authorization !== expected) {
         res.statusCode = 401;
         res.setHeader('WWW-Authenticate', 'Basic');
@@ -59,12 +69,23 @@ export async function startGitServer(root: string, initialAuth?: { user: string;
     if (service === 'git-receive-pack' && !isInfo) pushes++;
     const name = url.pathname.split('/').filter(Boolean)[0] ?? '';
     const gitdir = path.join(root, name);
-    const env = req.headers['git-protocol'] ? { GIT_PROTOCOL: String(req.headers['git-protocol']) } : {};
-    const args = ['--stateless-rpc', ...(isInfo ? ['--advertise-refs'] : []), gitdir];
-    res.setHeader('content-type', `application/x-${service}-${isInfo ? 'advertisement' : 'result'}`);
+    const env = req.headers['git-protocol']
+      ? { GIT_PROTOCOL: String(req.headers['git-protocol']) }
+      : {};
+    const args = [
+      '--stateless-rpc',
+      ...(isInfo ? ['--advertise-refs'] : []),
+      gitdir,
+    ];
+    res.setHeader(
+      'content-type',
+      `application/x-${service}-${isInfo ? 'advertisement' : 'result'}`,
+    );
     if (isInfo) {
       const line = `# service=${service}\n`;
-      res.write((4 + line.length).toString(16).padStart(4, '0') + line + '0000');
+      res.write(
+        (4 + line.length).toString(16).padStart(4, '0') + line + '0000',
+      );
     }
     const ps = spawn(service, args, { env });
     req.pipe(ps.stdin);
@@ -75,10 +96,11 @@ export async function startGitServer(root: string, initialAuth?: { user: string;
   return {
     port,
     urlFor: (name) => `http://127.0.0.1:${port}/${name}`,
-    close: () => new Promise<void>((resolve) => {
-      server.closeAllConnections();
-      server.close(() => resolve());
-    }),
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
     setDown: (d) => {
       down = d;
       if (d) server.closeAllConnections();

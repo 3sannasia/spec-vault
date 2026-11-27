@@ -6,7 +6,11 @@ export async function makeTmpDir(): Promise<string> {
   return mkdtemp(path.join(tmpdir(), 'spec-vault-test-'));
 }
 
-export async function writeAt(base: string, rel: string, content: string): Promise<string> {
+export async function writeAt(
+  base: string,
+  rel: string,
+  content: string,
+): Promise<string> {
   const abs = path.join(base, rel);
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, content);

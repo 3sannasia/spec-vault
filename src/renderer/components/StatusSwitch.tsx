@@ -8,12 +8,24 @@ const LABELS: Record<SpecSyncStatus, string> = {
   local: 'Locked to this Mac. Click to push it',
 };
 
-const SVG = { 'aria-hidden': true, width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor' } as const;
+const SVG = {
+  'aria-hidden': true,
+  width: 14,
+  height: 14,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+} as const;
 
 function Icon({ status }: { status: SpecSyncStatus }) {
   if (status === 'ok')
     return (
-      <svg {...SVG} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        {...SVG}
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M5 12.5l4.5 4.5L19 7.5" />
       </svg>
     );
@@ -32,13 +44,23 @@ function Icon({ status }: { status: SpecSyncStatus }) {
   if (status === 'none')
     // An open, outline lock: GitHub isn't connected, so this is only the lock control.
     return (
-      <svg {...SVG} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <svg
+        {...SVG}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <rect x="5" y="11" width="14" height="10" rx="2" />
         <path d="M8 11V7a4 4 0 0 1 7.5-1.9" />
       </svg>
     );
   return (
-    <svg {...SVG} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <svg
+      {...SVG}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
       <rect x="5" y="11" width="14" height="10" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </svg>

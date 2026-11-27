@@ -5,7 +5,13 @@ type Paused = Extract<GithubState, { kind: 'paused' }>;
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function SyncPausedPanel({ state, onDismiss }: { state: Paused; onDismiss?: () => void }) {
+export function SyncPausedPanel({
+  state,
+  onDismiss,
+}: {
+  state: Paused;
+  onDismiss?: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const api = window.specVault;
@@ -27,7 +33,16 @@ export function SyncPausedPanel({ state, onDismiss }: { state: Paused; onDismiss
     <section aria-labelledby="paused-title" className="paused-panel">
       <div className="paused-head">
         <span role="img" aria-label="Sync paused" className="paused-icon">
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          >
             <path d="M9 6v12M15 6v12" />
           </svg>
         </span>
@@ -52,8 +67,9 @@ export function SyncPausedPanel({ state, onDismiss }: { state: Paused; onDismiss
             </figure>
           </div>
           <p className="paused-note">
-            Spec Vault never changes your tool folders, so your Mac's file stays the source. Using your Mac's version adds a new commit on
-            GitHub. The GitHub edit stays in the repo's history.
+            Spec Vault never changes your tool folders, so your Mac's file stays
+            the source. Using your Mac's version adds a new commit on GitHub.
+            The GitHub edit stays in the repo's history.
           </p>
         </>
       )}
@@ -68,11 +84,21 @@ export function SyncPausedPanel({ state, onDismiss }: { state: Paused; onDismiss
             Dismiss
           </button>
         )}
-        <button type="button" className="btn pill" disabled={busy} onClick={() => act(api.disconnectGithub())}>
+        <button
+          type="button"
+          className="btn pill"
+          disabled={busy}
+          onClick={() => act(api.disconnectGithub())}
+        >
           Disconnect GitHub
         </button>
         {c && (
-          <button type="button" className="btn pill primary" disabled={busy} onClick={() => act(api.useMacVersion())}>
+          <button
+            type="button"
+            className="btn pill primary"
+            disabled={busy}
+            onClick={() => act(api.useMacVersion())}
+          >
             Use my Mac's version
           </button>
         )}

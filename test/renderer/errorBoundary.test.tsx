@@ -26,7 +26,9 @@ describe('ErrorBoundary', () => {
         <Page />
       </ErrorBoundary>,
     );
-    expect(screen.getByText('Something went wrong showing this page.')).toBeTruthy();
+    expect(
+      screen.getByText('Something went wrong showing this page.'),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Back to Home' }));
     expect(onHome).toHaveBeenCalledTimes(1);
     expect(screen.getByText('page body')).toBeTruthy();

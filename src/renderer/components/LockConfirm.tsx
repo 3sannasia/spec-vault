@@ -10,7 +10,14 @@ interface Pending {
 }
 
 /** States where a backup can actually run; otherwise an unlocked spec waits until GitHub is connected. */
-const CONNECTED = new Set<GithubState['kind']>(['uploading', 'idle', 'waiting', 'pushing', 'error', 'paused']);
+const CONNECTED = new Set<GithubState['kind']>([
+  'uploading',
+  'idle',
+  'waiting',
+  'pushing',
+  'error',
+  'paused',
+]);
 
 /** The current GitHub state, or null until it is known. */
 function useGithubState(): GithubState | null {
@@ -21,7 +28,10 @@ function useGithubState(): GithubState | null {
     const apply = (s: GithubState) => {
       if (alive) setState(s);
     };
-    api.getGithubState().then(apply).catch(() => undefined);
+    api
+      .getGithubState()
+      .then(apply)
+      .catch(() => undefined);
     const off = api.onGithubState(apply);
     return () => {
       alive = false;
@@ -31,7 +41,15 @@ function useGithubState(): GithubState | null {
   return state;
 }
 
-function LockConfirmDialog({ pending, onCancel, onConfirm }: { pending: Pending; onCancel: () => void; onConfirm: () => void }) {
+function LockConfirmDialog({
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  pending: Pending;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
   const { spec, toLock } = pending;
   const github = useGithubState();
   // Until the state is known, assume connected: that is the usual case and avoids a flash of the other wording.
@@ -69,16 +87,21 @@ function LockConfirmDialog({ pending, onCancel, onConfirm }: { pending: Pending;
  */
 export function useLockConfirm() {
   const [pending, setPending] = useState<Pending | null>(null);
-  const request = useCallback((spec: SpecSummary, toLock: boolean = spec.syncStatus !== 'local') => {
-    setPending({ spec, toLock });
-  }, []);
+  const request = useCallback(
+    (spec: SpecSummary, toLock: boolean = spec.syncStatus !== 'local') => {
+      setPending({ spec, toLock });
+    },
+    [],
+  );
   const dialog = pending ? (
     <LockConfirmDialog
       pending={pending}
       onCancel={() => setPending(null)}
       onConfirm={() => {
         setPending(null);
-        window.specVault.setLocked(pending.spec.id, pending.toLock).catch(() => undefined);
+        window.specVault
+          .setLocked(pending.spec.id, pending.toLock)
+          .catch(() => undefined);
       }}
     />
   ) : null;

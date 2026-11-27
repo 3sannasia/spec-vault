@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { groupByDay } from '../../src/renderer/lib/groupByDay';
 import type { VersionInfo } from '../../src/shared/types';
 
-const v = (oid: string, at: Date): VersionInfo => ({ oid, label: `Updated ${oid}`, at: at.toISOString() });
+const v = (oid: string, at: Date): VersionInfo => ({
+  oid,
+  label: `Updated ${oid}`,
+  at: at.toISOString(),
+});
 
 describe('groupByDay', () => {
   const now = new Date(2026, 10, 24, 15, 0);

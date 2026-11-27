@@ -22,6 +22,7 @@
     "lint": "oxlint && oxfmt --check",
     "lint:fix": "oxlint --fix && oxfmt --write",
     "typecheck": "tsc --noEmit",
+    "check:layout": "node test/layout/run.mjs",
     "test": "vitest run --config config/vitest.config.mts"
   },
   "devDependencies": {
