@@ -22,7 +22,7 @@ v4 covers only these (owner's decision, 2026-11-27):
    - a lock that keeps GitHub's copy
    - no semicolons in anything the user reads
    - the app logo beside the name
-   - a button to hide Version history
+   - a slim viewer toolbar with icon buttons, and a way to hide Version history
 
 Merging the v1 to v3 specs and the spec-drift CI check are not part of v4 (owner's decision, 2026-11-27).
 
@@ -130,7 +130,7 @@ The how was proposed by the builder. The owner approves it with this document.
   - The trash icon on a Projects folder and the x on Deleted rows sit at the same right edge.
 - **No unread marks anywhere** (owner's decision, 2026-11-27). No spec name is bold, in the sidebar or on the search page, and screen readers no longer hear "changed since you last opened it". The search page is newest first, so recent changes are already at the top, and the bold read as noise. This retires v1's unread rules (reversed, owner's decision, 2026-11-27). The builder removes the code that tracks read state (builder's call).
 - **Spinning waiting icon** (owner's decision, 2026-11-27). The waiting icon is a clay arc that turns once about every 0.9 seconds, wherever it appears (sidebar, search page, Backup tile). When macOS's "Reduce motion" setting is on, it stays still (builder's call: Reduce motion is a choice the user made). The footer stays calm text ("Backing up…") as in v2.
-- **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's spec title row and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
+- **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's toolbar and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
 
 **Scenarios: sidebar**
 
@@ -139,7 +139,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **SB-29 Icons at the right edge.** Given the sidebar in Folders and in Backup, then every spec row's status icon, every Projects folder's trash icon and every Deleted row's x end at the scroll area's right edge (within 4 px), and a long name ends in an ellipsis before them. This is checked in a real browser (`test/layout/`).
 - **SB-30 No unread marks.** Given a spec that changed since it was last opened, then its name is regular weight in the sidebar and on the search page, and nothing says "changed since you last opened it".
 - **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
-- **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the spec title row and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
+- **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the viewer's toolbar and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
 - **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
 
 ### Deleted
@@ -265,18 +265,36 @@ The how was proposed by the builder. The owner approves it with this document.
 - **ONE-03 During a push.** Given a push is running, when the user backs up one spec that isn't in it, then that spec is pushed right after, on its own.
 - **ONE-04 Backup view groups.** Given locked, waiting, failed and backed-up specs, when the Backup view opens, then the groups are Locked, Needs backing up and Backed up · N, in that order, each hidden when empty. Backed up starts collapsed. A deleted spec appears only while it has versions waiting.
 
-### Version history panel
+### Viewer toolbar and Version history
 
-**The user can hide it** (owner's decision, 2026-11-27). A **History** button with a clock icon sits in the viewer's title row, after Copy and Open on GitHub. It shows or hides the Version history panel on the right.
-- While the panel shows, the button looks pressed and its tooltip says "Hide version history". Otherwise the tooltip says "Show version history".
-- With the panel hidden, the spec's text takes the full width.
-- The choice applies to every spec and is remembered across launches. The panel shows by default, so new users still find the history, which is the app's core value (builder's call).
-- If an older version is open when the panel is hidden, the viewer goes back to the current version (builder's call: an older version shown without the panel that picked it would be confusing).
+**Nothing wraps into the title** (owner's decision, 2026-11-27). In a narrow window, the title and its buttons used to wrap onto extra lines. The viewer now follows what Notion, Obsidian and Apple Notes do: the actions live in a slim toolbar above the spec, apart from the title.
 
-**Scenarios: version history panel**
+- **Toolbar.** One row, 32 px tall, at the top of the viewer.
+  - On the left, where the spec lives: tool › type (› project), in muted text, shortened with an ellipsis if space runs out. A deleted spec also shows its "Deleted" tag there.
+  - On the right, icon buttons, 32 px square, each with a tooltip and an accessible name:
+    - **Copy** ("Copy this version"). After copying, its icon briefly turns into a green check and its tooltip says "Copied".
+    - **Open on GitHub** (the GitHub mark), shown under the same rules as before.
+    - **Version history** (a clock).
+  - The toolbar is the viewer row that lines up with the sidebar's search box (see Top edges line up).
+- **Title.** The spec's name is its own line under the toolbar, in the serif heading. A long name wraps as a heading, and no button sits beside it. The old "type · tool" line under the title is gone, because the toolbar says it.
+- **Hiding Version history.** The clock button shows or hides the panel on the right.
+  - While the panel shows, the button looks pressed, and its tooltip says "Hide version history". Otherwise it says "Show version history".
+  - With the panel hidden, the spec's text takes the full width.
+  - The choice applies to every spec and is remembered across launches. The panel shows by default, so new users find the history, which is the app's core value (builder's call).
+  - If an older version is open when the panel is hidden, the viewer goes back to the current version (builder's call: an older version shown without the panel that picked it would be confusing).
+- **Narrow windows** (builder's call, following Obsidian and VS Code). When the window is narrower than 1,000 px, Version history doesn't take its own column, whatever the saved choice.
+  - The clock button opens the panel over the right side of the text, with a shadow.
+  - Clicking the clock again, pressing Escape or opening another spec closes it.
+  - Widening the window brings back the saved choice.
+- **Minimum window size** (builder's call). The window can't be made narrower than 760 px or shorter than 440 px, the sizes the layout checks use, so the sidebar and the toolbar always fit.
 
-- **VIEW-05 Hide version history.** Given the viewer, when the user clicks History, then the Version history panel hides and the button is no longer pressed. When they click it again, then the panel shows. After a restart, then the panel is as they left it. On first launch, then it shows.
-- **VIEW-06 Hiding while an older version is open.** Given an older version is shown, when the user hides the panel, then the viewer shows the current version.
+**Scenarios: viewer toolbar and Version history**
+
+- **VIEW-05 Toolbar.** Given the viewer, then a toolbar above the title shows tool › type on the left and the Copy, Open on GitHub (when pushed) and Version history icon buttons on the right, each with its accessible name. The title has no buttons beside it. When the user clicks Copy, then the shown version is copied and the button briefly shows a check with "Copied".
+- **VIEW-06 Hide version history.** Given a wide window, when the user clicks the clock, then the panel hides and the button is no longer pressed. When they click it again, then the panel shows. After a restart, then the panel is as they left it. On first launch, then it shows.
+- **VIEW-07 Hiding while an older version is open.** Given an older version is shown, when the user hides the panel, then the viewer shows the current version.
+- **VIEW-08 Narrow window.** Given a window narrower than 1,000 px, then Version history has no column of its own. When the user clicks the clock, then the panel opens over the text. Clicking it again, pressing Escape or opening another spec closes it. This is checked in a real browser (`test/layout/`).
+- **VIEW-09 Nothing wraps into the title.** Given the narrowest window (760 px) and a long spec name, then the toolbar is one row 32 px tall, and its buttons stay on that row. This is checked in a real browser (`test/layout/`).
 
 ### Wording: no semicolons
 

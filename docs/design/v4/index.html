@@ -96,7 +96,18 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .tag.del{background:var(--del);color:var(--accent-ink)}
 .time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;padding-top:4px}
 .empty{color:var(--muted);font-size:13px;margin-top:16px}
-.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px}
+.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px;position:relative}
+.vbar{display:flex;align-items:center;gap:12px;height:32px;margin-bottom:18px}
+.crumbs{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs .sep{margin:0 6px;color:#b5b0a3}
+.ibtns{display:flex;gap:2px;flex:none}
+.ib{width:32px;height:32px;border:0;border-radius:8px;background:none;display:grid;place-items:center;cursor:pointer;color:#4a4740}
+.ib:hover{background:var(--hover)}
+.ib[aria-pressed=true]{background:var(--hover);color:var(--accent-ink)}
+.vtitle{margin:0 0 12px;overflow-wrap:anywhere}
+.hist.over{position:absolute;top:0;right:0;bottom:0;width:270px;background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
+.frame.narrow{max-width:760px}
+.hist h2{height:32px;display:flex;align-items:center}
 .viewer.nohist{grid-template-columns:minmax(0,1fr)}
 .histbtn{display:inline-flex;align-items:center;gap:6px}
 .histbtn[aria-pressed=true]{background:var(--hover);border-color:#c9c4b5}
@@ -141,6 +152,9 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
   <div class="grp"><b>Backup state</b>
     <button data-k="busy" data-v="1">Backing up</button>
     <button data-k="busy" data-v="0">Backed up</button></div>
+  <div class="grp"><b>Window</b>
+    <button data-k="width" data-v="wide">Wide</button>
+    <button data-k="width" data-v="narrow">Narrowest (760 px)</button></div>
   <div class="grp"><b>Show</b>
     <button data-k="guides" data-v="1">Alignment line</button></div>
   <span class="hint">Click specs, status icons, the x on Deleted rows, and Remove on a project.</span>
@@ -161,14 +175,14 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <li>While backing up, the Backup tile spins instead of showing a dot.</li>
     <li>Locking keeps GitHub's copy and only stops new edits. The group is called <b>Locked</b>. No semicolons in any wording.</li>
     <li>The app logo sits right of the name, in place of the orange dot (owner's pick, 2026-11-27).</li>
-    <li>The History button in a spec's title row shows or hides Version history. Spec Vault remembers the choice.</li>
+    <li>A slim toolbar sits above each spec: where it lives on the left (tool › type), and icon buttons on the right for Copy, Open on GitHub and Version history. The title is its own line below, so nothing wraps into the buttons. Try Window → Narrowest: Version history hides on its own, and the clock button opens it over the text.</li>
     <li>Search finds text inside specs and shows the matching line. Try "tests".</li>
     <li>In Needs backing up, a spec's upload icon backs up only that spec now. The group's icon backs up everything.</li>
   </ol>
 </div>
 
 <script>
-const S = { nav:'B', logo:'right', busy:'1', guides:'0', hist:true,
+const S = { nav:'B', logo:'right', busy:'1', guides:'0', hist:true, width:'wide', histOver:false, copied:false,
   sideView:'folders', page:'search', sel:null, q:'', dialog:null,
   closed:new Set(), deleted:new Set(), searchFocus:false };
 
@@ -317,18 +331,32 @@ function searchPage(){
 function viewer(){
   const s=spec(S.sel);
   const gone=s.gone, locked=s.st==='local';
-  const histBtn=`<button class="btn histbtn" aria-pressed="${S.hist}" title="${S.hist?'Hide':'Show'} version history" data-hist="1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History</button>`;
-  return `<div class="viewer ${S.hist?'':'nohist'}"><div class="vpage">
-    <div class="titlerow"><h1 class="h1">${esc(s.name)}</h1><button class="btn">Copy</button>${!locked&&!gone?'<button class="btn">Open on GitHub</button>':''}${histBtn}</div>
-    <p class="meta">${s.type} · ${s.tool}${s.project?' · '+esc(s.project):''}</p>
+  const narrow=S.width==='narrow';
+  const showHist = narrow ? S.histOver : S.hist;
+  const I = {
+    copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+    copied:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    gh:'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>',
+    hist:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+  };
+  const crumbs=[s.tool, s.type].concat(s.project?[s.project]:[]).map(esc).join('<span class="sep">›</span>');
+  const tools=`<div class="vbar"><div class="crumbs">${crumbs}${gone?'<span class="tag del">Deleted</span>':''}</div>
+    <div class="ibtns">
+      <button class="ib" title="${S.copied?'Copied':'Copy this version'}" aria-label="Copy this version" data-copy="1">${S.copied?I.copied:I.copy}</button>
+      ${!locked&&!gone?`<button class="ib" title="Open on GitHub" aria-label="Open on GitHub">${I.gh}</button>`:''}
+      <button class="ib" aria-pressed="${!!showHist}" title="${showHist?'Hide':'Show'} version history" aria-label="Version history" data-hist="1">${I.hist}</button>
+    </div></div>`;
+  const panel=`<aside class="hist ${narrow?'over':''}"><h2>Version history</h2>
+      <div class="ver on">Current<small>${s.t}</small></div>
+      <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
+      <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside>`;
+  return `<div class="viewer ${showHist&&!narrow?'':'nohist'}"><div class="vpage">${tools}
+    <h1 class="h1 vtitle">${esc(s.name)}</h1>
     ${gone?`<div class="note warn">${gone==='file'?'The original file was deleted.':'You removed this project folder.'} Every saved version is still here. Use Copy to get it back.</div>`:''}
     ${!gone?`<div class="bar"><label><input type="checkbox" ${locked?'checked':''} data-lock="${s.id}"> Always local</label>
       ${locked?'<span style="color:var(--muted)">New edits stay on this Mac. GitHub keeps the last backed-up copy.</span>':''}</div>`:''}
     <div class="doc">${esc(s.text)}</div></div>
-    ${S.hist?`<aside class="hist"><h2>Version history</h2>
-      <div class="ver on">Current<small>${s.t}</small></div>
-      <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
-      <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside>`:''}</div>`;
+    ${showHist?panel:''}</div>`;
 }
 function dialog(){
   const d=S.dialog; if(!d) return '';
@@ -351,6 +379,7 @@ function render(){
     ? `<div class="brand">${ico.logo(26)}<span>Spec Vault</span></div>`
     : `<div class="brand"><span>Spec Vault</span>${ico.logo(26)}</div>`;
   const app=document.getElementById('app');
+  app.classList.toggle('narrow', S.width==='narrow');
   const guideTop = 20 + 26 + 12; // sidebar padding + brand + gap = first nav row
   app.style.setProperty('--top', guideTop+'px');
   app.innerHTML = `<nav class="side" style="padding-top:20px">${brand}${nav()}
@@ -366,7 +395,7 @@ document.querySelector('.ctl').addEventListener('click',e=>{const b=e.target.clo
 const app=document.getElementById('app');
 app.addEventListener('input',e=>{if(e.target.id==='mainq'||e.target.id==='sideq'){S.q=e.target.value;S.page='search';S.searchFocus=true;render();}});
 app.addEventListener('click',e=>{
-  const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-hist],[data-open],[data-tog],[data-side],[data-page]');
+  const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-hist],[data-copy],[data-open],[data-tog],[data-side],[data-page]');
   if(!t) return; S.searchFocus=false;
   const d=t.dataset;
   if(d.cancel){S.dialog=null;}
@@ -382,9 +411,10 @@ app.addEventListener('click',e=>{
   else if(d.rmproj){e.stopPropagation();S.dialog={kind:'rmproj',p:d.rmproj};}
   else if(d.up){e.stopPropagation();spec(d.up).st='ok';}
   else if(d.upall){e.stopPropagation();live().forEach(s=>{if(s.st==='wait')s.st='ok';});}
-  else if(d.open){S.sel=d.open;S.page='viewer';}
+  else if(d.open){S.sel=d.open;S.page='viewer';S.histOver=false;}
   else if(d.tog){S.closed.has(d.tog)?S.closed.delete(d.tog):S.closed.add(d.tog);}
-  else if(d.hist){S.hist=!S.hist;}
+  else if(d.hist){ if(S.width==='narrow') S.histOver=!S.histOver; else S.hist=!S.hist; }
+  else if(d.copy){S.copied=true;render();setTimeout(()=>{S.copied=false;render();},1200);return;}
   else if(d.side){S.sideView=d.side;}
   else if(d.page){S.page='search';S.searchFocus=true;}
   render();
