@@ -126,6 +126,8 @@ npm test      # run the tests
 
 The Vite and Vitest configs live in `config/`; `forge.config.mts` at the root points to them.
 
+The specs and plans live in `docs/superpowers/` (start with the [v1 spec](docs/superpowers/specs/2026-11-24-spec-vault-v1-design.md), then the [v2 spec](docs/superpowers/specs/2026-11-25-spec-vault-v2-design.md)). The design mockups they were built from are in `docs/design/`: `v1/index.html`, the screens in `v2/` (read its [README](docs/design/v2/README.md) first), and the icon placements in `logo/`. GitHub shows HTML files as source, so open them in a browser to see them rendered, for example `open docs/design/v1/index.html`. The mockups are a visual reference only: where they and the spec differ, the spec wins.
+
 To build the universal (Apple Silicon + Intel) unsigned DMG:
 
 ```sh
