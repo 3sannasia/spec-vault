@@ -78,14 +78,32 @@ async function boot() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(2000);
   });
+  // The splash's fade-out timer starts once React commits the previous step.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(500);
+  });
   return r;
 }
 
 describe('App', () => {
+  it('[BRAND-03] shows the main page behind the fading splash, then removes the splash', async () => {
+    render(<App />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(650);
+    });
+    expect(document.querySelector('.splash.splash-leaving')).not.toBeNull();
+    expect(document.querySelector('.app')).not.toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(document.querySelector('.splash')).toBeNull();
+  });
+
   it('shows home after the splash and refetches on specs-changed', async () => {
     await boot();
     expect(api.whenReady).toHaveBeenCalledTimes(1);
     expect(screen.getAllByText('Reviewer').length).toBeGreaterThan(0);
+    expect(document.querySelector('.splash')).toBeNull();
 
     list = [spec('a', 'Reviewer'), spec('b', 'Planner')];
     await act(async () => {

@@ -30,6 +30,7 @@ function addFolderMessage(r: AddFolderResult): string | null {
 export function App() {
   const [ready, setReady] = useState(false);
   const [splashDone, setSplashDone] = useState(false);
+  const [splashGone, setSplashGone] = useState(false);
   const [vaultError, setVaultError] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -124,6 +125,7 @@ export function App() {
   const onOpened = useCallback(() => void refresh(), [refresh]);
 
   const finishSplash = useCallback(() => setSplashDone(true), []);
+  const removeSplash = useCallback(() => setSplashGone(true), []);
   const addFolder = useCallback(() => {
     setNotice(null);
     void window.specVault.addFolder().then(
@@ -143,10 +145,14 @@ export function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
 
-  if (!splashDone) return <Splash done={ready} onFinished={finishSplash} />;
+  const splash = splashGone ? null : <Splash done={ready} onFinished={finishSplash} onGone={removeSplash} />;
+  if (!splashDone) return splash;
 
+  // The main page fades in behind the splash while the splash fades out.
   return (
-    <div className="app" style={{ gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)` }}>
+    <>
+      {splash}
+    <div className="app app-enter" style={{ gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)` }}>
       <Sidebar
         specs={specs}
         route={route}
@@ -195,5 +201,6 @@ export function App() {
           <ConnectDialog state={github} onClose={closeConnect} />
         ))}
     </div>
+    </>
   );
 }

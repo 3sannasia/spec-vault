@@ -52,6 +52,23 @@ button:focus-visible {
   justify-content: center;
   gap: 10px;
   background: var(--bg);
+  z-index: 100;
+}
+/* The main page fades in behind the splash while it fades out (0.3 s, SPLASH_FADE_MS). */
+.splash-leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease-out;
+}
+.app-enter {
+  /* backwards, not both: a transform left on .app would become the containing block for fixed dialogs. */
+  animation: app-enter 0.3s ease-out backwards;
+}
+@keyframes app-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
 }
 .splash-icon {
   width: 120px;
@@ -95,7 +112,8 @@ button:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .splash-page,
-  .splash-name {
+  .splash-name,
+  .app-enter {
     animation: none;
   }
 }
