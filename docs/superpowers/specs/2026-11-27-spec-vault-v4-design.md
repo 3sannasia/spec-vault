@@ -22,7 +22,7 @@ v4 covers only these (owner's decision, 2026-11-27):
    - a lock that keeps GitHub's copy
    - no semicolons in anything the user reads
    - the app logo beside the name
-   - a slim viewer toolbar with icon buttons, and a way to hide Version history
+   - a slim viewer toolbar with icon buttons, and a Version history panel that can be hidden and resized
 
 Merging the v1 to v3 specs and the spec-drift CI check are not part of v4 (owner's decision, 2026-11-27).
 
@@ -282,10 +282,18 @@ The how was proposed by the builder. The owner approves it with this document.
   - With the panel hidden, the spec's text takes the full width.
   - The choice applies to every spec and is remembered across launches. The panel shows by default, so new users find the history, which is the app's core value (builder's call).
   - If an older version is open when the panel is hidden, the viewer goes back to the current version (builder's call: an older version shown without the panel that picked it would be confusing).
-- **Narrow windows** (builder's call, following Obsidian and VS Code). When the window is narrower than 1,000 px, Version history doesn't take its own column, whatever the saved choice.
-  - The clock button opens the panel over the right side of the text, with a shadow.
+- **Resizable width** (owner's decision, 2026-11-27, like the left sidebar's in v2). Dragging the panel's left edge changes its width.
+  - The width is between 220 px and 420 px, with a default of 270 px (builder's call).
+  - The edge shows a resize cursor and highlights while dragging.
+  - Double-clicking the edge resets it to 270 px.
+  - It can also be focused and resized with the left and right arrow keys, 16 px per press.
+  - The width is remembered across launches.
+  - Resizable, remembered panels are standard practice in apps like VS Code, Obsidian and Finder, so this isn't a bad practice. The limits keep either panel from squeezing the spec's text (builder's call).
+- **The left sidebar** stays resizable as in v2 (SB-06: 200 to 420 px, default 260 px, remembered across launches).
+- **When the text would get too thin** (builder's call, following Obsidian and VS Code). If showing Version history as a column would leave the spec's text narrower than 420 px, the panel gives up its column, whatever the saved choice.
+  - The clock button opens the panel over the right side of the text, with a shadow, at its saved width.
   - Clicking the clock again, pressing Escape or opening another spec closes it.
-  - Widening the window brings back the saved choice.
+  - Once there is room again (a wider window or a narrower sidebar), the saved choice comes back.
 - **Minimum window size** (builder's call). The window can't be made narrower than 760 px or shorter than 440 px, the sizes the layout checks use, so the sidebar and the toolbar always fit.
 
 **Scenarios: viewer toolbar and Version history**
@@ -293,7 +301,8 @@ The how was proposed by the builder. The owner approves it with this document.
 - **VIEW-05 Toolbar.** Given the viewer, then a toolbar above the title shows tool › type on the left and the Copy, Open on GitHub (when pushed) and Version history icon buttons on the right, each with its accessible name. The title has no buttons beside it. When the user clicks Copy, then the shown version is copied and the button briefly shows a check with "Copied".
 - **VIEW-06 Hide version history.** Given a wide window, when the user clicks the clock, then the panel hides and the button is no longer pressed. When they click it again, then the panel shows. After a restart, then the panel is as they left it. On first launch, then it shows.
 - **VIEW-07 Hiding while an older version is open.** Given an older version is shown, when the user hides the panel, then the viewer shows the current version.
-- **VIEW-08 Narrow window.** Given a window narrower than 1,000 px, then Version history has no column of its own. When the user clicks the clock, then the panel opens over the text. Clicking it again, pressing Escape or opening another spec closes it. This is checked in a real browser (`test/layout/`).
+- **VIEW-08 Narrow window.** Given a window where a Version history column would leave the text narrower than 420 px, then the panel has no column of its own. When the user clicks the clock, then the panel opens over the text. Clicking it again, pressing Escape or opening another spec closes it. This is checked in a real browser (`test/layout/`).
+- **VIEW-10 Resizable Version history.** Given the panel, when the user drags its left edge, then its width changes between 220 and 420 px. Double-clicking the edge resets it to 270 px. With the edge focused, the left and right arrows change it by 16 px. After a restart, then the width is the same.
 - **VIEW-09 Nothing wraps into the title.** Given the narrowest window (760 px) and a long spec name, then the toolbar is one row 32 px tall, and its buttons stay on that row. This is checked in a real browser (`test/layout/`).
 
 ### Wording: no semicolons

@@ -26,7 +26,12 @@ button{font:inherit;color:inherit}
 .ctl button{background:#4a4740;border:0;border-radius:6px;padding:4px 10px;color:#f0eee6;cursor:pointer}
 .ctl button[aria-pressed=true]{background:var(--accent);color:#fff}
 .ctl .hint{opacity:.7}
-.frame{margin:16px auto;max-width:1240px;height:760px;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--bg);position:relative}
+.frame{margin:16px auto;max-width:1240px;height:760px;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;grid-template-columns:var(--lw,260px) minmax(0,1fr);background:var(--bg);position:relative}
+.rz{position:absolute;top:0;bottom:0;width:7px;cursor:col-resize;z-index:4;touch-action:none}
+.rz::after{content:'';position:absolute;left:2px;top:0;bottom:0;width:3px;background:transparent;transition:background .12s}
+.rz:hover::after,.rz.drag::after{background:#b5562f}
+.rz.left{left:calc(var(--lw,260px) - 4px)}
+.rz.right{right:calc(var(--rw,270px) - 4px)}
 /* --- sidebar --- */
 .side{border-right:1px solid var(--line);padding:var(--top) 10px 14px;display:flex;flex-direction:column;min-height:0}
 .brand{display:flex;align-items:center;gap:8px;padding:0 8px 12px;font-family:var(--serif);font-weight:500;font-size:24px;line-height:1}
@@ -96,7 +101,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .tag.del{background:var(--del);color:var(--accent-ink)}
 .time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;padding-top:4px}
 .empty{color:var(--muted);font-size:13px;margin-top:16px}
-.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px;position:relative}
+.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--rw,270px);position:relative}
 .vbar{display:flex;align-items:center;gap:12px;height:32px;margin-bottom:18px}
 .crumbs{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crumbs .sep{margin:0 6px;color:#b5b0a3}
@@ -105,7 +110,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .ib:hover{background:var(--hover)}
 .ib[aria-pressed=true]{background:var(--hover);color:var(--accent-ink)}
 .vtitle{margin:0 0 12px;overflow-wrap:anywhere}
-.hist.over{position:absolute;top:0;right:0;bottom:0;width:270px;background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
+.hist.over{position:absolute;top:0;right:0;bottom:0;width:var(--rw,270px);background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
 .frame.narrow{max-width:760px}
 .hist h2{height:32px;display:flex;align-items:center}
 .viewer.nohist{grid-template-columns:minmax(0,1fr)}
@@ -175,6 +180,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <li>While backing up, the Backup tile spins instead of showing a dot.</li>
     <li>Locking keeps GitHub's copy and only stops new edits. The group is called <b>Locked</b>. No semicolons in any wording.</li>
     <li>The app logo sits right of the name, in place of the orange dot (owner's pick, 2026-11-27).</li>
+    <li>Drag the edge of the sidebar or of Version history to resize it. Double-click an edge to reset it. Both widths are remembered. If the spec's text would get thinner than 420 px, Version history opens over the text instead.</li>
     <li>A slim toolbar sits above each spec: where it lives on the left (tool › type), and icon buttons on the right for Copy, Open on GitHub and Version history. The title is its own line below, so nothing wraps into the buttons. Try Window → Narrowest: Version history hides on its own, and the clock button opens it over the text.</li>
     <li>Search finds text inside specs and shows the matching line. Try "tests".</li>
     <li>In Needs backing up, a spec's upload icon backs up only that spec now. The group's icon backs up everything.</li>
@@ -182,7 +188,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 </div>
 
 <script>
-const S = { nav:'B', logo:'right', busy:'1', guides:'0', hist:true, width:'wide', histOver:false, copied:false,
+const S = { nav:'B', logo:'right', busy:'1', guides:'0', hist:true, lw:260, rw:270, width:'wide', histOver:false, copied:false,
   sideView:'folders', page:'search', sel:null, q:'', dialog:null,
   closed:new Set(), deleted:new Set(), searchFocus:false };
 
@@ -331,7 +337,8 @@ function searchPage(){
 function viewer(){
   const s=spec(S.sel);
   const gone=s.gone, locked=s.st==='local';
-  const narrow=S.width==='narrow';
+  const fw=document.getElementById('app').clientWidth||1240;
+  const narrow=(fw - S.lw - S.rw) < 420; // text column would be too thin: history overlays instead
   const showHist = narrow ? S.histOver : S.hist;
   const I = {
     copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
@@ -356,7 +363,7 @@ function viewer(){
     ${!gone?`<div class="bar"><label><input type="checkbox" ${locked?'checked':''} data-lock="${s.id}"> Always local</label>
       ${locked?'<span style="color:var(--muted)">New edits stay on this Mac. GitHub keeps the last backed-up copy.</span>':''}</div>`:''}
     <div class="doc">${esc(s.text)}</div></div>
-    ${showHist?panel:''}</div>`;
+    ${showHist?panel:''}${showHist&&!narrow?'<div class="rz right" data-rz="right" title="Drag to resize. Double-click to reset."></div>':''}</div>`;
 }
 function dialog(){
   const d=S.dialog; if(!d) return '';
@@ -380,10 +387,12 @@ function render(){
     : `<div class="brand"><span>Spec Vault</span>${ico.logo(26)}</div>`;
   const app=document.getElementById('app');
   app.classList.toggle('narrow', S.width==='narrow');
+  app.style.setProperty('--lw', S.lw+'px'); app.style.setProperty('--rw', S.rw+'px');
   const guideTop = 20 + 26 + 12; // sidebar padding + brand + gap = first nav row
   app.style.setProperty('--top', guideTop+'px');
   app.innerHTML = `<nav class="side" style="padding-top:20px">${brand}${nav()}
       <div class="scroll">${S.sideView==='folders'?foldersView():backupView()}</div>${footer()}</nav>
+    <div class="rz left" data-rz="left" title="Drag to resize. Double-click to reset."></div>
     <main class="main">${S.page==='viewer'?viewer():searchPage()}</main>
     ${S.guides==='1'?`<div class="guide" style="top:${guideTop}px"><span>first row line</span></div>`:''}
     ${dialog()}`;
@@ -420,6 +429,19 @@ app.addEventListener('click',e=>{
   render();
 });
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
+// Resizing both panels. Widths are remembered (the app keeps them across launches).
+const LIM={left:[200,420,260], right:[220,420,270]};
+try{const w=JSON.parse(localStorage.getItem('sv4-widths')||'{}'); if(w.lw)S.lw=w.lw; if(w.rw)S.rw=w.rw;}catch(e){}
+const saveW=()=>{try{localStorage.setItem('sv4-widths',JSON.stringify({lw:S.lw,rw:S.rw}));}catch(e){}};
+let drag=null;
+app.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-rz]');if(!r)return;e.preventDefault();
+  drag={side:r.dataset.rz,x:e.clientX,start:r.dataset.rz==='left'?S.lw:S.rw,el:r};r.classList.add('drag');r.setPointerCapture(e.pointerId);});
+app.addEventListener('pointermove',e=>{if(!drag)return;const [mn,mx]=LIM[drag.side];
+  const dx=e.clientX-drag.x; const v=Math.max(mn,Math.min(mx,drag.start+(drag.side==='left'?dx:-dx)));
+  if(drag.side==='left'){S.lw=v;app.style.setProperty('--lw',v+'px');}else{S.rw=v;app.style.setProperty('--rw',v+'px');}});
+app.addEventListener('pointerup',()=>{if(!drag)return;drag=null;saveW();render();});
+app.addEventListener('dblclick',e=>{const r=e.target.closest('[data-rz]');if(!r)return;
+  if(r.dataset.rz==='left')S.lw=LIM.left[2];else S.rw=LIM.right[2];saveW();render();});
 render();
 </script>
 </body>
