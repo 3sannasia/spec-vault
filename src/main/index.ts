@@ -18,6 +18,7 @@ import { userRoot } from './sources/toolPaths';
 import { ReadState } from './state/readState';
 import { SyncEngine } from './sync/syncEngine';
 import { checkForUpdate } from './update';
+import { applyUserDataOverride } from './userDataOverride';
 import { Vault, VaultConflictError } from './vault/vault';
 
 const VAULT_CONFLICT_MESSAGE =
@@ -235,6 +236,10 @@ function setDevDockIcon(): void {
   if (app.isPackaged || process.platform !== 'darwin') return;
   app.dock?.setIcon(path.join(app.getAppPath(), 'assets/icon/icon.png'));
 }
+
+// First, so a test copy (SPEC_VAULT_USER_DATA) gets its own settings folder and its own
+// single-instance lock, and nothing below reads the default userData path.
+applyUserDataOverride(app, process.env);
 
 if (!app.requestSingleInstanceLock()) {
   // Another Spec Vault is running (and syncing the same vault); let it handle things.
