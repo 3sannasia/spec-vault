@@ -14,7 +14,7 @@ const specs = Array.from({ length: count }, (_, i) => ({
   format: 'markdown',
   sourcePath: `${folder}/.claude/spec-${i}.md`,
   resolvedPath: `${folder}/.claude/spec-${i}.md`,
-  rootPath: `${folder}/.claude`,
+  rootPath: folder,
   sourceRemoved: false,
   updatedAt: '2026-01-01T00:00:00.000Z',
   contentHash: `hash${i}`,
