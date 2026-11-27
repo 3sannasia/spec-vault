@@ -18,7 +18,7 @@ Repeat until the owner says the app matches their vision.
 4. **Align:** revise spec and mockup with the owner until both agree. Don't plan before that.
 5. **Plan** (`superpowers:writing-plans`) in `docs/superpowers/plans/`.
 6. **Build** from the plan and the spec for the version being built; read an earlier spec only when something seems wrong (`superpowers:subagent-driven-development`, `superpowers:test-driven-development`), then review (`superpowers:requesting-code-review`).
-7. **Verify:** check the touched "(checked by hand)" scenarios in the running app on the final state. Fix what the change broke, test first; record bugs already on `main` instead.
+7. **Verify:** smoke-test the app end to end on the final state, never on the owner's real files. Make a temporary home with a few specs (for example `.claude/CLAUDE.md` and `.claude/commands/review.md`), then run `SPEC_VAULT_HOME=<tmp>/home SPEC_VAULT_DIR=<tmp>/vault SPEC_VAULT_USER_DATA=<tmp>/data npm start`. Smoke checks: the app launches, the specs are listed, and opening, searching and locking a spec and adding and removing a folder work. Then check the touched "(checked by hand)" scenarios. Fix what the change broke, test first; record bugs already on `main` instead. Any check you can't see for yourself goes under "For you to check" in the PR.
 8. **Owner tests the app.** Their feedback goes back into the spec first, then the loop repeats.
 
 ## Gates
