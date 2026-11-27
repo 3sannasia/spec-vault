@@ -335,6 +335,22 @@ The agreed mockup for v2 is committed in [`docs/design/v2/`](../../design/v2/REA
 
 Look and feel follow v1, plus each tool's brand color and logo in the sidebar (see Sidebar grouping): cream background (#f0eee6), paper panels (#fdfcf8), Newsreader serif for titles, system sans for everything else, clay accent (#d97757) for the brand dot beside "Spec Vault", and #b5562f for primary buttons (which keeps white text readable). Unread specs are shown in bold, not with a dot. Status colors: green check (#3f6b2a), clay loading symbol (#b5562f), red ✗ (#a2321a), grey lock (#4a4740). Every status icon is a real button with a label that says what clicking it does (for example "Waiting to push. Click to lock it to this Mac"), at least 28 px in the sidebar (22 px in the Backup view's Needs backing up group, where an upload icon follows it) and 44 px on the home page.
 
+### Logo, splash and share image
+
+The app icon from v1 (concept A1, "Tilted drop": a coral folder with a white page dropping into it, on cream; source `assets/icon/icon.svg`) is also used in three more places (owner's decision, 2026-11-26). The agreed mockup is [`docs/design/logo/placements.html`](../../design/logo/placements.html); where it and this section differ, this section wins.
+
+- **Splash screen.** When the app opens, the icon's folder and page appear on the cream background without the rounded tile. The page drops into the folder while "Spec Vault" fades in below it in Newsreader, both at the same time, taking about 0.6 seconds. The owner chose this over the page dropping first and the name appearing after (about 1.3 seconds) so the splash isn't a burden on someone opening the app to work (owner's decision, 2026-11-26). It replaces v1's cursive "Spec Vault" written out by a pen, and the Great Vibes font is no longer bundled (builder's call). As in v1, the splash plays while the startup scan runs. Once both the animation and the scan are done, the splash fades out while the main page fades in behind it and grows slightly, from 98% to full size, over about 0.3 seconds, so the whole splash takes about 0.9 seconds when the scan is quick (owner's decision, 2026-11-26, chosen over the logo shrinking into the sidebar). The main page takes clicks as soon as it starts to appear. A click or a key press while the page is dropping skips the rest of the drop; the main page still waits for the startup scan (builder's call). If the system's "Reduce motion" setting is on, the icon and name appear still, the splash doesn't wait for an animation, and the main page replaces it without the fade.
+- **README header.** The README opens with the icon centered above the name, then the line "Every version of your AI specs, saved in a vault **you** own." with "you" in bold, then a "Download for Mac" link to the Releases page. There is no tile listing the supported tools (owner's decision, 2026-11-26).
+- **Share image.** `assets/social/social-preview.png` (1280 × 640) is the picture shown when the repo link is shared: the icon on the left, and on the right "Spec Vault" in Newsreader, "Every version of your AI specs, saved in a vault **you** own." and, in clay, "For Claude, Codex, and More · Free for Mac" (owner's decision, 2026-11-26, including the capital M). Its source is `assets/social/social-preview.html`. GitHub doesn't read this image from the repository, so the owner uploads it in the repo's Settings → General → Social preview once the repo is public; GitHub doesn't offer that setting on a private repo.
+- The sidebar keeps the coral dot beside "Spec Vault" for now.
+
+**Scenarios**
+
+- **BRAND-01 Splash.** Given the app opens, then the splash shows the icon's folder and page and the name "Spec Vault", and the main page appears only once both the 0.6-second animation and the startup scan are done, whichever finishes last. How it moves is also checked by hand.
+- **BRAND-02 Reduced motion.** Given "Reduce motion" is on, when the app opens, then the splash doesn't wait for the animation, and the main page replaces it without a fade as soon as the startup scan is done.
+- **BRAND-03 Crossfade into the main page.** Given the animation and the startup scan are done, then the main page appears behind the splash and takes clicks, and the splash fades out over 0.3 seconds and is then removed. How the fade and the slight growth look is also checked by hand.
+- **BRAND-04 Skip.** Given the page is still dropping, when the user clicks or presses a key, then the splash stops waiting for the animation, and the main page appears as soon as the startup scan is done.
+
 ### Safety and read-only
 
 - Discovery and the vault stay exactly as read-only toward tools as in v1. The only new writes are to Spec Vault's own settings folder (the library repo, sync state) and to the connected GitHub repo.
@@ -361,5 +377,7 @@ Look and feel follow v1, plus each tool's brand color and logo in the sidebar (s
 - **Owner:** confirm Spec Vault may show the Claude Code, Codex, Cursor and Devin logos (each company's brand guidelines), and get the official logo files and colors. If a logo can't be used, that tool keeps a colored badge with its name.
 - Verify every Devin and legacy Windsurf path on a real install; Devin's docs are mid-transition from Windsurf.
 - Verify the Cursor commands path, still open from v1.
+- **Owner:** upload `assets/social/social-preview.png` in the repo's Settings → General → Social preview when the repo goes public. GitHub doesn't show that setting on this private repo (checked 2026-11-26).
+- Open: whether the sidebar should show the app icon instead of the coral dot beside "Spec Vault".
 - Let "Choose another repo" return to the repo list instead of cancelling.
 - Confirm the exact Octokit calls for listing an installation's repos with a user token (`GET /user/installations/{installation_id}/repositories`) when planning.

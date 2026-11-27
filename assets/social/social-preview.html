@@ -1,0 +1,74 @@
+<!doctype html>
+<!--
+  Source for assets/social/social-preview.png, the 1280 x 640 image shown when the repo link is shared.
+  Re-render after editing (needs npm install for the font):
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --hide-scrollbars \
+    --window-size=1280,640 --screenshot=assets/social/social-preview.png assets/social/social-preview.html
+  Then upload the PNG in the repo's Settings > General > Social preview.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: 'Newsreader';
+        font-weight: 500;
+        src: url('../../node_modules/@fontsource/newsreader/files/newsreader-latin-500-normal.woff2') format('woff2');
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+      }
+      body {
+        background: #f0eee6;
+        color: #2b2a27;
+        font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+        display: flex;
+        align-items: center;
+        gap: 80px;
+        padding: 0 110px;
+        box-sizing: border-box;
+      }
+      img {
+        width: 380px;
+        height: 380px;
+        flex: none;
+        margin: -30px;
+      }
+      h1 {
+        font-family: 'Newsreader', Georgia, serif;
+        font-weight: 500;
+        font-size: 92px;
+        line-height: 1;
+        margin: 0;
+      }
+      .pitch {
+        font-size: 32px;
+        line-height: 1.4;
+        color: #5e5b52;
+        margin: 24px 0 0;
+        max-width: 600px;
+      }
+      .pitch b {
+        color: #2b2a27;
+      }
+      .for {
+        font-size: 24px;
+        color: #c0613f;
+        margin: 30px 0 0;
+        letter-spacing: 0.02em;
+      }
+    </style>
+  </head>
+  <body>
+    <img src="../icon/icon.svg" alt="" />
+    <div>
+      <h1>Spec Vault</h1>
+      <p class="pitch">Every version of your AI specs, saved in a vault <b>you</b> own.</p>
+      <p class="for">For Claude, Codex, and More · Free for Mac</p>
+    </div>
+  </body>
+</html>
