@@ -43,7 +43,7 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
 
 ## Automated checks before merge
 
-GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which cost the least) runs these on every push and pull request. The owner makes it a required check on `main`, so a pull request can't merge while one fails.
+GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which cost the least) runs these on every push and pull request. Once the repo is public, the owner makes it a required check on `main`, so a pull request can't merge while one fails (see Open items).
 
 - **`npm test`:** the unit tests, including SB-24 and SB-25 for the stuck project folder. They test the rule itself (only added folders show under Projects), so they catch the bug however the bad state arises.
 - **`npm run lint`:** added once the one-time reformat has landed.
@@ -111,5 +111,5 @@ The pull request goes to the owner only when every check it touches passes, or t
 - The first `npm start` of a fresh clone once showed a blank window: Vite's dependency hashes didn't match, and a reload fixed it. It didn't happen again with the cache cleared. Watch for it.
 - `test/specScenarios.test.ts` reads only the v2 spec, so SB-24 to SB-26 aren't enforced yet. Make it read this spec too when building v3.
 - The app's current behavior is spread across the v1, v2 and v3 specs, and each agent reads only the spec it is implementing (owner's decision, 2026-11-26, as in GitHub Spec Kit and Kiro). If piecing behavior together across versions starts to cost more than it saves, merge them into one current spec, as OpenSpec does.
-- **Owner:** make the GitHub test workflow a required check on `main` (repo Settings → Branches), so failing checks block the merge.
+- **Owner:** make the GitHub test workflow a required check on `main` (repo Settings → Branches) once the repo is public. GitHub's free plan doesn't offer required checks on private repos (checked 2026-11-26). Until then, the checks run on every pull request but don't block merging: the owner, who approves every merge, looks for a green Test run first.
 - The Verify tooling (`/test-app`, its fixtures and scripts; plan Task 7) is built in its own pull request after the v3 fixes merge (owner's decision, 2026-11-26: finish the fixes first on limited usage). Until then, Verify falls back to checking the touched "(checked by hand)" scenarios in the running app, as CLAUDE.md says.
