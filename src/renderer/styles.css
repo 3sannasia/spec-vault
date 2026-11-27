@@ -1,4 +1,4 @@
-/* Palette and layout follow design/index.html. Fonts are bundled via @fontsource (see main.tsx). */
+/* Palette and layout follow docs/design/v1/index.html. Fonts are bundled via @fontsource (see main.tsx). */
 :root {
   --bg: #f0eee6;
   --paper: #fdfcf8;
