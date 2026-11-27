@@ -85,7 +85,7 @@ The how was proposed by the builder. The owner approves it with this document.
   - While the search page is open, its border shows the clay accent.
 - **The search page.** This is the main page, which v2 called Recent.
   - With the box empty, its heading is "Recent" and it lists every spec newest first, as before.
-  - Typing from any page (including the viewer) opens this page. The heading becomes “Results for “<query>””, and the list narrows as the user types.
+  - Typing in the box opens this page from any page, including the viewer. Keys typed elsewhere are not sent to the box (builder's call: Copy and other shortcuts keep working). The heading becomes “Results for “<query>””, and the list narrows as the user types.
   - Clearing the box shows Recent again. Escape in the box clears it (builder's call).
   - The box stays visible even when there are no specs. The page then shows "No specs found yet" as in v1 (builder's call, since the box is now part of the sidebar's frame).
 - **What matches.** Matching ignores case and is plain text, with no patterns. A spec matches when the query appears in any of these:
@@ -210,6 +210,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **A spec never pushed.** It is never pushed, as before.
 - **Unlocking.** The spec's latest version goes in the next backup as one commit. Versions recorded while it was locked are not pushed one by one (owner's decision, 2026-11-27).
 - **Locking while commits wait.** If the spec has commits waiting (for example while offline), they are still removed before the next push (v2's LOCK-08). GitHub keeps whatever it last received.
+- **Edits on GitHub to a locked spec's file** are kept without pausing backups, since the user asked Spec Vault to leave that file alone. On unlock, the Mac's latest version is pushed as a new commit on top, so the GitHub edit stays in the repo's history (builder's call, matching v2's "Use my Mac's version").
 - **Locked and then deleted.** If a locked spec's source file is deleted, its file on GitHub stays where it is. It doesn't move to `deleted/` (builder's call: locked means GitHub's copy is left alone).
 - **Open on GitHub.** The button stays hidden for locked specs, as in v2 and the mockup.
 
@@ -251,6 +252,8 @@ The how was proposed by the builder. The owner approves it with this document.
   - The other waiting specs stay in their batch, and the batch's one-minute timer is not reset.
   - The spec's commits come before the others' in the library. Each commit keeps its version's time (builder's call: commit order follows push order).
 - **While a push is running.** The chosen spec goes up in a push right after it (builder's call).
+- **Same safety rules as Back up all now.** It never skips a check. While syncing is paused (an edit on GitHub, a public repo, a link in the repo) or GitHub can't be reached, it does exactly what Back up all now does in that state (builder's call). Needs backing up isn't shown while GitHub isn't connected, so neither button is.
+- **A path already on GitHub.** If the spec's path holds a file Spec Vault no longer manages (for example a spec deleted with the x whose original came back), the spec gets a suffixed path as in v2's LIB-02. Spec Vault never overwrites a file it doesn't manage (builder's call).
 - **While it runs.** The spec's icon keeps spinning, the footer says "Backing up…", and the spec shows the check mark when its push succeeds.
 - **If it fails.** The spec shows ✗, and the usual retry schedule applies to everything waiting (builder's call).
 - **Deleted specs.** A deleted spec that still has versions waiting is listed under Needs backing up and can be backed up the same way. Once backed up, deleted specs aren't listed in the Backup view (builder's call).
@@ -277,7 +280,7 @@ The how was proposed by the builder. The owner approves it with this document.
 
 ### Wording: no semicolons
 
-Nothing the user reads uses a semicolon (owner's decision, 2026-11-27: short separate sentences read more easily). Every message in the app and the README is split into sentences. The builder sweeps every existing string, not only the ones v4 adds.
+Nothing the user reads uses a semicolon (owner's decision, 2026-11-27: short separate sentences read more easily). Every message in the app, the README and the library README Spec Vault generates on GitHub is split into sentences. Commit messages and error text passed through from git or GitHub are not covered (builder's call). The builder sweeps every existing string, not only the ones v4 adds.
 
 **Scenarios: wording**
 
