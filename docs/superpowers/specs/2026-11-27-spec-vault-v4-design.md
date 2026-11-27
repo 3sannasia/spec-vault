@@ -1,0 +1,324 @@
+# Spec Vault v4: search inside specs, one-spec backup, and a cleaner sidebar
+
+Status: draft for the owner's approval. Date: 2026-11-27. Builds on the v1, v2 and v3 designs: what they established still holds unless this document changes it. Read them only when you need that earlier behavior.
+
+## Intent and why
+
+The owner used the app end to end on 2026-11-27 and listed what got in the way. v4 fixes that list and builds two features held over from v2. Each change makes the app easier to start using and to keep using (the project's rule: customer experience and adoption drive decisions).
+
+v4 covers only these (owner's decision, 2026-11-27):
+
+1. **Search inside a spec's text**, showing the matching line under each result. Until now, search covered only names, tools and types.
+2. **Backing up one spec on its own**, for "I just made an important edit and want it safe now". The other waiting specs keep their usual timer (owner's decision, 2026-11-27).
+3. **The owner's list from using the app:**
+   - no bold names in the sidebar
+   - "No longer in use" becomes **Deleted**, with a way to delete specs from Spec Vault
+   - status icons at the right edge of the sidebar
+   - icons on the tiles
+   - a search box in place of the Recent tile
+   - aligned top edges across the window
+   - spinning waiting icons
+   - a spinner on the Backup tile while backing up
+   - a lock that keeps GitHub's copy
+   - no semicolons in anything the user reads
+   - the app logo beside the name
+
+Merging the v1 to v3 specs and the spec-drift CI check are not part of v4 (owner's decision, 2026-11-27).
+
+## Goals
+
+- Find a spec by anything written inside it, from one search box that is always in the sidebar.
+- Back up one spec right now without waiting for or pushing anything else.
+- Make the Mac copy and the GitHub copy easy to reason about. Spec Vault only ever decides what is pushed **from now on**. It never takes away a copy that is already on GitHub because the user locked or deleted a spec (owner's decision, 2026-11-27).
+- A calmer, tidier sidebar. Nothing the user can click sits right against a spec's name.
+
+## Non-goals (v4)
+
+- Writing anything into a tool's or project's folders. Spec Vault stays read-only toward them (owner's decision, 2026-11-27, restating v2). There is no restore. "Getting a spec back" means Copy.
+- Removing or rewriting anything on GitHub when a spec is locked or deleted (owner's decision, 2026-11-27). The user can delete files on github.com themselves.
+- Searching earlier versions. Search reads each spec's latest version only (builder's call: that is what someone looking for "my spec about X" wants, and it keeps results to one per spec).
+- Regular expressions or fuzzy matching in search.
+
+## Anti-goals
+
+Failures even if they technically work. All of v2's anti-goals still apply.
+
+- Locking or deleting a spec removes or changes a file on GitHub.
+- Backing up one spec pushes another spec's versions, or resets the other specs' timer.
+- A search result shows a spec the user deleted with the x button.
+- Text appears in search results from a version that isn't the spec's latest.
+
+## Constraints
+
+Everything in the v2 and v3 constraints. The look and wording follow the approved v4 mockup (see Visual design).
+
+## Approaches
+
+The how was proposed by the builder. The owner approves it with this document.
+
+- **Locks and the x button share one rule: "GitHub keeps what it has".**
+  - *Chosen:* the backup keeps a list of library files it must leave alone. A locked spec's file stays at its last pushed content. A file whose spec was deleted with the x button stops being managed by Spec Vault at all. One rule means one place enforces "never removes from GitHub".
+  - *Rejected:* handling locks and deletes separately. That is simpler at first, but the guarantee would then live in two places that can drift apart.
+- **Backing up one spec reuses how locked specs are left out.**
+  - *Chosen:* a backup already skips locked specs. "Back up this spec now" runs a backup at once that leaves out every spec except the chosen one.
+  - *Rejected:* a separate push path for one spec. It means more code and a second way for a push to go wrong.
+- **Search reads the latest versions on the fly.**
+  - *Chosen:* the main process searches the latest version of each spec as the user types. Libraries are small (hundreds of files), so it is instant without an index.
+  - *Rejected:* a search index. It would pay off only at thousands of specs.
+- **Where search lives.** Two options were mocked up:
+  - *A:* Search as a third tile beside Folders and Backup.
+  - *B (chosen, owner's decision, 2026-11-27):* a search box at the top of the sidebar.
+
+  B leaves the tiles to switch only the sidebar, which removes the odd mix of a page button next to a sidebar switch. It also makes in-text search easy to find.
+- **Where the logo goes.**
+  - *Chosen (owner's decision, 2026-11-27):* right of "Spec Vault".
+  - *Rejected:* left of the name.
+
+## Design
+
+### Search
+
+- **Search box.** A search box sits at the top of the sidebar, under "Spec Vault", above the Folders | Backup switch. It replaces the Recent tile (owner's decision, 2026-11-27).
+  - The box has a magnifier icon, the placeholder "Search specs" and a "⌘K" hint at its right.
+  - Clicking it or pressing ⌘K anywhere in the app focuses it.
+  - While the search page is open, its border shows the clay accent.
+- **The search page.** This is the main page, which v2 called Recent.
+  - With the box empty, its heading is "Recent" and it lists every spec newest first, as before.
+  - Typing from any page (including the viewer) opens this page. The heading becomes “Results for “<query>””, and the list narrows as the user types.
+  - Clearing the box shows Recent again. Escape in the box clears it (builder's call).
+  - The box stays visible even when there are no specs. The page then shows "No specs found yet" as in v1 (builder's call, since the box is now part of the sidebar's frame).
+- **What matches.** Matching ignores case and is plain text, with no patterns. A spec matches when the query appears in any of these:
+  - its name, tool or type label
+  - its tags ("Locked", "Deleted", "Also used by <tool>")
+  - the text of its latest version. For a skill, that includes its other saved text files, not only `SKILL.md` (builder's call: a script or checklist is part of the skill).
+- **The matching line.**
+  - Under each result whose text matched, one line shows the line number and the first matching line, with the match highlighted in a soft clay mark.
+  - A long line is shortened around the match.
+  - If the match is in a skill file other than `SKILL.md`, the file name comes before the line number (builder's call).
+  - A result that matched only by name, tool, type or tag shows no line.
+- **Order and opening.** Results stay newest first. Clicking a result opens the spec.
+- **No match.** The page says "No specs match “<query>”."
+- **Speed.** Results update as the user types, within about 200 ms for a library of 1,000 specs (builder's call). Typing waits for a short pause (about 100 ms) before searching (builder's call).
+- **Unread.** Unread specs keep their **bold** names on this page (see Sidebar).
+
+**Scenarios: search**
+
+- **SRCH-01 Search box.** Given any page, when the user presses ⌘K or clicks the sidebar's search box, then the box is focused. When they type, then the search page opens with the heading “Results for “<query>””. When they clear the box or press Escape in it, then the heading is "Recent" and every spec is listed newest first.
+- **SRCH-02 What matches.** Given specs whose name, tool, type, tag or latest text contains the query in another case, then each one is listed. Given a spec whose earlier version contains the query but whose latest doesn't, then it isn't listed.
+- **SRCH-03 The matching line.** Given a spec whose text matches, then its result shows the line number and the first matching line with the match highlighted. Given a match in a skill's other file, then the file name comes first. Given a match only in the name, then no line is shown.
+- **SRCH-04 Locked and deleted specs.** Given a locked spec and a deleted spec, then the search page shows them with a "Locked" and a "Deleted" tag, and searching "locked" or "deleted" finds them.
+- **SRCH-05 No match.** Given a query nothing matches, then the page says "No specs match “<query>”."
+- **SRCH-06 Speed.** Given 1,000 specs, when the user types, then results update within about 200 ms (checked by hand).
+
+### Sidebar
+
+- **Logo** (owner's decision, 2026-11-27). The app icon's folder and page, without the rounded tile, sit to the right of "Spec Vault", about 26 px tall and centered on the name. This replaces the coral dot and settles v2's open item about it.
+- **Tiles with icons** (owner's decision, 2026-11-27).
+  - The Folders | Backup switch works as in v2, but each part now has an icon before its label: a folder for Folders and the upload arrow for Backup.
+  - A part shrinks slightly (to 95%) while pressed, so a click always shows (builder's call, from the owner's note that re-clicking Recent did nothing visible).
+- **The Backup tile's state.**
+  - While changes wait or push, or the first upload runs, the Backup tile's upload arrow becomes the spinning icon. It no longer shows the grey dot (owner's decision, 2026-11-27).
+  - The clay dot (not connected) and the red dot (needs attention) stay as in v2.
+  - When everything is backed up, the tile shows the arrow and no dot.
+  - The button's accessible name still says the state in words.
+- **Status icons at the right edge** (owner's decision, 2026-11-27, replacing v2's "right after the name").
+  - In Folders and in the Backup view, each spec row's status icon sits at the row's right edge. The space between the name and the icon is empty, so clicking near the end of a name opens the spec instead of starting the lock dialog.
+  - In Needs backing up, the upload icon sits just left of the status icon.
+  - A long name is shortened with an ellipsis before it reaches the icons.
+  - Icon sizes are unchanged from v2.
+  - The trash icon on a Projects folder and the x on Deleted rows sit at the same right edge.
+- **No bold in the sidebar** (owner's decision, 2026-11-27). The sidebar no longer shows unread names in bold, and screen readers no longer hear "changed since you last opened it" there (builder's call: the sidebar no longer shows unread at all, for anyone). The search page still shows unread specs in bold, with the screen-reader text. The rules for what counts as unread are unchanged.
+- **Spinning waiting icon** (owner's decision, 2026-11-27). The waiting icon is a clay arc that turns once about every 0.9 seconds, wherever it appears (sidebar, search page, Backup tile). When macOS's "Reduce motion" setting is on, it stays still (builder's call: Reduce motion is a choice the user made). The footer stays calm text ("Backing up…") as in v2.
+- **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's spec title row and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
+
+**Scenarios: sidebar**
+
+- **SB-27 Search box replaces Recent.** Given the sidebar, then it shows the search box above a Folders | Backup switch and no Recent tile. When Folders or Backup is clicked, then exactly that part is pressed and the scroll area swaps views. The view is back to Folders after a restart.
+- **SB-28 Tile icons and Backup state.** Given the switch, then Folders shows a folder icon and Backup an upload arrow. Given changes waiting or pushing, then the Backup tile shows the spinning icon and no dot. Given not connected, then a clay dot shows. Given an error or pause, then a red dot shows. Given everything backed up, then it shows no dot. In each case, its accessible name says the state in words ("Backup, backing up").
+- **SB-29 Icons at the right edge.** Given the sidebar in Folders and in Backup, then every spec row's status icon, every Projects folder's trash icon and every Deleted row's x end at the scroll area's right edge (within 4 px), and a long name ends in an ellipsis before them. This is checked in a real browser (`test/layout/`).
+- **SB-30 No bold in the sidebar.** Given an unread spec, then its sidebar name is regular weight with no "changed since you last opened it" text. On the search page, it is bold with that text. When the spec is opened, then it is regular there too.
+- **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
+- **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the spec title row and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
+- **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
+
+### Deleted
+
+**One place for specs whose original is gone** (owner's decision, 2026-11-27). The top-level folder "No longer in use" is renamed **Deleted**, everywhere it appears. That includes the sidebar, the scenarios that name it and the folder in the library repo (see Library repo).
+
+- A note sits at the top of the group: "Previous saved versions still exist" (owner's wording, 2026-11-27: for a removed project the files still exist, so "gone" would be wrong)
+- Deleted holds two kinds of specs:
+  - **Specs whose file was deleted in its tool.** They are listed directly under Deleted.
+  - **Specs from a project folder the user removed.** They are grouped under a folder named after the project.
+
+  Project folders come first, then the loose specs, each sorted by name (builder's call).
+- As in v2, Deleted uses a grey icon (a trash can), starts closed on first launch, and a spec whose file comes back returns to its normal folder.
+- **Why keep them.** The README promises your work survives deleting the original file. Keeping deleted specs is that promise.
+- **Getting a spec back.** Open it and use Copy. Spec Vault stays read-only toward tools and projects (owner's decision, 2026-11-27).
+
+**Viewer for a deleted spec.**
+- A note above the text says one of these:
+  - "The original file was deleted. Every saved version is still here. Use Copy to get it back."
+  - for a removed project, "You removed this project folder. Every saved version is still here. Use Copy to get it back."
+- There is no Always local checkbox and no Open on GitHub button. Version history works as usual.
+
+**Search page.** Deleted specs show a "Deleted" tag, replacing v1's "source removed", and no status icon.
+
+**Removing a project folder** (owner's decision, 2026-11-27).
+- How to start it is unchanged from v2: the trash icon on its row, or right-click → Remove Folder….
+- The dialog:
+  - title: “Remove “<folder>”?”
+  - body: "Spec Vault stops watching this folder. Nothing in the folder changes." then "Its specs move to Deleted, and their history stays on GitHub." While GitHub isn't connected, the last sentence is "Its specs move to Deleted." (builder's call).
+  - buttons: Remove and Cancel, with Cancel the default.
+- On Remove, the folder leaves Projects, and its specs appear under Deleted in a folder with the project's name, with all versions kept.
+- A spec also found through another watched folder stays where it is (v2).
+- Re-adding the same folder brings its specs back to Projects with their history (builder's call: a spec's identity is its path).
+- v3's rule for project folders that aren't among the added folders (SB-24) now puts their specs under Deleted in the same way.
+
+**Deleting from Spec Vault with the x button** (owner's decision, 2026-11-27).
+- **Where it shows.** Every row under Deleted, both specs and project folders, has an x at its right edge. It shows on hover and on keyboard focus, like the Projects trash icon. Its label is "Delete <name> from Spec Vault".
+- **The dialog.**
+  - title: “Delete “<name>” from Spec Vault?”
+  - subtitle: "Spec" or "Project and its specs"
+  - body: see the wording question under Open items
+  - buttons: **Delete**, in red, and **Cancel**, the default.
+- **On Delete.** The spec, or every spec in that project folder, is removed:
+  - The sidebar, the search page and search results no longer show it.
+  - Its files are removed from the vault in a new vault commit, and its read state and lock setting are forgotten (builder's call).
+  - A project folder under Deleted disappears when its last spec is deleted.
+- **GitHub keeps its copy** (owner's decision, 2026-11-27).
+  - Nothing is committed to the library repo for this.
+  - The file on GitHub stays exactly as it is, and Spec Vault stops managing it. If someone later edits it on github.com, the edit is kept like any outside file, with no pause.
+  - The generated library README keeps listing it while the file is in the repo (builder's call).
+- **If the original comes back.** If the deleted file reappears in its tool later, Spec Vault finds it as a new spec. It starts unread, as v1 says for specs found after the first scan (builder's call).
+
+**Scenarios: deleted**
+
+- **DEL-01 Deleted group.** Given a spec whose source file is gone, then the sidebar shows it under Deleted (not "No longer in use"), below the note "Previous saved versions still exist", and the viewer says "The original file was deleted. Every saved version is still here. Use Copy to get it back." with no Always local checkbox and no Open on GitHub.
+- **DEL-02 Removing a project folder.** Given a folder under Projects, then it shows a trash icon on hover and focus, and right-clicking offers "Remove Folder…". Tool folders have neither. When the user chooses either, then a dialog titled “Remove “<folder>”?” explains what happens, with Cancel as the default. On Remove, Spec Vault stops watching the folder, and its specs appear under Deleted in a folder named after the project, with their versions kept. Nothing on disk changes. While GitHub isn't connected, the dialog leaves out the GitHub sentence.
+- **DEL-03 Deleting a spec.** Given a spec under Deleted, then an x shows on hover and focus. When the user clicks it, then a dialog asks “Delete “<name>” from Spec Vault?” with Cancel as the default. On Delete, the spec is gone from the sidebar, the search page and results, and its files leave the vault. The library repo gets no commit, and the spec's file on GitHub is unchanged.
+- **DEL-04 Deleting a project.** Given a removed project under Deleted, when the user clicks its x and confirms, then every spec in it is deleted as in DEL-03, and the folder disappears.
+- **DEL-05 After the x, GitHub's copy is outside Spec Vault.** Given a spec deleted with the x that was on GitHub, when someone edits that file on github.com, then the next backup keeps the edit and doesn't pause.
+- **DEL-06 The original comes back.** Given a spec deleted with the x, when its source file reappears, then Spec Vault records it as a new, unread spec.
+- **DEL-07 Library folder.** Given a pushed spec whose source file is deleted, when the next backup runs, then its last version moves to `deleted/`. Given an existing library with a `no-longer-in-use/` folder, then the first v4 backup moves it to `deleted/` in one commit.
+
+### Locking keeps GitHub's copy
+
+**What locking means now** (owner's decision, 2026-11-27, reversing v2). Locking a spec means **new edits stay on this Mac**. The copy already on GitHub stays as it is. Locking no longer removes it from the repo. The reason for the reversal: removing the copy surprised the owner, and a lock should only stop future pushes.
+
+- **A spec already on GitHub.** When it is locked, the library keeps its file at the last pushed content, and no commit removes it. Versions recorded while it's locked never enter the library (v2's LOCK-05 still holds for them).
+- **A spec never pushed.** It is never pushed, as before.
+- **Unlocking.** The spec's latest version goes in the next backup as one commit. Versions recorded while it was locked are not pushed one by one (owner's decision, 2026-11-27).
+- **Locking while commits wait.** If the spec has commits waiting (for example while offline), they are still removed before the next push (v2's LOCK-08). GitHub keeps whatever it last received.
+- **Locked and then deleted.** If a locked spec's source file is deleted, its file on GitHub stays where it is. It doesn't move to `deleted/` (builder's call: locked means GitHub's copy is left alone).
+- **Open on GitHub.** The button stays hidden for locked specs, as in v2 and the mockup.
+
+**Wording** (owner's decision, 2026-11-27).
+- **Lock dialog.**
+  - title: "Lock to this Mac?"
+  - body: "New edits stay on this Mac and aren’t backed up." When the spec has a copy on GitHub, a second line adds "The copy already on GitHub stays as it is." (builder's call: that sentence would be wrong for a spec never pushed).
+  - buttons: **Cancel** and **Lock**.
+- **Unlock dialog.**
+  - title: "Back up to GitHub?"
+  - body: "Your latest version goes up in the next backup." While GitHub isn't connected: "Your latest version is backed up once GitHub is connected."
+  - buttons: **Cancel** and **Back up**.
+  - The mockup's title "Back up again?" was not used (builder's call): "again" is wrong for a spec that was locked before it was ever pushed.
+- **Backup view.**
+  - The group "Locked to this Mac" is now just **Locked**.
+  - A note under the group's specs says "New edits stay on this Mac. GitHub keeps the last backed-up copy."
+  - The per-row note "Removing from GitHub on next backup" and v3's "…the current copy is removed on the next backup" are gone, since nothing is removed.
+  - "Couldn't back up" stays.
+- **Viewer.** Next to a ticked Always local, it says "New edits stay on this Mac. GitHub keeps the last backed-up copy." If the spec was never pushed, it says only "New edits stay on this Mac." (builder's call).
+- **Search page.** The tag "Local only" becomes "Locked", matching the group name.
+
+**Scenarios: locking**
+
+- **LOCK-12 Locking keeps GitHub's copy.** Given a pushed spec, when it is locked and then edited, then no backup removes or changes its library file, and none of the new versions enter the library.
+- **LOCK-13 Lock and unlock wording.** Given a pushed spec, when the user locks it, then the dialog says "New edits stay on this Mac and aren’t backed up." and "The copy already on GitHub stays as it is.". Given a spec never pushed, then only the first sentence shows. When the user unlocks with GitHub connected, then it says "Your latest version goes up in the next backup.". When they unlock while not connected, then it says "Your latest version is backed up once GitHub is connected."
+- **LOCK-14 Locked wording elsewhere.** Given a locked spec that was pushed, then the Backup view's Locked group says "New edits stay on this Mac. GitHub keeps the last backed-up copy." and the viewer says the same next to Always local. Given a locked spec never pushed, then the viewer says "New edits stay on this Mac."
+- **LOCK-15 Unlock sends the latest only.** Given a pushed spec edited three times while locked, when it is unlocked and the backup runs, then the library gets one commit, holding the latest version.
+- **LOCK-16 Locked, then deleted.** Given a locked spec that is on GitHub, when its source file is deleted, then its library file stays at the same path and content.
+
+### Back up one spec now
+
+(owner's decision, 2026-11-27: "I just made an important edit and want it safe now".)
+
+- **Where it is.** In the Backup view's Needs backing up group, each spec's upload icon backs up **only that spec**, right away.
+  - It shows "Back up this spec now" on hover.
+  - Screen readers hear "Back up <name> now".
+- **Back up all.** The group's own upload icon ("Back up all now") still backs up everything waiting, as in v2.
+- **What gets pushed.** All of that spec's waiting versions, as one commit per version with their original times, as usual.
+  - The other waiting specs stay in their batch, and the batch's one-minute timer is not reset.
+  - The spec's commits come before the others' in the library. Each commit keeps its version's time (builder's call: commit order follows push order).
+- **While a push is running.** The chosen spec goes up in a push right after it (builder's call).
+- **While it runs.** The spec's icon keeps spinning, the footer says "Backing up…", and the spec shows the check mark when its push succeeds.
+- **If it fails.** The spec shows ✗, and the usual retry schedule applies to everything waiting (builder's call).
+- **Deleted specs.** A deleted spec that still has versions waiting is listed under Needs backing up and can be backed up the same way. Once backed up, deleted specs aren't listed in the Backup view (builder's call).
+
+**Scenarios: one spec**
+
+- **ONE-01 Back up one spec.** Given specs A and B waiting, when the user clicks A's upload icon, then A's waiting versions are pushed at once, and B stays waiting and is pushed when the original timer ends. A's button is named "Back up A now".
+- **ONE-02 Back up all now.** Given specs waiting, when the user clicks the upload icon after "Needs backing up", then everything waiting is pushed at once.
+- **ONE-03 During a push.** Given a push is running, when the user backs up one spec that isn't in it, then that spec is pushed right after, on its own.
+- **ONE-04 Backup view groups.** Given locked, waiting, failed and backed-up specs, when the Backup view opens, then the groups are Locked, Needs backing up and Backed up · N, in that order, each hidden when empty. Backed up starts collapsed. A deleted spec appears only while it has versions waiting.
+
+### Wording: no semicolons
+
+Nothing the user reads uses a semicolon (owner's decision, 2026-11-27: short separate sentences read more easily). Every message in the app and the README is split into sentences. The builder sweeps every existing string, not only the ones v4 adds.
+
+**Scenarios: wording**
+
+- **WORD-01 No semicolons.** Given every screen, dialog, banner, footer state and tooltip the app can show, then none of their visible text or accessible names contains a semicolon.
+
+### Library repo
+
+- The folder for deleted specs is `deleted/` (was `no-longer-in-use/`). An existing library's folder moves there in one commit on the first v4 backup (builder's call, so the repo matches the app). Removed projects' specs move to `deleted/projects/<project>/…`.
+- Locked specs' files and files of specs deleted with the x are left exactly as they are (see above).
+
+### Replaced scenarios
+
+These earlier scenarios describe behavior v4 changes. Their tests are rewritten under the new IDs, and nothing tests the old IDs again. Lines below start with the bare ID so `test/specScenarios.test.ts` can read them: it treats a replaced ID as retired, so it needs no test and no test may name it (builder's call).
+
+- SB-09, replaced by DEL-02
+- SB-13, replaced by SB-30
+- SB-14, replaced by SB-27
+- SB-15, replaced by SB-28
+- SB-16, replaced by ONE-04
+- SB-17, replaced by LOCK-14
+- SB-18, replaced by ONE-01 and ONE-02
+- LOCK-03, replaced by LOCK-13
+- LOCK-06, replaced by LOCK-12
+- LOCK-09, replaced by SRCH-04
+- LOCK-11, replaced by LOCK-14
+- LIB-03, replaced by DEL-07
+
+Other earlier scenarios that name "No longer in use" (SB-01, SB-03, SB-05, SB-24) now read "Deleted". Their tests change only that name.
+
+### Visual design
+
+The approved mockup is [`docs/design/v4/index.html`](../../design/v4/index.html), with its rules in [`docs/design/v4/README.md`](../../design/v4/README.md) (owner's approval, 2026-11-27). Where it and this document differ, this document wins. The differences are the unlock title, and "Reduce motion" stopping the spinner instead of slowing it.
+
+Look and feel are otherwise v2's (colors, fonts, sizes). SAFE-03 now checks against this mockup.
+
+### README
+
+The README changes with v4, and its screenshots are updated to match the new sidebar:
+- "Find any spec" describes the sidebar search box and searching inside specs. The `find-a-spec.gif` is recorded again.
+- The locking paragraph says a lock keeps GitHub's copy and only stops new edits.
+- It describes Deleted, removing a folder, the x button and "Back up this spec now".
+- It has no semicolons.
+
+## Left to the builder
+
+- Fine visual details beyond the mockup.
+- How search reads and caches the latest versions, as long as it meets SRCH-02 and SRCH-06.
+- How the backup tracks the files it must leave alone.
+- How WORD-01 finds every visible string (for example, rendering each screen and state in tests).
+
+## Open items
+
+- **Owner, wording of the x dialog.** The approved mockup says "Its saved versions are deleted from this Mac. This can’t be undone. The copy on GitHub stays as it is."
+  - Spec Vault keeps versions as a git repo in `~/SpecVault`. Removing a spec there makes a new commit, but its old versions stay in that folder's git history.
+  - Truly erasing them would mean rewriting the vault's history, which puts every other spec's history at risk.
+  - Builder's recommendation: keep the history and say "It’s removed from Spec Vault. The copy on GitHub stays as it is." Awaiting the owner.
+- Jumping to the matching line when a search result is opened: a possible later step.
+- Still open from v2 and v3 (GitHub App registration, tool logos, real installs, releases, the required check): unchanged.

@@ -247,7 +247,7 @@ function foldersView(){
   const gone=L.filter(s=>s.gone);
   if(gone.length){
     const gp=[...new Set(gone.filter(s=>s.gone==='project').map(s=>s.project))];
-    let kids='<div class="gnote">Originals are gone. Every saved version is still here.</div><ul class="fold">';
+    let kids='<div class="gnote">Previous saved versions still exist</div><ul class="fold">';
     kids+=gp.map(p=>folder('g-'+p,p,ico.folder(13,'#8a867b'),gone.filter(s=>s.project===p).map(s=>specRow(s,{del:true})).join(''),
       {extra:`<button class="x" title="Delete from Spec Vault" aria-label="Delete ${p} from Spec Vault" data-delproj="${p}">${ico.x}</button>`})).join('');
     kids+='</ul>'+gone.filter(s=>s.gone==='file').map(s=>specRow(s,{del:true})).join('');
