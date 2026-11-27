@@ -11,3 +11,8 @@
 ## Not checked
 
 <!-- Plain language and why, e.g. "Real GitHub App sign-in: the App isn't registered yet". Usually "None". -->
+
+## Before merging
+
+- [ ] Title says in plain words what changed for the user, and matches the final diff
+- [ ] README text and screenshots checked: <!-- updated, or no change needed and why -->
