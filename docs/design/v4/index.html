@@ -334,11 +334,12 @@ function searchPage(){
       <span class="time">${s.t}</span><button class="stat" data-lock="${s.id}" title="${statLabel(s.st)}">${s.gone?'':statIcon(s.st)}</button></li>`).join('')}</ul>`
       :`<p class="empty">No specs match “${esc(S.q.trim())}”.</p>`}</div>`;
 }
+// History opens over the text when a column would leave the text thinner than 420 px.
+function histOverlay(){const fw=document.getElementById('app').clientWidth||1240;return (fw - S.lw - S.rw) < 420;}
 function viewer(){
   const s=spec(S.sel);
   const gone=s.gone, locked=s.st==='local';
-  const fw=document.getElementById('app').clientWidth||1240;
-  const narrow=(fw - S.lw - S.rw) < 420; // text column would be too thin: history overlays instead
+  const narrow=histOverlay();
   const showHist = narrow ? S.histOver : S.hist;
   const I = {
     copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
@@ -422,13 +423,13 @@ app.addEventListener('click',e=>{
   else if(d.upall){e.stopPropagation();live().forEach(s=>{if(s.st==='wait')s.st='ok';});}
   else if(d.open){S.sel=d.open;S.page='viewer';S.histOver=false;}
   else if(d.tog){S.closed.has(d.tog)?S.closed.delete(d.tog):S.closed.add(d.tog);}
-  else if(d.hist){ if(S.width==='narrow') S.histOver=!S.histOver; else S.hist=!S.hist; }
+  else if(d.hist){ if(histOverlay()) S.histOver=!S.histOver; else S.hist=!S.hist; }
   else if(d.copy){S.copied=true;render();setTimeout(()=>{S.copied=false;render();},1200);return;}
   else if(d.side){S.sideView=d.side;}
   else if(d.page){S.page='search';S.searchFocus=true;}
   render();
 });
-document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.histOver){S.histOver=false;render();return;}if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
 // Resizing both panels. Widths are remembered (the app keeps them across launches).
 const LIM={left:[200,420,260], right:[220,420,270]};
 try{const w=JSON.parse(localStorage.getItem('sv4-widths')||'{}'); if(w.lw)S.lw=w.lw; if(w.rw)S.rw=w.rw;}catch(e){}
