@@ -1,6 +1,6 @@
 # Spec Vault v4: search inside specs, one-spec backup, and a cleaner sidebar
 
-Status: draft for the owner's approval. Date: 2026-11-27. Builds on the v1, v2 and v3 designs: what they established still holds unless this document changes it. Read them only when you need that earlier behavior.
+Status: approved by the owner, 2026-11-27. Date: 2026-11-27. Builds on the v1, v2 and v3 designs: what they established still holds unless this document changes it. Read them only when you need that earlier behavior.
 
 ## Intent and why
 
