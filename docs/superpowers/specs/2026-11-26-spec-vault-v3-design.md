@@ -4,7 +4,7 @@ Status: draft for approval. Date: 2026-11-26. Builds on the v1 and v2 designs; e
 
 ## Intent and why
 
-The first end-to-end test of `main` (2026-11-26, at `8f0e6aa`) passed all 442 unit tests. The running app still had a layout bug that no unit test could catch, because jsdom has no layout. The test also found a state the sidebar can't get out of. v3 fixes both, and makes the hand checks before a pull request specific enough to catch this kind of bug.
+The first end-to-end test of `main` (2026-11-26, at `8f0e6aa`) passed all 442 unit tests. The running app still had a layout bug that no unit test could catch, because jsdom has no layout. The test also found a state the sidebar can't get out of. v3 fixes both, adds automated checks so the same bugs can't merge again, and adds a Verify step where Claude tests the app end to end before every pull request.
 
 Every bug the test found must be caught automatically before a merge to `main` (owner's decision, 2026-11-26). It is done without a Playwright end-to-end suite (owner's decision, 2026-11-26: too costly for what it adds). The unit tests already cover the main process, including real pushes to a local git server, and every screen's behavior. Each finding instead gets the cheapest automated check that catches it; see "Automated checks before merge". Only what no script can judge stays a hand check: how motion looks and the Dock icon.
 
@@ -26,7 +26,7 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
   v3 behavior:
   - On every startup scan, a spec whose project folder isn't among the added folders moves to No longer in use, with its versions kept. The sidebar then only ever shows Projects folders Spec Vault is watching (builder's call).
   - The trash icon and Remove Folder… appear only on folders that are in the added folders.
-  - If removing a folder fails, the top banner says so instead of failing silently (builder's call).
+  - If removing a folder fails, the top banner says “Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.” with its usual close button, instead of failing silently. It reuses the existing banner, so there's no mockup; the owner approves the wording with this spec (builder's call).
 - **Lint is clean and checked on every pull request.** `npm run lint` fails on `main`: `oxfmt --check` reports 98 of 118 files, and oxlint warns about an unused `sha256` (`src/main/vault/vault.ts:22`).
   - Reformat once with `npm run lint:fix`, in its own commit with nothing else in it, so the diff is reviewable.
   - After that, `npm run lint` runs in CI and before every pull request (builder's call).
@@ -34,7 +34,7 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
 **Scenarios: fixes**
 
 - **SB-14 Only watched project folders.** Given stored specs whose project folder is not among the added folders, when the app starts, then those specs are under No longer in use with their versions kept, and no Projects folder is shown for that folder.
-- **SB-15 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says it couldn't be removed.
+- **SB-15 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says “Couldn't remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.”
 
 ## Automated checks before merge
 
@@ -46,7 +46,7 @@ GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which co
   - It opens the built main page in an Electron window (Electron already ships Chromium, so nothing new is installed).
   - A stand-in for the app's API returns more specs than fit, and the window is 440 px tall.
   - It measures that the folder tree scrolls and that the backup footer and Add folder sit fully inside the window, then exits pass or fail. It takes a few seconds; on Linux CI it runs under `xvfb-run` (builder's call).
-  - Each layout check names its scenario ID, like the unit tests, so `test/specScenarios.test.ts` counts it.
+  - Layout checks live in `test/layout/` as `*.layout.ts` files, and each names its scenario ID like the unit tests. `test/specScenarios.test.ts` also scans those files, so SB-16 counts as tested (builder's call).
 
 **Scenarios: automated checks**
 
@@ -61,12 +61,12 @@ GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which co
 **How it works.** A project skill, `/test-app`, packages the steps the 2026-11-26 test used, so each run repeats a script rather than rediscovering it (builder's call):
 
 1. **Clean build.** A fresh checkout of the branch: `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run lint`, `npm run check:layout`, `npm run package`. The output is one line per command.
-2. **Fixture home, never the owner's data.** The app starts with `SPEC_VAULT_HOME`, `SPEC_VAULT_DIR` and a temporary settings folder pointing at fixtures in `test/fixtures/verify/`, and with GitHub replaced by the local test git server. The fixtures include the edge cases that hid bugs:
+2. **Fixture home, never the owner's data.** The app starts with `SPEC_VAULT_HOME` and `SPEC_VAULT_DIR` pointing at a copy of `test/fixtures/verify/`, and with a new `SPEC_VAULT_USER_DATA` override that moves Electron's settings folder (`app.setPath('userData')` before the app is ready) to a temporary folder. The separate settings folder also gives the test copy its own single-instance lock, so it runs alongside the owner's copy (builder's call). GitHub stays not connected: Verify doesn't sign in or push. Backup is covered by the unit tests, which push to a real local git server, and a test-only sign-in path in the shipped app would be a risk for no gain (builder's call). The fixtures include the edge cases that hid bugs:
    - specs for every tool, and more specs than fit;
    - a project folder that has been deleted;
    - stored specs from a folder that is no longer added;
    - a locked spec and an unread spec.
-   Nothing the owner uses is read or written, and the owner's own copy of Spec Vault keeps running.
+   Nothing the owner uses is read or written.
 3. **Drive the app through scripts.** The app starts on a debugging port, with background throttling off so timings are real even when the window is hidden. Scripts in `scripts/verify/` take screenshots, record the splash timeline, measure layout at 440 px tall, and run main-process checks. Each prints a short result.
 4. **Walk the list.** The agent checks a fixed smoke list on every run, plus the "(checked by hand)" scenarios the change touches. It opens a screenshot only where judgment is needed (does this match the mockup?), not to re-check what a script already measured.
 5. **Report what needs the owner.** The pull request follows `.github/pull_request_template.md`:
@@ -76,7 +76,7 @@ GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which co
 
    Passes aren't listed and scenario IDs aren't named. Required checks show the passes, and an agent can find the touched scenarios from the diff and the spec. Listing them would bury what needs the owner's attention (owner's decision, 2026-11-26). Past pull requests show why the checklist matters: PR #8 merged with "Still to check by hand: … SB-07 …" in its prose, and unticked boxes are harder to miss.
 
-**Smoke list (every run):** the app launches and lists the fixture specs with no errors logged; the splash timings (about 0.6 s drop, 0.3 s fade, click and key skip, reduced motion); the sidebar at 440 px tall and with more specs than fit; the lock dialog's Cancel leaves the spec unchanged; the backup footer after a push to the test server; the packaged app opens.
+**Smoke list (every run):** the app launches and lists the fixture specs with no errors logged; the splash timings (about 0.6 s drop, 0.3 s fade, click and key skip, reduced motion); the sidebar at 440 px tall and with more specs than fit; the lock dialog's Cancel leaves the spec unchanged; the not-connected backup footer; the packaged app opens.
 
 **Rules.**
 - A pull request doesn't go to the owner while a touched "(checked by hand)" scenario is unchecked, unless the reason is something no one can check yet (for example the GitHub App isn't registered).
