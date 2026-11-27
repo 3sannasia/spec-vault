@@ -283,7 +283,7 @@ The how was proposed by the builder. The owner approves it with this document.
   - The choice applies to every spec and is remembered across launches. The panel shows by default, so new users find the history, which is the app's core value (builder's call).
   - If an older version is open when the panel is hidden, the viewer goes back to the current version (builder's call: an older version shown without the panel that picked it would be confusing).
 - **Resizable width** (owner's decision, 2026-11-27, like the left sidebar's in v2). Dragging the panel's left edge changes its width.
-  - The width is between 180 px and 420 px, with a default of 270 px (minimum: owner's decision, 2026-11-27, the narrowest width that fits its entries, such as “3:12 PM ✓ · Current” and “Updated in Claude Code”).
+  - The width is between 140 px and 420 px, with a default of 270 px (minimum: owner's decision, 2026-11-27, so the panel can stay a slim column on small screens). Below about 180 px, text that doesn't fit (the heading, a label like “Updated in Claude Code”) ends in an ellipsis and shows in full on hover. The time and ✓ always show (builder's call).
   - The edge shows a resize cursor and highlights while dragging.
   - Double-clicking the edge resets it to 270 px.
   - It can also be focused and resized with the left and right arrow keys, 16 px per press.
@@ -302,7 +302,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **VIEW-06 Hide version history.** Given a wide window, when the user clicks the clock, then the panel hides and the button is no longer pressed. When they click it again, then the panel shows. After a restart, then the panel is as they left it. On first launch, then it shows.
 - **VIEW-07 Hiding while an older version is open.** Given an older version is shown, when the user hides the panel, then the viewer shows the current version.
 - **VIEW-08 Narrow window.** Given a window where a Version history column would leave the text narrower than 420 px, then the panel has no column of its own. When the user clicks the clock, then the panel opens over the text. Clicking it again, pressing Escape or opening another spec closes it. This is checked in a real browser (`test/layout/`).
-- **VIEW-10 Resizable Version history.** Given the panel, when the user drags its left edge, then its width changes between 180 and 420 px. Double-clicking the edge resets it to 270 px. With the edge focused, the left and right arrows change it by 16 px. After a restart, then the width is the same.
+- **VIEW-10 Resizable Version history.** Given the panel, when the user drags its left edge, then its width changes between 140 and 420 px, and at 140 px each entry still shows its time in full. Double-clicking the edge resets it to 270 px. With the edge focused, the left and right arrows change it by 16 px. After a restart, then the width is the same.
 - **VIEW-09 Nothing wraps into the title.** Given the narrowest window (760 px) and a long spec name, then the toolbar is one row 32 px tall, and its buttons stay on that row. This is checked in a real browser (`test/layout/`).
 
 ### Wording: no semicolons
