@@ -126,7 +126,6 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
 .vtitle{margin:0 0 12px;overflow-wrap:anywhere}
 .hhead{display:flex;align-items:center;gap:8px}
 .hhead h2{flex:1;min-width:0}
-.hist.over{position:absolute;top:calc(var(--top) + 40px);right:0;bottom:0;border-top-left-radius:10px;padding-top:12px;width:var(--rw,270px);background:var(--bg);box-shadow:-8px 0 24px rgba(43,42,39,.14);z-index:2}
 .frame.narrow{max-width:760px}
 .hist h2{height:32px;line-height:32px;white-space:nowrap}
 .ver small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -198,8 +197,8 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <li>While backing up, the Backup tile spins instead of showing a dot.</li>
     <li>Locking keeps GitHub's copy and only stops new edits. The group is called <b>Locked</b>. No semicolons in any wording.</li>
     <li>The app logo sits right of the name, in place of the orange dot (owner's pick, 2026-11-27).</li>
-    <li>Drag the edge of the sidebar or of Version history to resize it. Double-click an edge to reset it. Both widths are remembered. If the spec's text would get thinner than 420 px, Version history opens over the text instead.</li>
-    <li>A slim toolbar sits above each spec: where it lives on the left (tool › type), and icon buttons on the right for Copy, Open on GitHub and Version history. The title is its own line below, so nothing wraps into the buttons. Try Window → Narrowest: Version history hides on its own, and the clock button opens it over the text.</li>
+    <li>Drag the edge of the sidebar or of Version history to resize it. Double-click an edge to reset it. Both widths are remembered. Version history is always a right sidebar. When the window is short of room it narrows first.</li>
+    <li>A slim toolbar sits above each spec: where it lives on the left (tool › type), and icon buttons on the right for Copy, Open on GitHub and Version history. The title is its own line below, so nothing wraps into the buttons. Try Window → Narrowest: Version history stays a right sidebar and narrows to make room.</li>
     <li>Search finds text inside specs and shows the matching line. Try "tests".</li>
     <li>In Needs backing up, a spec's upload icon backs up only that spec now. The group's icon backs up everything.</li>
   </ol>
@@ -364,12 +363,14 @@ function searchPage(){
       :`<p class="empty">No specs match “${esc(S.q.trim())}”.</p>`}</div>`;
 }
 // History opens over the text when a column would leave the text thinner than 420 px.
-function histOverlay(){const fw=document.getElementById('app').clientWidth||1240;return (fw - S.lw - S.rw) < 420;}
+// Version history is always a right sidebar. When the window is short of room it narrows toward its minimum first,
+// and the window can't get narrower than the sidebar + 320 px of text + the panel's minimum.
+function histWidth(){const fw=document.getElementById('app').clientWidth||1240;return Math.max(LIM.right[0], Math.min(S.rw, fw - S.lw - 320));}
 function viewer(){
   const s=spec(S.sel);
   const gone=s.gone, locked=s.st==='local';
-  const narrow=histOverlay();
-  const showHist = narrow ? S.histOver : S.hist;
+  const narrow=false;
+  const showHist = S.hist;
   const I = {
     copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
     copied:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -383,7 +384,7 @@ function viewer(){
       ${!locked&&!gone?`<button class="ib" title="Open on GitHub" aria-label="Open on GitHub">${I.gh}</button>`:''}
       <button class="ib" aria-pressed="${!!showHist}" title="${showHist?'Hide':'Show'} version history" aria-label="Version history" data-hist="1">${I.hist}</button>
     </div></div>`;
-  const panel=`<aside class="hist ${narrow?'over':''}"><div class="hhead"><h2>Version history</h2>${narrow?'<button class="ib hclose" title="Close version history" aria-label="Close version history" data-hist="1">'+ico.x+'</button>':''}</div>
+  const panel=`<aside class="hist ${narrow?'over':''}"><div class="hhead"><h2>Version history</h2>${false?'<button class="ib hclose" title="Close version history" aria-label="Close version history" data-hist="1">'+ico.x+'</button>':''}</div>
       <div class="ver on">Current<small>${s.t}</small></div>
       <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
       <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside>`;
@@ -418,7 +419,7 @@ function render(){
     : `<div class="brand"><span>Spec Vault</span>${ico.logo(26)}</div>`;
   const app=document.getElementById('app');
   app.classList.toggle('narrow', S.width==='narrow');
-  app.style.setProperty('--lw', S.lw+'px'); app.style.setProperty('--rw', S.rw+'px');
+  app.style.setProperty('--lw', S.lw+'px'); app.style.setProperty('--rw', histWidth()+'px');
   const guideTop = 20 + 26 + 12; // sidebar padding + brand + gap = first nav row
   app.style.setProperty('--top', guideTop+'px');
   app.innerHTML = `<nav class="side" style="padding-top:20px">${brand}${nav()}
@@ -435,7 +436,6 @@ document.querySelector('.ctl').addEventListener('click',e=>{const b=e.target.clo
 const app=document.getElementById('app');
 app.addEventListener('input',e=>{if(e.target.id==='mainq'||e.target.id==='sideq'){S.q=e.target.value;S.page='search';S.searchFocus=true;render();}});
 app.addEventListener('click',e=>{
-  if(S.histOver && e.target.closest('.vpage') && !e.target.closest('[data-hist]')){S.histOver=false;render();return;}
   const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-hist],[data-copy],[data-open],[data-tog],[data-side],[data-page]');
   if(!t) return; S.searchFocus=false;
   const d=t.dataset;
@@ -452,15 +452,15 @@ app.addEventListener('click',e=>{
   else if(d.rmproj){e.stopPropagation();S.dialog={kind:'rmproj',p:d.rmproj};}
   else if(d.up){e.stopPropagation();spec(d.up).st='ok';}
   else if(d.upall){e.stopPropagation();live().forEach(s=>{if(s.st==='wait')s.st='ok';});}
-  else if(d.open){S.sel=d.open;S.page='viewer';S.histOver=false;}
+  else if(d.open){S.sel=d.open;S.page='viewer';}
   else if(d.tog){S.closed.has(d.tog)?S.closed.delete(d.tog):S.closed.add(d.tog);}
-  else if(d.hist){ if(histOverlay()) S.histOver=!S.histOver; else S.hist=!S.hist; }
+  else if(d.hist){ S.hist=!S.hist; }
   else if(d.copy){S.copied=true;render();setTimeout(()=>{S.copied=false;render();},1200);return;}
   else if(d.side){S.sideView=d.side;}
   else if(d.page){S.page='search';S.searchFocus=true;}
   render();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.histOver){S.histOver=false;render();return;}if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
 // Resizing both panels. Widths are remembered (the app keeps them across launches).
 const LIM={left:[200,420,260], right:[164,420,270]};
 try{const w=JSON.parse(localStorage.getItem('sv4-widths')||'{}'); if(w.lw)S.lw=w.lw; if(w.rw)S.rw=w.rw;}catch(e){}
