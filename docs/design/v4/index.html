@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec Vault v4 mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+/* Mockup only. Colors and sizes follow src/renderer/styles.css. Sample data is made up. */
+:root{
+  --bg:#f0eee6;--paper:#fdfcf8;--line:#ddd9cc;--text:#2b2a27;--muted:#7a776d;
+  --accent:#d97757;--accent-dark:#c0613f;--accent-soft:#f6e2d8;--accent-ink:#8f3f22;
+  --add:#dce8c8;--del:#f5d6cc;--hover:#e7e4d9;--hover-soft:#f6f4ec;
+  --serif:'Newsreader',Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --top:20px;          /* every column's first row starts here (item 6) */
+}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d5ca;color:var(--text);font:14px/1.5 var(--sans)}
+button{font:inherit;color:inherit}
+/* --- mockup controls (not part of the app) --- */
+.ctl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:10px 16px;background:#2b2a27;color:#f0eee6;font-size:13px}
+.ctl b{font-weight:600;margin-right:4px}
+.ctl .grp{display:flex;gap:4px;align-items:center}
+.ctl button{background:#4a4740;border:0;border-radius:6px;padding:4px 10px;color:#f0eee6;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--accent);color:#fff}
+.ctl .hint{opacity:.7}
+.frame{margin:16px auto;max-width:1240px;height:760px;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;grid-template-columns:270px minmax(0,1fr);background:var(--bg);position:relative}
+/* --- sidebar --- */
+.side{border-right:1px solid var(--line);padding:var(--top) 10px 14px;display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 12px;font-family:var(--serif);font-weight:500;font-size:24px;line-height:1}
+.brand svg{flex:none}
+.nav{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.tiles{display:flex;gap:2px;padding:2px;background:var(--hover);border-radius:8px}
+.tiles button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 4px;border:0;border-radius:6px;background:none;color:#5f5c54;font-size:12px;cursor:pointer;transition:transform .12s, background .15s}
+.tiles button:active{transform:scale(.95)}
+.tiles button[aria-pressed=true]{background:var(--paper);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(43,42,39,.12)}
+.tiles button.page-on{color:var(--accent-ink);font-weight:600}
+.tiles button.page-on svg{color:var(--accent)}
+.sbox{display:flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--muted);font-size:13px;cursor:text;transition:box-shadow .15s}
+.sbox.on{box-shadow:0 0 0 2px var(--accent) inset;color:var(--text)}
+.sbox input{border:0;outline:0;background:none;font:inherit;color:var(--text);flex:1;min-width:0}
+.sbox kbd{font:11px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.scroll{flex:1;min-height:0;overflow:auto;padding-right:2px}
+.foot{border-top:1px solid var(--line);padding-top:10px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#5f5c54}
+.foot .add{align-self:stretch;margin-top:4px;padding:7px;border:1px dashed #c9c4b5;border-radius:8px;background:none;cursor:pointer;display:flex;gap:6px;justify-content:center;align-items:center;font-size:12px}
+.foot a{color:#5f5c54}
+/* folder tree */
+.fold{list-style:none;margin:0;padding:0}
+.frow{display:flex;align-items:center;gap:6px;min-height:28px;padding:3px 4px;border-radius:6px;cursor:pointer;user-select:none}
+.frow:hover{background:var(--hover)}
+.frow.top{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#3d3b35}
+.frow.sub{font-size:13px;color:#3d3b35}
+.frow .x{margin-left:auto}
+.x{opacity:0;border:0;background:none;cursor:pointer;color:#7a776d;width:22px;height:22px;border-radius:5px;display:grid;place-items:center}
+.frow:hover .x,.srow:hover .x,.x:focus-visible{opacity:1}
+.srow .x{width:26px;height:26px}
+.frow .x:hover,.srow .x:hover{background:#ddd9cc;color:#a2321a}
+.chev{transition:transform .15s;flex:none}
+.kids{margin-left:11px;padding-left:9px;border-left:2px solid var(--line)}
+.badge{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff;flex:none}
+.srow{display:flex;align-items:center;min-height:28px;border-radius:6px;padding:0 0 0 8px;cursor:pointer;font-size:13px}
+.srow:hover{background:var(--hover)}
+.srow.sel{background:var(--accent-soft);color:var(--accent-ink)}
+.srow .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 0}
+.srow .acts{display:flex;align-items:center;gap:2px;margin-left:8px;flex:none}
+.stat{width:26px;height:26px;border:0;border-radius:6px;background:none;display:grid;place-items:center;cursor:pointer;flex:none}
+.stat:hover{background:#ddd9cc}
+.up{width:22px;height:22px;border:0;border-radius:5px;background:none;display:grid;place-items:center;cursor:pointer;color:#b5562f}
+.up:hover{background:#ecc9b8}
+.spin{animation:spin .9s linear infinite;transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.gnote{font-size:11.5px;color:var(--muted);padding:0 8px 6px 8px;line-height:1.35}
+/* backup view */
+.bhead{display:flex;align-items:center;gap:7px;min-height:30px;padding:4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#3d3b35;cursor:pointer;border-radius:6px}
+.bhead:hover{background:var(--hover)}
+.gicon{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;flex:none}
+.bhead .up{margin-left:auto}
+/* --- main --- */
+.main{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.page{flex:1;min-height:0;overflow:auto;padding:var(--top) 32px 32px}
+.h1{font-family:var(--serif);font-weight:500;font-size:28px;line-height:1;margin:0 0 14px}
+.search-in{width:100%;max-width:816px;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.search-in input{border:0;outline:0;background:none;font:inherit;flex:1}
+.res{list-style:none;margin:14px 0 0;padding:0;max-width:816px;border-top:1px solid var(--line)}
+.res li{display:flex;align-items:flex-start;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+.res li:hover{background:var(--hover-soft)}
+.res .t{font-family:var(--serif);font-size:19px;font-weight:500}
+.res .m{font-size:12px;color:var(--muted)}
+.res .hit{margin-top:6px;font:12.5px/1.45 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:#4a4740;white-space:pre-wrap}
+.res .hit .ln{color:#a8a395;margin-right:8px}
+mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--hover);color:#5f5c54;margin-left:8px;vertical-align:3px}
+.tag.del{background:var(--del);color:var(--accent-ink)}
+.time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;padding-top:4px}
+.empty{color:var(--muted);font-size:13px;margin-top:16px}
+.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 270px}
+.vpage{overflow:auto;padding:var(--top) 32px 32px}
+.titlerow{display:flex;align-items:flex-start;gap:16px}
+.titlerow .h1{flex:1;margin-bottom:6px}
+.btn{padding:6px 14px;border:1px solid var(--line);background:var(--paper);border-radius:18px;cursor:pointer;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover-soft)}
+.meta{font-size:13px;color:var(--muted);margin:0 0 14px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;font-size:13px}
+.bar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.bar input{accent-color:var(--accent)}
+.note{font-size:13px;color:#5f5c54;background:var(--hover-soft);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:16px}
+.note.warn{background:var(--accent-soft);border-color:#ecc3b1;color:var(--accent-ink)}
+.doc{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px 26px;font:13px/1.65 var(--mono);white-space:pre-wrap}
+.hist{border-left:1px solid var(--line);padding:var(--top) 14px 14px;overflow:auto}
+.hist h2{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1;margin:0 0 14px}
+.ver{padding:8px 10px;border-radius:8px;font-size:13px;cursor:pointer}
+.ver:hover{background:var(--hover)}
+.ver.on{background:var(--paper);box-shadow:0 1px 2px rgba(43,42,39,.12)}
+.ver small{display:block;color:var(--muted);font-size:12px}
+.guide{position:absolute;left:0;right:0;height:0;border-top:1px dashed #d97757;pointer-events:none;opacity:.8}
+.guide span{position:absolute;right:6px;top:-16px;font-size:10px;color:#d97757;background:var(--bg);padding:0 4px}
+/* dialog */
+.scrim{position:absolute;inset:0;background:rgba(43,42,39,.35);display:grid;place-items:center;z-index:5}
+.dlg{width:520px;background:var(--paper);border-radius:16px;padding:28px 32px 24px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dlg h3{font-family:var(--serif);font-weight:500;font-size:26px;margin:0 0 6px}
+.dlg .sub{font-size:13px;color:var(--muted);margin:0 0 14px}
+.dlg p{margin:0 0 10px}
+.dlg .btns{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.dlg .pri{background:#b5664a;color:#fff;border:0;font-weight:600;padding:8px 18px;border-radius:20px;cursor:pointer}
+.dlg .pri.danger{background:#a2321a}
+.dlg .sec{background:none;border:1px solid var(--line);padding:8px 18px;border-radius:20px;cursor:pointer}
+/* notes panel */
+.notes{max-width:1240px;margin:0 auto 40px;padding:0 4px;font-size:13px;color:#3d3b35;columns:2;column-gap:32px}
+.notes h3{font-family:var(--serif);font-size:18px;margin:0 0 6px;break-after:avoid}
+.notes li{margin-bottom:4px;break-inside:avoid}
+</style>
+</head>
+<body>
+<div class="ctl" role="toolbar" aria-label="Mockup controls">
+  <div class="grp"><b>Backup state</b>
+    <button data-k="busy" data-v="1">Backing up</button>
+    <button data-k="busy" data-v="0">Backed up</button></div>
+  <div class="grp"><b>Show</b>
+    <button data-k="guides" data-v="1">Alignment line</button></div>
+  <span class="hint">Click specs, status icons, the x on Deleted rows, and Remove on a project.</span>
+</div>
+
+<div class="frame" id="app"></div>
+
+<div class="notes">
+  <h3>What this mockup shows (v4, your list)</h3>
+  <ol>
+    <li>No bold names in the sidebar. The Search page still bolds specs that changed.</li>
+    <li><b>Deleted</b> replaces No longer in use. It holds specs whose file was deleted and project folders you removed. The x deletes from Spec Vault only and GitHub keeps its copy.</li>
+    <li>Status icons sit at the right edge of the sidebar, away from the name.</li>
+    <li>Tiles have icons: search, folder, backup.</li>
+    <li>A search box at the top of the sidebar (⌘K) replaces the Recent tile, so Folders and Backup only switch the sidebar (owner's pick, 2026-11-27). With nothing typed, the page shows Recent.</li>
+    <li>The search title, a spec's title and Version history start on the same line as the first sidebar row (turn on Alignment line).</li>
+    <li>Waiting specs show a spinning icon.</li>
+    <li>While backing up, the Backup tile spins instead of showing a dot.</li>
+    <li>Locking keeps GitHub's copy and only stops new edits. The group is called <b>Locked</b>. No semicolons in any wording.</li>
+    <li>The app logo sits right of the name, in place of the orange dot (owner's pick, 2026-11-27).</li>
+    <li>Search finds text inside specs and shows the matching line. Try "tests".</li>
+    <li>In Needs backing up, a spec's upload icon backs up only that spec now. The group's icon backs up everything.</li>
+  </ol>
+</div>
+
+<script>
+const S = { nav:'B', logo:'right', busy:'1', guides:'0',
+  sideView:'folders', page:'search', sel:null, q:'', dialog:null,
+  closed:new Set(), deleted:new Set(), searchFocus:false };
+
+const TOOLS = {
+  'Claude Code':{b:'CC',c:'#d97757',line:'#f0cbbb'},
+  'Codex':{b:'Cx',c:'#3f7d62',line:'#c6ddd1'},
+  'Cursor':{b:'Cu',c:'#3d3b35',line:'#cfcbbf'},
+};
+// status: ok | wait | local | err
+const SPECS = [
+  {id:'claude-md',name:'CLAUDE.md',tool:'Claude Code',type:'Memory',st:'ok',t:'2 min ago',unread:true,
+   text:'# Working rules\n\nRun npm test before every commit.\nKeep pull requests small.\nNever push to main directly.'},
+  {id:'pdf',name:'pdf-tools',tool:'Claude Code',type:'Skills',st:'wait',t:'Just now',unread:true,
+   text:'---\nname: pdf-tools\ndescription: Read, merge and split PDFs\n---\n\nUse pypdf for merging. Check page counts after.'},
+  {id:'commit',name:'commit-helper',tool:'Claude Code',type:'Skills',st:'ok',t:'Yesterday',
+   text:'Write the commit subject in the imperative.\nMention the tests you ran in the body.'},
+  {id:'review',name:'review',tool:'Claude Code',type:'Commands',st:'wait',t:'1 min ago',
+   text:'Review the diff for correctness first.\nThen check that new code has tests.\nFlag anything that changes behavior without a spec update.'},
+  {id:'deploy',name:'deploy',tool:'Claude Code',type:'Commands',st:'err',t:'3 days ago',
+   text:'Build, then deploy to staging.\nRun the smoke tests before promoting.'},
+  {id:'agents',name:'AGENTS.md',tool:'Codex',type:'Memory',st:'ok',t:'Last week',
+   text:'Prefer small functions.\nAlways add tests for bug fixes.'},
+  {id:'react',name:'react-style',tool:'Cursor',type:'Rules',st:'local',t:'4 days ago',
+   text:'Use function components and hooks.\nCo-locate tests next to components.'},
+  {id:'proj-claude',name:'CLAUDE.md (spec-vault)',tool:'Claude Code',type:'Memory',project:'spec-vault',st:'local',t:'Today',
+   text:'# Spec Vault\n\nCustomer experience and adoption drive decisions.\nnpm test runs all tests.'},
+  {id:'old-proj',name:'CLAUDE.md (Spec Vault Test)',tool:'Claude Code',type:'Memory',gone:'project',project:'Spec Vault Test',st:'ok',t:'2 days ago',
+   text:'# Test project\n\nScratch rules for trying the app.'},
+  {id:'rn',name:'release-notes',tool:'Claude Code',type:'Skills',gone:'file',st:'ok',t:'5 days ago',
+   text:'---\nname: release-notes\n---\n\nSummarize merged PRs since the last tag.\nGroup by feature, fix and docs.'},
+];
+
+const ico = {
+  search:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  folder:(s=13,c='currentColor',f='none')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f}" stroke="${c}" stroke-width="2" stroke-linejoin="round" style="flex:none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`,
+  upload:(s=13,w=2.4)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>`,
+  chev:(o)=>`<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${o?90:0}deg)"><path d="M9 6l6 6-6 6"/></svg>`,
+  check:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  lock:(c='#4a4740',s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  err:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a2321a" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  spin:(s=15,c='#b5562f')=>`<svg class="spin" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" stroke="${c}" opacity=".22"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" stroke="${c}"/></svg>`,
+  x:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  trash:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  logo:(s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z" fill="#eab49d"/><g transform="rotate(-7 51 42)"><rect x="35" y="17" width="32" height="42" rx="3" fill="#fffdf8" stroke="#d26b47" stroke-width="3.5"/><path d="M41 27H61M41 34H55" stroke="#d26b47" stroke-width="3.5" stroke-linecap="round"/></g><path d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z" fill="#d26b47"/></svg>`,
+};
+const statIcon = (st)=> st==='ok'?ico.check : st==='wait'?ico.spin() : st==='local'?ico.lock() : ico.err;
+const statLabel = (st)=> st==='ok'?'Backed up. Click to lock it to this Mac' : st==='wait'?'Waiting to back up. Click to lock it to this Mac' : st==='local'?'Locked to this Mac. Click to back it up again':'Couldn’t back up. Click to lock it to this Mac';
+const esc = s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const live = ()=>SPECS.filter(s=>!S.deleted.has(s.id));
+const spec = id=>SPECS.find(s=>s.id===id);
+
+function specRow(s,{upload=false,del=false}={}){
+  return `<div class="srow ${S.sel===s.id&&S.page==='viewer'?'sel':''}" data-open="${s.id}">
+    <span class="nm">${esc(s.name)}</span>
+    <span class="acts">
+      ${upload?`<button class="up" title="Back up this spec now" aria-label="Back up ${esc(s.name)} now" data-up="${s.id}">${ico.upload(13,2.6)}</button>`:''}
+      ${del?`<button class="x" title="Delete from Spec Vault" aria-label="Delete ${esc(s.name)} from Spec Vault" data-del="${s.id}">${ico.x}</button>`
+           :`<button class="stat" title="${statLabel(s.st)}" aria-label="${statLabel(s.st)}" data-lock="${s.id}">${statIcon(s.st)}</button>`}
+    </span></div>`;
+}
+function folder(key,label,headHtml,kidsHtml,{top=false,line='var(--line)',extra=''}={}){
+  const open=!S.closed.has(key);
+  return `<li><div class="frow ${top?'top':'sub'}" data-tog="${key}">${ico.chev(open)}${headHtml}<span>${label}</span>${extra}</div>
+    ${open?`<div class="kids" style="border-color:${line}">${kidsHtml}</div>`:''}</li>`;
+}
+function foldersView(){
+  const L=live(); let h='<ul class="fold">';
+  for(const [tool,t] of Object.entries(TOOLS)){
+    const mine=L.filter(s=>s.tool===tool&&!s.project&&!s.gone); if(!mine.length) continue;
+    const types=[...new Set(mine.map(s=>s.type))];
+    const kids='<ul class="fold">'+types.map(ty=>folder(tool+ty,ty,ico.folder(13,t.c),mine.filter(s=>s.type===ty).map(s=>specRow(s)).join(''),{line:t.line})).join('')+'</ul>';
+    h+=folder(tool,tool,`<span class="badge" style="background:${t.c}">${t.b}</span>`,kids,{top:true,line:t.line});
+  }
+  const projs=L.filter(s=>s.project&&!s.gone);
+  if(projs.length){
+    const kids='<ul class="fold">'+[...new Set(projs.map(s=>s.project))].map(p=>folder('p-'+p,p,ico.folder(13,'#8a867b'),projs.filter(s=>s.project===p).map(s=>specRow(s)).join(''),
+      {extra:`<button class="x" title="Remove folder" aria-label="Remove ${p} from Spec Vault" data-rmproj="${p}">${ico.trash}</button>`})).join('')+'</ul>';
+    h+=folder('projects','Projects',ico.folder(15,'#8a867b'),kids,{top:true});
+  }
+  const gone=L.filter(s=>s.gone);
+  if(gone.length){
+    const gp=[...new Set(gone.filter(s=>s.gone==='project').map(s=>s.project))];
+    let kids='<div class="gnote">Originals are gone. Every saved version is still here.</div><ul class="fold">';
+    kids+=gp.map(p=>folder('g-'+p,p,ico.folder(13,'#8a867b'),gone.filter(s=>s.project===p).map(s=>specRow(s,{del:true})).join(''),
+      {extra:`<button class="x" title="Delete from Spec Vault" aria-label="Delete ${p} from Spec Vault" data-delproj="${p}">${ico.x}</button>`})).join('');
+    kids+='</ul>'+gone.filter(s=>s.gone==='file').map(s=>specRow(s,{del:true})).join('');
+    h+=folder('deleted','Deleted',ico.trash,kids,{top:true});
+  }
+  return h+'</ul>';
+}
+function backupView(){
+  const L=live().filter(s=>!s.gone);
+  const groups=[
+    ['locked','Locked','#4a4740','#c9c4b5',ico.lock('#fff',11),L.filter(s=>s.st==='local')],
+    ['needs','Needs backing up','#b5562f','#ecc9b8',ico.upload(11,2.8),L.filter(s=>s.st==='wait'||s.st==='err')],
+    ['backed','Backed up','#3f6b2a','#cfdcc0','<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',L.filter(s=>s.st==='ok')],
+  ];
+  return groups.filter(g=>g[5].length).map(([k,label,c,line,gi,list])=>{
+    const open=!S.closed.has('b-'+k);
+    return `<div><div class="bhead" data-tog="b-${k}">${ico.chev(open)}<span class="gicon" style="background:${c}">${gi}</span><span>${label}</span>
+      ${k==='needs'?`<button class="up" title="Back up all now" aria-label="Back up all now" data-upall="1">${ico.upload(13,2.6)}</button>`:''}</div>
+      ${open?`<div class="kids" style="border-color:${line}">${list.map(s=>specRow(s,{upload:k==='needs'})).join('')}
+      ${k==='locked'?'<div class="gnote">New edits stay on this Mac. GitHub keeps the last backed-up copy.</div>':''}</div>`:''}</div>`;
+  }).join('');
+}
+function nav(){
+  const busy=S.busy==='1';
+  const backupTile=`<button aria-pressed="${S.sideView==='backup'}" data-side="backup">${busy?ico.spin(12,'currentColor'):ico.upload(12,2.4)}<span>Backup</span></button>`;
+  const foldersTile=`<button aria-pressed="${S.sideView==='folders'}" data-side="folders">${ico.folder(12)}<span>Folders</span></button>`;
+  if(S.nav==='A'){
+    return `<div class="nav"><div class="tiles">
+      <button class="${S.page==='search'?'page-on':''}" data-page="search" aria-current="${S.page==='search'?'page':'false'}">${ico.search}<span>Search</span></button>
+      ${foldersTile}${backupTile}</div></div>`;
+  }
+  return `<div class="nav">
+    <label class="sbox ${S.page==='search'?'on':''}" data-page="search">${ico.search}<input id="sideq" placeholder="Search specs" value="${esc(S.q)}" aria-label="Search specs"><kbd>⌘K</kbd></label>
+    <div class="tiles">${foldersTile}${backupTile}</div></div>`;
+}
+function footer(){
+  const busy=S.busy==='1';
+  return `<div class="foot">
+    ${busy?`<div>Backing up…</div>`:`<div style="display:flex;gap:6px;align-items:center">Backed up to GitHub ${ico.check}</div><div style="color:var(--muted)">Just now</div>`}
+    <a href="#">GitHub settings</a>
+    <button class="add">${ico.folder(13)} Add folder</button></div>`;
+}
+function hitLine(s,q){
+  const lines=s.text.split('\n'); const i=lines.findIndex(l=>l.toLowerCase().includes(q));
+  if(i<0) return '';
+  const l=lines[i]; const j=l.toLowerCase().indexOf(q);
+  return `<div class="hit"><span class="ln">${i+1}</span>${esc(l.slice(0,j))}<mark>${esc(l.slice(j,j+q.length))}</mark>${esc(l.slice(j+q.length))}</div>`;
+}
+function searchPage(){
+  const q=S.q.trim().toLowerCase();
+  const L=live();
+  const list=q?L.filter(s=>(s.name+' '+s.tool+' '+s.type).toLowerCase().includes(q)||s.text.toLowerCase().includes(q)):L;
+  const box = S.nav==='A'
+    ? `<label class="search-in">${ico.search}<input id="mainq" placeholder="Search names and text inside specs" value="${esc(S.q)}" aria-label="Search specs"></label>`
+    : '';
+  return `<div class="page"><h1 class="h1">${q?`Results for “${esc(S.q.trim())}”`:'Recent'}</h1>${box}
+    ${list.length?`<ul class="res">${list.map(s=>`<li data-open="${s.id}"><div style="flex:1;min-width:0">
+      <div class="t" style="${s.unread?'font-weight:600':''}">${esc(s.name)}${s.gone?'<span class="tag del">Deleted</span>':''}${s.st==='local'?'<span class="tag">Locked</span>':''}</div>
+      <div class="m">${s.type} · ${s.tool}</div>${q?hitLine(s,q):''}</div>
+      <span class="time">${s.t}</span><button class="stat" data-lock="${s.id}" title="${statLabel(s.st)}">${s.gone?'':statIcon(s.st)}</button></li>`).join('')}</ul>`
+      :`<p class="empty">No specs match “${esc(S.q.trim())}”.</p>`}</div>`;
+}
+function viewer(){
+  const s=spec(S.sel);
+  const gone=s.gone, locked=s.st==='local';
+  return `<div class="viewer"><div class="vpage">
+    <div class="titlerow"><h1 class="h1">${esc(s.name)}</h1><button class="btn">Copy</button>${!locked&&!gone?'<button class="btn">Open on GitHub</button>':''}</div>
+    <p class="meta">${s.type} · ${s.tool}${s.project?' · '+esc(s.project):''}</p>
+    ${gone?`<div class="note warn">${gone==='file'?'The original file was deleted.':'You removed this project folder.'} Every saved version is still here. Use Copy to get it back.</div>`:''}
+    ${!gone?`<div class="bar"><label><input type="checkbox" ${locked?'checked':''} data-lock="${s.id}"> Always local</label>
+      ${locked?'<span style="color:var(--muted)">New edits stay on this Mac. GitHub keeps the last backed-up copy.</span>':''}</div>`:''}
+    <div class="doc">${esc(s.text)}</div></div>
+    <aside class="hist"><h2>Version history</h2>
+      <div class="ver on">Current<small>${s.t}</small></div>
+      <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
+      <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside></div>`;
+}
+function dialog(){
+  const d=S.dialog; if(!d) return '';
+  let h='',sub='',body='',btn='',danger=false;
+  if(d.kind==='lock'){const s=spec(d.id);
+    if(s.st==='local'){h='Back up again?';body='<p>Your latest version goes up in the next backup.</p>';btn='Back up again';}
+    else{h='Lock to this Mac?';body='<p>New edits stay on this Mac and aren’t backed up.</p><p>The copy already on GitHub stays as it is.</p>';btn='Lock';}
+    sub=`${esc(s.name)} · ${s.tool}`;}
+  if(d.kind==='rmproj'){h=`Remove “${esc(d.p)}”?`;sub='Project folder';
+    body='<p>Spec Vault stops watching this folder. Nothing in the folder changes.</p><p>Its specs move to Deleted, and their history stays on GitHub.</p>';btn='Remove';}
+  if(d.kind==='del'||d.kind==='delproj'){const nm=d.kind==='del'?spec(d.id).name:d.p;
+    h=`Delete “${esc(nm)}” from Spec Vault?`;sub=d.kind==='del'?'Spec':'Project and its specs';danger=true;
+    body='<p>Its saved versions are deleted from this Mac. This can’t be undone.</p><p>The copy on GitHub stays as it is.</p>';btn='Delete';}
+  return `<div class="scrim"><div class="dlg" role="dialog" aria-modal="true"><h3>${h}</h3><p class="sub">${sub}</p>${body}
+    <div class="btns"><button class="sec" data-cancel="1">Cancel</button><button class="pri ${danger?'danger':''}" data-ok="1">${btn}</button></div></div></div>`;
+}
+function render(){
+  document.querySelectorAll('.ctl button').forEach(b=>b.setAttribute('aria-pressed', S[b.dataset.k]===b.dataset.v));
+  const brand = S.logo==='left'
+    ? `<div class="brand">${ico.logo(26)}<span>Spec Vault</span></div>`
+    : `<div class="brand"><span>Spec Vault</span>${ico.logo(26)}</div>`;
+  const app=document.getElementById('app');
+  const guideTop = 20 + 26 + 12; // sidebar padding + brand + gap = first nav row
+  app.style.setProperty('--top', guideTop+'px');
+  app.innerHTML = `<nav class="side" style="padding-top:20px">${brand}${nav()}
+      <div class="scroll">${S.sideView==='folders'?foldersView():backupView()}</div>${footer()}</nav>
+    <main class="main">${S.page==='viewer'?viewer():searchPage()}</main>
+    ${S.guides==='1'?`<div class="guide" style="top:${guideTop}px"><span>first row line</span></div>`:''}
+    ${dialog()}`;
+  const qi=document.getElementById(S.nav==='A'?'mainq':'sideq');
+  if(qi&&S.searchFocus){qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length);}
+}
+document.querySelector('.ctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k==='guides'){S.guides=S.guides==='1'?'0':'1';} else S[b.dataset.k]=b.dataset.v; render();});
+const app=document.getElementById('app');
+app.addEventListener('input',e=>{if(e.target.id==='mainq'||e.target.id==='sideq'){S.q=e.target.value;S.page='search';S.searchFocus=true;render();}});
+app.addEventListener('click',e=>{
+  const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-open],[data-tog],[data-side],[data-page]');
+  if(!t) return; S.searchFocus=false;
+  const d=t.dataset;
+  if(d.cancel){S.dialog=null;}
+  else if(d.ok){const x=S.dialog;
+    if(x.kind==='lock'){const s=spec(x.id);s.st=s.st==='local'?'wait':'local';}
+    if(x.kind==='rmproj'){SPECS.filter(s=>s.project===x.p).forEach(s=>s.gone='project');}
+    if(x.kind==='del'){S.deleted.add(x.id);if(S.sel===x.id)S.page='search';}
+    if(x.kind==='delproj'){SPECS.filter(s=>s.project===x.p).forEach(s=>S.deleted.add(s.id));S.page='search';}
+    S.dialog=null;}
+  else if(d.lock){e.stopPropagation();e.preventDefault();const s=spec(d.lock);if(!s.gone)S.dialog={kind:'lock',id:d.lock};}
+  else if(d.del){e.stopPropagation();S.dialog={kind:'del',id:d.del};}
+  else if(d.delproj){e.stopPropagation();S.dialog={kind:'delproj',p:d.delproj};}
+  else if(d.rmproj){e.stopPropagation();S.dialog={kind:'rmproj',p:d.rmproj};}
+  else if(d.up){e.stopPropagation();spec(d.up).st='ok';}
+  else if(d.upall){e.stopPropagation();live().forEach(s=>{if(s.st==='wait')s.st='ok';});}
+  else if(d.open){S.sel=d.open;S.page='viewer';}
+  else if(d.tog){S.closed.has(d.tog)?S.closed.delete(d.tog):S.closed.add(d.tog);}
+  else if(d.side){S.sideView=d.side;}
+  else if(d.page){S.page='search';S.searchFocus=true;}
+  render();
+});
+document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
+render();
+</script>
+</body>
+</html>
