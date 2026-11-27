@@ -29,8 +29,6 @@ const EXT: Record<SpecFormat, string> = {
   json: 'json',
 };
 
-const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
-
 /**
  * Hash of everything a version holds: content, then each file in sorted order, then the skipped
  * list. With no files and nothing skipped it is exactly v1's sha256(content), so v1 specs stay unchanged.
