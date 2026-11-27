@@ -30,10 +30,15 @@ Each fix adds or tightens a scenario with an automated check, so the same bug fa
 - **Lint is clean and checked on every pull request.** `npm run lint` fails on `main`: `oxfmt --check` reports 98 of 118 files, and oxlint warns about an unused `sha256` (`src/main/vault/vault.ts:22`).
   - Reformat once with `npm run lint:fix`, in its own commit with nothing else in it, so the diff is reviewable.
   - After that, `npm run lint` runs in CI and before every pull request (builder's call).
+- **Clearer wording for a locked spec.** When a spec that's already on GitHub is locked, the sidebar note said "Removing from GitHub on next backup", while the viewer said earlier versions stay in the repo's history. Side by side they read like a contradiction. The note only covered the current copy, and the history line only covered past commits. The wording now says the two things separately (owner's decision, 2026-11-26). It uses "edits" because that's how a developer thinks of it: they edit the file in their tool.
+  - **Sidebar note under a locked spec** (Backup view), only until the next backup removes it: "New edits aren't pushed to GitHub · current copy removed on next backup". After that backup there's no note; the lock icon says it's local.
+  - **Next to Always local** in the viewer, while the spec is locked: "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history."
+  - Spec Vault still never rewrites the repo's history (no force-push), so earlier versions stay findable there.
 
 **Scenarios: fixes**
 
 - **SB-24 Only watched project folders.** Given stored specs whose project folder is not among the added folders, when the app starts, then those specs are under No longer in use with their versions kept, and no Projects folder is shown for that folder.
+- **LOCK-11 Locked spec wording.** Given a locked spec that is still on GitHub, then its row in the Backup view says "New edits aren't pushed to GitHub · current copy removed on next backup", and the viewer next to Always local says "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history."; after the backup removes it, then the row has no note.
 - **SB-25 Remove only what can be removed.** Given a Projects folder row, then it shows the trash icon and Remove Folder… only if the folder is an added folder; when removing fails, then the banner says “Couldn’t remove “<folder>” from Spec Vault. Try again, or quit and reopen Spec Vault.”
 
 ## Automated checks before merge
