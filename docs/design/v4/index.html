@@ -469,7 +469,9 @@ let drag=null;
 app.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-rz]');if(!r)return;e.preventDefault();
   drag={side:r.dataset.rz,x:e.clientX,start:r.dataset.rz==='left'?S.lw:S.rw,el:r};r.classList.add('drag');r.setPointerCapture(e.pointerId);});
 app.addEventListener('pointermove',e=>{if(!drag)return;const [mn,mx]=LIM[drag.side];
-  const dx=e.clientX-drag.x; const v=Math.max(mn,Math.min(mx,drag.start+(drag.side==='left'?dx:-dx)));
+  // Neither drag may leave the spec's text under 320 px.
+  const fw=app.clientWidth, room = drag.side==='left' ? fw - 320 - (S.page==='viewer'&&S.hist?histWidth():0) : fw - S.lw - 320;
+  const dx=e.clientX-drag.x; const v=Math.max(mn,Math.min(mx,room,drag.start+(drag.side==='left'?dx:-dx)));
   if(drag.side==='left'){S.lw=v;app.style.setProperty('--lw',v+'px');}else{S.rw=v;app.style.setProperty('--rw',v+'px');}});
 app.addEventListener('pointerup',()=>{if(!drag)return;drag=null;saveW();render();});
 app.addEventListener('dblclick',e=>{const r=e.target.closest('[data-rz]');if(!r)return;
