@@ -18,7 +18,7 @@ Repeat until the owner says the app matches their vision.
 4. **Align:** revise spec and mockup with the owner until both agree. Don't plan before that.
 5. **Plan** (`superpowers:writing-plans`) in `docs/superpowers/plans/`.
 6. **Build** from the plan and the spec for the version being built; read an earlier spec only when something seems wrong (`superpowers:subagent-driven-development`, `superpowers:test-driven-development`), then review (`superpowers:requesting-code-review`).
-7. **Verify** (`/test-app`): test the app end to end once on the final state, against fixture data. Fix what the change broke, test first; record bugs already on `main` instead. If `/test-app` isn't available, check the touched "(checked by hand)" scenarios in the running app.
+7. **Verify:** check the touched "(checked by hand)" scenarios in the running app on the final state. Fix what the change broke, test first; record bugs already on `main` instead.
 8. **Owner tests the app.** Their feedback goes back into the spec first, then the loop repeats.
 
 ## Gates
@@ -26,7 +26,7 @@ Repeat until the owner says the app matches their vision.
 - The app's look and wording change only after the owner approves a mockup.
 - Commit without asking when the work is in the spec or was agreed in the chat; ask first for anything else.
 - Merging a PR asks for the owner's approval (`.claude/settings.json`), and force-push is blocked. Merge as a squash, the only merge method the repo allows.
-- **Before a PR:** `npm test`, `npx tsc --noEmit` and Verify pass, no touched "(checked by hand)" scenario is left unchecked, and the PR description follows `.github/pull_request_template.md`. The owner reviews work that already meets the spec.
+- **Before a PR:** `npm test` and `npx tsc --noEmit` pass and Verify (step 7) is done, so no touched "(checked by hand)" scenario is left unchecked, and the PR description follows `.github/pull_request_template.md`. The owner reviews work that already meets the spec.
 
 ## Scenarios are the acceptance checklist
 
