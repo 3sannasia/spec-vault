@@ -91,7 +91,7 @@ export interface CycleDeps {
   /** Specs unlocked since the last push: their waiting versions go up as one commit, the latest. */
   unlocked(): Set<string>;
   /** Called after a push lands with the unlocked ids it carried. */
-  pushedUnlocked(ids: Set<string>): void;
+  pushedUnlocked(ids: Set<string>): Promise<void>;
   /** False once the connection was dropped. */
   alive(): boolean;
   /** The last push started but not confirmed (it may have landed). */
@@ -326,7 +326,7 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
         lastPushedRemoteOid: libHead ?? fetched,
         ...(pushed ? { lastPushAt: d.now().toISOString() } : {}),
       });
-      d.pushedUnlocked(unlocked);
+      await d.pushedUnlocked(unlocked);
       return { kind: 'done' };
     }
     if (tries >= 4)

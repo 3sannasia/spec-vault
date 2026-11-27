@@ -16,6 +16,8 @@ interface SettingsData {
   addedFolders: string[];
   macId: string;
   lockedSpecs: string[];
+  /** Specs unlocked since the last push: their latest version goes up as one commit. */
+  unlockedSpecs: string[];
   closedFolders: string[] | null;
   github: GithubSettings | null;
   sidebarWidth: number;
@@ -65,6 +67,7 @@ function defaults(): SettingsData {
     addedFolders: [],
     macId: randomUUID(),
     lockedSpecs: [],
+    unlockedSpecs: [],
     closedFolders: null,
     github: null,
     sidebarWidth: DEFAULT_WIDTH,
@@ -83,6 +86,7 @@ function parse(raw: string): SettingsData {
       macId:
         typeof d.macId === 'string' && d.macId !== '' ? d.macId : base.macId,
       lockedSpecs: strings(d.lockedSpecs) ?? [],
+      unlockedSpecs: strings(d.unlockedSpecs) ?? [],
       closedFolders: strings(d.closedFolders),
       github: parseGithub(d.github),
       sidebarWidth:
@@ -142,6 +146,10 @@ export class Settings {
     return [...this.data.lockedSpecs];
   }
 
+  get unlockedSpecs(): string[] {
+    return [...this.data.unlockedSpecs];
+  }
+
   /** `null` means the open/closed state was never set; the caller applies its default. */
   get closedFolders(): string[] | null {
     return this.data.closedFolders === null
@@ -175,14 +183,27 @@ export class Settings {
     );
   }
 
+  /** Locks or unlocks; an unlock is remembered in unlockedSpecs (until clearUnlocked), a lock forgets it. */
   setLocked(id: string, locked: boolean): Promise<void> {
     return this.change((d) => {
       if (d.lockedSpecs.includes(id) === locked) return null;
       const lockedSpecs = locked
         ? [...d.lockedSpecs, id]
         : d.lockedSpecs.filter((x) => x !== id);
-      return { ...d, lockedSpecs };
+      const others = d.unlockedSpecs.filter((x) => x !== id);
+      const unlockedSpecs = locked ? others : [...others, id];
+      return { ...d, lockedSpecs, unlockedSpecs };
     });
+  }
+
+  /** Forgets that these specs were unlocked (a push carried their latest version). */
+  clearUnlocked(ids: Iterable<string>): Promise<void> {
+    const gone = new Set(ids);
+    return this.change((d) =>
+      d.unlockedSpecs.some((x) => gone.has(x))
+        ? { ...d, unlockedSpecs: d.unlockedSpecs.filter((x) => !gone.has(x)) }
+        : null,
+    );
   }
 
   setFolderOpen(key: string, open: boolean): Promise<void> {

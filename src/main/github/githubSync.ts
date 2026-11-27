@@ -131,8 +131,6 @@ export class GithubSync extends EventEmitter {
   /** Lock changes not yet saved to settings. */
   private lockOverrides = new Map<string, boolean>();
   private lockEpoch = 0;
-  /** Specs unlocked since the last push; they wait for it even when GitHub still has a copy. */
-  private unlocked = new Set<string>();
 
   constructor(opts: GithubSyncOptions) {
     super();
@@ -239,11 +237,26 @@ export class GithubSync extends EventEmitter {
     return out;
   }
 
+  /**
+   * Specs unlocked since the last push (saved in settings, plus unlocks not yet saved): they wait
+   * for the next push even when GitHub still has a copy. A failed save drops the override, so the
+   * saved state comes back.
+   */
+  private unlockedSet(): Set<string> {
+    const saved = this.settings.lockedSpecs;
+    const out = new Set(this.settings.unlockedSpecs);
+    for (const [id, locked] of this.lockOverrides) {
+      if (locked) out.delete(id);
+      else if (saved.includes(id)) out.add(id);
+    }
+    return out;
+  }
+
   private view(): PushView {
     return {
       connected: this.connected(),
       locked: this.lockedSet(),
-      changed: new Set([...this.changedIds, ...this.unlocked]),
+      changed: new Set([...this.changedIds, ...this.unlockedSet()]),
       entries: this.entries,
       failing:
         this.syncState?.kind === 'error' || this.syncState?.kind === 'paused',
@@ -452,10 +465,8 @@ export class GithubSync extends EventEmitter {
       timeoutMs: this.timeoutMs,
       locked: () => this.lockedSet(),
       lockEpoch: () => this.lockEpoch,
-      unlocked: () => this.unlocked,
-      pushedUnlocked: (ids: Set<string>) => {
-        for (const id of ids) this.unlocked.delete(id);
-      },
+      unlocked: () => this.unlockedSet(),
+      pushedUnlocked: (ids: Set<string>) => this.settings.clearUnlocked(ids),
       alive: () => this.session === session,
       attempt: () => this.attempt,
       setAttempt: (a: { remote: string; vault: string } | null) => {
@@ -569,8 +580,6 @@ export class GithubSync extends EventEmitter {
   /** Locks or unlocks a spec. Takes effect for pushes at once, before the setting is saved. */
   async setLocked(id: string, locked: boolean): Promise<void> {
     this.lockOverrides.set(id, locked);
-    if (locked) this.unlocked.delete(id);
-    else this.unlocked.add(id);
     this.lockEpoch++;
     this.maybeBatch(this.now());
     try {

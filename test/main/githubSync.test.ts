@@ -1081,6 +1081,103 @@ describe('GithubSync', () => {
     expect(env.sync.state().kind).toBe('idle');
   });
 
+  it('[LOCK-15] a restart between unlock and the push still sends one commit with the latest version', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    const before = (await remote(env)).log.length;
+    server.setDown(true);
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a3');
+    await env.save(A, 'a4');
+    await env.sync.setLocked(A.id, false);
+    await env.sync.stop();
+    server.setDown(false);
+    const again = new GithubSync({
+      vault: env.vault,
+      settings: env.settings,
+      library: env.library,
+      tokens: env.tokens,
+      api: () => ({
+        getRepo: async () => env.info(),
+        listReachableRepos: async () => [],
+        hasInstallation: async () => true,
+        parseRepoUrl: (u: string) => u,
+      }),
+    });
+    await again.start();
+    await again.settled();
+    expect(again.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
+    await again.pushNow();
+    expect(again.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(r.log.length).toBe(before + 1);
+    expect(await r.read(fileOf(A))).toBe('a4');
+    expect(env.settings.unlockedSpecs).toEqual([]);
+    again.stop();
+  });
+
+  it('[LOCK-15] after a restart, an unlocked spec GitHub already has is pending, not ok', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a2');
+    await env.save(B, 'b1');
+    await env.sync.pushNow(); // the locked edit is past the pushed base now
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+    await env.sync.setLocked(A.id, false);
+    env.sync.stop();
+    const again = new GithubSync({
+      vault: env.vault,
+      settings: env.settings,
+      library: env.library,
+      tokens: env.tokens,
+      api: () => ({
+        getRepo: async () => env.info(),
+        listReachableRepos: async () => [],
+        hasInstallation: async () => true,
+        parseRepoUrl: (u: string) => u,
+      }),
+    });
+    await again.start();
+    await again.settled();
+    expect(again.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
+    expect(again.state()).toMatchObject({ kind: 'waiting', count: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await again.settled();
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a2');
+    expect(again.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'ok',
+    );
+    again.stop();
+  });
+
+  it('a failed lock save restores whether the spec counts as unlocked', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    await env.sync.setLocked(A.id, false);
+    expect(env.settings.unlockedSpecs).toEqual([A.id]);
+    const spy = vi
+      .spyOn(env.settings, 'setLocked')
+      .mockRejectedValueOnce(new Error('disk full'));
+    await expect(env.sync.setLocked(A.id, true)).rejects.toThrow('disk full');
+    spy.mockRestore();
+    expect(env.settings.unlockedSpecs).toEqual([A.id]);
+    expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
+  });
+
   it('a restart picks up versions recorded while closed', async () => {
     const env = await setup();
     await env.connect();

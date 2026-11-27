@@ -91,6 +91,27 @@ describe('Settings', () => {
     expect((await Settings.load(f)).lockedSpecs).toEqual(['b']);
   });
 
+  it('[LOCK-15] unlocking a locked spec remembers it until clearUnlocked, and locking forgets it', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.unlockedSpecs).toEqual([]);
+    await s.setLocked('a', false); // never locked: not an unlock
+    expect(s.unlockedSpecs).toEqual([]);
+    await s.setLocked('a', true);
+    await s.setLocked('b', true);
+    await s.setLocked('a', false);
+    await s.setLocked('b', false);
+    expect(s.unlockedSpecs).toEqual(['a', 'b']);
+    expect((await Settings.load(f)).unlockedSpecs).toEqual(['a', 'b']);
+    await s.setLocked('b', true);
+    expect(s.unlockedSpecs).toEqual(['a']);
+    await s.clearUnlocked(['a', 'z']);
+    expect(s.unlockedSpecs).toEqual([]);
+    expect((await Settings.load(f)).unlockedSpecs).toEqual([]);
+    await writeFile(f, JSON.stringify({ unlockedSpecs: 3 }));
+    expect((await Settings.load(f)).unlockedSpecs).toEqual([]);
+  });
+
   it('closedFolders is null until first set', async () => {
     const f = await file();
     const s = await Settings.load(f);
