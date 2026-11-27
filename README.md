@@ -148,3 +148,5 @@ Pushing a tag such as `v1.0.0` runs the release workflow, which builds the DMG o
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The Spec Vault name and logo are not covered by the MIT license and may not be used to promote other products without permission.
