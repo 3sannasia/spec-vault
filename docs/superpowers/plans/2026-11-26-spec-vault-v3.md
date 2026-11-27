@@ -201,7 +201,7 @@
   6. `retired folder`: `retired`'s spec is under No longer in use, with no trash icon on any non-added folder (SB-14, SB-15).
   7. `missing folder`: the banner says `Can't reach …/missing` (SB-11).
 - [ ] **Step 3:** Run `node scripts/verify/launch.mjs` in the background, then `node scripts/verify/smoke.mjs`. Expected: seven `PASS` lines. To show that `smoke` catches the footer bug, revert Task 4's CSS line locally: item 3 prints `FAIL`. Restore the line.
-- [ ] **Step 4: Write `.claude/skills/test-app/SKILL.md`.** Frontmatter `name: test-app`; the description says it is the Verify step from the v3 spec. The body gives the steps:
+- [ ] **Step 4: Write `.claude/skills/test-app/SKILL.md`.** Frontmatter `name: test-app`. The description says it is the feature loop's Verify step (CLAUDE.md step 7), for any version. The skill is the durable home of the Verify procedure: it names no spec version, and later versions update it in place. The body gives the steps:
   1. Run `npm ci && npm test && npx tsc --noEmit && npm run lint && npm run check:layout && npm run package`, and report one line each.
   2. Run `launch.mjs` in the background.
   3. Run `smoke.mjs`.
@@ -209,7 +209,11 @@
   5. Fill the PR template's "For you to check" and "Not checked" sections.
   6. Stop the app.
 
-  It ends with the spec's rules on what to do when Verify finds a bug, linked to the spec section rather than copied.
+  It then holds the rules themselves, written out rather than linked to a spec. These are the "Rules" and "When Verify finds a bug" text from the v3 spec's Verify section, worded for any version:
+  - a PR isn't handed over with a touched hand check unchecked;
+  - a failing check means the code is wrong;
+  - a bug Verify finds gets an automated check when one could catch it;
+  - sort each bug: a bug the change caused is fixed test first, with two fix attempts before reporting to the owner; an unclear spec goes to the owner; a bug already on `main` is recorded, not fixed.
 - [ ] **Step 5:** Commit: `feat: Verify tooling, /test-app with fixtures and smoke checks`.
 
 ### Task 8: Run Verify on this branch and open the PR
