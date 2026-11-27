@@ -6,6 +6,7 @@ const sent: string[] = [];
 const sentArgs: unknown[][] = [];
 const showMessageBox = vi.fn(async (..._a: unknown[]) => ({ response: 1 }));
 const popup = vi.fn();
+const minSizes: [number, number][] = [];
 let menuTemplate: { label: string; click: () => void }[] = [];
 vi.mock('electron', () => ({
   app: {
@@ -17,6 +18,7 @@ vi.mock('electron', () => ({
     getAllWindows: () => [
       {
         isDestroyed: () => false,
+        setMinimumSize: (w: number, h: number) => void minSizes.push([w, h]),
         webContents: {
           send: (ch: string, ...a: unknown[]) => {
             sent.push(ch);
@@ -158,6 +160,9 @@ async function setup(
       async (k: string, o: boolean) => void calls.push(`folder:${k}:${o}`),
     ),
     setSidebarWidth: vi.fn(async () => undefined),
+    historyOpen: true,
+    historyWidth: 200,
+    setHistoryPanel: vi.fn(async () => undefined),
     setLocked: vi.fn(async (id: string, on: boolean) => {
       settings.lockedSpecs = on ? [id] : [];
     }),
@@ -260,6 +265,32 @@ describe('GitHub IPC', () => {
     await expect(call('setSidebarWidth', Infinity)).rejects.toThrow();
     await call('setSidebarWidth', 300);
     expect(settings.setSidebarWidth).toHaveBeenCalledWith(300);
+  });
+
+  it('history panel settings are validated', async () => {
+    const { settings } = await setup();
+    expect(await call('getHistoryPanel')).toEqual({ open: true, width: 200 });
+    await expect(call('setHistoryPanel', { open: 'yes' })).rejects.toThrow();
+    await expect(call('setHistoryPanel', { width: NaN })).rejects.toThrow();
+    await expect(call('setHistoryPanel', null)).rejects.toThrow();
+    await call('setHistoryPanel', { open: false, width: 300 });
+    expect(settings.setHistoryPanel).toHaveBeenCalledWith({
+      open: false,
+      width: 300,
+    });
+  });
+
+  it('[VIEW-08] setMinWindowWidth never goes under 760', async () => {
+    await setup();
+    minSizes.length = 0;
+    await call('setMinWindowWidth', 500);
+    await call('setMinWindowWidth', 900.4);
+    expect(minSizes).toEqual([
+      [760, 440],
+      [900, 440],
+    ]);
+    await expect(call('setMinWindowWidth', NaN)).rejects.toThrow();
+    await expect(call('setMinWindowWidth', 'x')).rejects.toThrow();
   });
 
   it('listSpecs includes syncStatus and githubUrl', async () => {

@@ -191,6 +191,29 @@ describe('Settings', () => {
     expect(s.github).toBeNull();
   });
 
+  it('[VIEW-06] historyOpen defaults to true and is remembered', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.historyOpen).toBe(true);
+    await s.setHistoryPanel({ open: false });
+    expect(s.historyOpen).toBe(false);
+    expect((await Settings.load(f)).historyOpen).toBe(false);
+  });
+
+  it('[VIEW-10] historyWidth defaults to 200, is clamped and remembered', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.historyWidth).toBe(200);
+    await s.setHistoryPanel({ width: 50 });
+    expect(s.historyWidth).toBe(120);
+    await s.setHistoryPanel({ width: 999 });
+    expect(s.historyWidth).toBe(420);
+    await s.setHistoryPanel({ width: 250.6 });
+    expect(s.historyWidth).toBe(251);
+    expect(s.historyOpen).toBe(true);
+    expect((await Settings.load(f)).historyWidth).toBe(251);
+  });
+
   it('sidebarWidth defaults to 260 and clamps to 200-420', async () => {
     const f = await file();
     const s = await Settings.load(f);

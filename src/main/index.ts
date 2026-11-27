@@ -33,6 +33,8 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1100,
     height: 720,
+    minWidth: 760,
+    minHeight: 440,
     title: 'Spec Vault',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

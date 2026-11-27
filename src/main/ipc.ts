@@ -189,14 +189,28 @@ export function registerIpc(deps: IpcDeps): void {
     assertId(id);
     await needSync().pushSpec(id);
   });
-  handle('getHistoryPanel', async (): Promise<never> => {
-    throw new Error('not implemented');
+  handle('getHistoryPanel', (): { open: boolean; width: number } => ({
+    open: settings.historyOpen,
+    width: settings.historyWidth,
+  }));
+  handle('setHistoryPanel', async (p): Promise<void> => {
+    if (typeof p !== 'object' || p === null) throw new Error('Invalid value');
+    const { open, width } = p as { open?: unknown; width?: unknown };
+    if (open !== undefined) assertBool(open);
+    if (
+      width !== undefined &&
+      (typeof width !== 'number' || !Number.isFinite(width))
+    )
+      throw new Error('Invalid width');
+    await settings.setHistoryPanel({ open, width });
   });
-  handle('setHistoryPanel', async (): Promise<never> => {
-    throw new Error('not implemented');
-  });
-  handle('setMinWindowWidth', async (): Promise<never> => {
-    throw new Error('not implemented');
+  handle('setMinWindowWidth', (px): void => {
+    if (typeof px !== 'number' || !Number.isFinite(px))
+      throw new Error('Invalid width');
+    const w = Math.max(760, Math.round(px));
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.setMinimumSize(w, 440);
+    }
   });
 
   handle('copyText', (text): void => {

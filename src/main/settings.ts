@@ -23,11 +23,15 @@ interface SettingsData {
   closedFolders: string[] | null;
   github: GithubSettings | null;
   sidebarWidth: number;
+  historyOpen: boolean;
+  historyWidth: number;
 }
 
 const DEFAULT_WIDTH = 260;
 const MIN_WIDTH = 200;
 const MAX_WIDTH = 420;
+const DEFAULT_HISTORY_WIDTH = 200;
+const MIN_HISTORY_WIDTH = 120;
 
 function strings(v: unknown): string[] | null {
   return Array.isArray(v)
@@ -71,6 +75,10 @@ function clampWidth(px: number): number {
   return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(px)));
 }
 
+function clampHistoryWidth(px: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_HISTORY_WIDTH, Math.round(px)));
+}
+
 function defaults(): SettingsData {
   return {
     addedFolders: [],
@@ -81,6 +89,8 @@ function defaults(): SettingsData {
     closedFolders: null,
     github: null,
     sidebarWidth: DEFAULT_WIDTH,
+    historyOpen: true,
+    historyWidth: DEFAULT_HISTORY_WIDTH,
   };
 }
 
@@ -91,6 +101,7 @@ function parse(raw: string): SettingsData {
     if (typeof data !== 'object' || data === null) return base;
     const d = data as Record<string, unknown>;
     const width = d.sidebarWidth;
+    const hw = d.historyWidth;
     return {
       addedFolders: strings(d.addedFolders) ?? [],
       macId:
@@ -104,6 +115,11 @@ function parse(raw: string): SettingsData {
         typeof width === 'number' && Number.isFinite(width)
           ? clampWidth(width)
           : DEFAULT_WIDTH,
+      historyOpen: typeof d.historyOpen === 'boolean' ? d.historyOpen : true,
+      historyWidth:
+        typeof hw === 'number' && Number.isFinite(hw)
+          ? clampHistoryWidth(hw)
+          : DEFAULT_HISTORY_WIDTH,
     };
   } catch {
     return base;
@@ -178,6 +194,14 @@ export class Settings {
 
   get sidebarWidth(): number {
     return this.data.sidebarWidth;
+  }
+
+  get historyOpen(): boolean {
+    return this.data.historyOpen;
+  }
+
+  get historyWidth(): number {
+    return this.data.historyWidth;
   }
 
   /** Adds a folder (once) and saves. The folder is kept only once the file is written. */
@@ -282,6 +306,17 @@ export class Settings {
     return this.change((d) => {
       const sidebarWidth = clampWidth(px);
       return sidebarWidth === d.sidebarWidth ? null : { ...d, sidebarWidth };
+    });
+  }
+
+  setHistoryPanel(p: { open?: boolean; width?: number }): Promise<void> {
+    return this.change((d) => {
+      const historyOpen = p.open ?? d.historyOpen;
+      const historyWidth =
+        p.width === undefined ? d.historyWidth : clampHistoryWidth(p.width);
+      return historyOpen === d.historyOpen && historyWidth === d.historyWidth
+        ? null
+        : { ...d, historyOpen, historyWidth };
     });
   }
 
