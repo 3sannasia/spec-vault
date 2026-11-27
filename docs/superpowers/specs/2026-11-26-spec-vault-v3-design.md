@@ -1,6 +1,6 @@
 # Spec Vault v3: fixes from the v2 end-to-end test
 
-Status: draft for approval. Date: 2026-11-26. Builds on the v1 and v2 designs: what they established still holds unless this document changes it. Read them only when you need that earlier behavior.
+Status: approved by the owner, 2026-11-26. Date: 2026-11-26. Builds on the v1 and v2 designs: what they established still holds unless this document changes it. Read them only when you need that earlier behavior.
 
 ## Intent and why
 
@@ -46,7 +46,7 @@ GitHub's test workflow (`.github/workflows/test.yml`, on Linux runners, which co
   - It opens the built main page in an Electron window (Electron already ships Chromium, so nothing new is installed).
   - A stand-in for the app's API returns more specs than fit, and the window is 440 px tall.
   - It measures that the folder tree scrolls and that the backup footer and Add folder sit fully inside the window, then exits pass or fail. It takes a few seconds; on Linux CI it runs under `xvfb-run` (builder's call).
-  - Layout checks live in `test/layout/` as `*.layout.ts` files, and each names its scenario ID like the unit tests. `test/specScenarios.test.ts` also scans those files, so SB-16 counts as tested (builder's call).
+  - Layout checks live in `test/layout/` as `*.layout.mjs` files (plain JavaScript, so Electron runs them without a build step), and each names its scenario ID like the unit tests. `test/specScenarios.test.ts` also scans those files, so SB-16 counts as tested (builder's call).
 
 **Scenarios: automated checks**
 
