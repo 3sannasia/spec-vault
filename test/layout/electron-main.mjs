@@ -5,9 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = process.argv.find(
-  (a, i) => i > 0 && !a.startsWith('--') && a !== process.argv[1],
-);
+// run.mjs passes the folder in the environment: Electron keeps Chromium switches in argv, so argv is unreliable.
+const outDir = process.env.SPEC_VAULT_LAYOUT_OUT;
 
 async function checkWindow(mod, { width, height, sidebarWidth }) {
   const win = new BrowserWindow({

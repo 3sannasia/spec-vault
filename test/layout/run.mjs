@@ -18,9 +18,12 @@ try {
     build: { outDir, emptyOutDir: true },
   });
   const electron = (await import('electron')).default;
-  const args = [join(root, 'test/layout/electron-main.mjs'), outDir];
+  const args = [join(root, 'test/layout/electron-main.mjs')];
   if (process.env.CI) args.unshift('--no-sandbox');
-  code = spawnSync(electron, args, { stdio: 'inherit' }).status ?? 1;
+  code = spawnSync(electron, args, {
+    stdio: 'inherit',
+    env: { ...process.env, SPEC_VAULT_LAYOUT_OUT: outDir },
+  }).status ?? 1;
 } finally {
   rmSync(outDir, { recursive: true, force: true });
 }
