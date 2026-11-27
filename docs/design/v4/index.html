@@ -181,7 +181,6 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
   <span class="hint">Click specs, status icons, the x on Deleted rows, and Remove on a project.</span>
 </div>
 
-<div class="pick" id="pick"></div>
 <div class="frame" id="app"></div>
 
 <div class="notes">
@@ -190,7 +189,7 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <li>No bold names anywhere (owner's pick, 2026-11-27).</li>
     <li><b>Deleted</b> replaces No longer in use. It holds specs whose file was deleted and project folders you removed. The x deletes from Spec Vault only and GitHub keeps its copy.</li>
     <li>Status icons sit at the right edge of the sidebar, away from the name.</li>
-    <li>Tiles have icons: search, folder, backup.</li>
+    <li>Tiles have icons: search, folder, backup. The Projects group uses code brackets &lt;/&gt; instead of a folder, so it stands apart from the many folder icons (owner's pick, 2026-11-27).</li>
     <li>A search box at the top of the sidebar (⌘K) replaces the Recent tile, so Folders and Backup only switch the sidebar (owner's pick, 2026-11-27). With nothing typed, the page shows Recent.</li>
     <li>The search title, a spec's title and Version history start on the same line as the first sidebar row (turn on Alignment line).</li>
     <li>Waiting specs show a spinning icon. The footer's "Backing up" adds its dots one at a time.</li>
@@ -410,10 +409,7 @@ function dialog(){
     <div class="btns"><button class="sec" data-cancel="1">Cancel</button><button class="pri ${danger?'danger':''}" data-ok="1">${btn}</button></div></div></div>`;
 }
 const PROJ_NAMES={code:'Code brackets',briefcase:'Briefcase',stack:'Stack',branch:'Git branch',terminal:'Terminal',repo:'Repo book',box:'Box'};
-function renderPick(){document.getElementById('pick').innerHTML='<div style="width:100%;font:600 13px var(--sans);color:#3d3b35">Projects icon. Click one to try it in the sidebar.</div>'+Object.keys(PROJ_NAMES).map(k=>`<button data-proj="${k}" aria-pressed="${S.projIcon===k}"><span class="lab">${PROJ_NAMES[k]}</span><span class="row">${ico.chev(true)}${PROJ_ICONS[k]}PROJECTS</span></button>`).join('');}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-proj]');if(b){S.projIcon=b.dataset.proj;render();}});
 function render(){
-  renderPick();
   document.querySelectorAll('.ctl button').forEach(b=>b.setAttribute('aria-pressed', S[b.dataset.k]===b.dataset.v));
   const brand = S.logo==='left'
     ? `<div class="brand">${ico.logo(26)}<span>Spec Vault</span></div>`

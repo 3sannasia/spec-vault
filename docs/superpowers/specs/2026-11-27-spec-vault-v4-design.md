@@ -14,7 +14,7 @@ v4 covers only these (owner's decision, 2026-11-27):
    - no bold names (unread marks)
    - "No longer in use" becomes **Deleted**, with a way to delete specs from Spec Vault
    - status icons at the right edge of the sidebar
-   - icons on the tiles
+   - icons on the tiles, and a code-brackets icon for Projects
    - a search box in place of the Recent tile
    - aligned top edges across the window
    - spinning waiting icons
@@ -115,6 +115,7 @@ The how was proposed by the builder. The owner approves it with this document.
 ### Sidebar
 
 - **Logo** (owner's decision, 2026-11-27). The app icon's folder and page, without the rounded tile, sit to the right of "Spec Vault", about 26 px tall and centered on the name. This replaces the coral dot and settles v2's open item about it.
+- **Projects icon** (owner's decision, 2026-11-27). The top-level Projects group shows code brackets (`</>`) in the same grey (#8a867b) instead of a folder. The sidebar already has a folder icon on every type and every project, so the group needed its own mark. Each project inside it keeps its folder icon, since it is a folder on the Mac. Chosen over a briefcase, a stack, a git branch, a terminal, a repo book and a box.
 - **Tiles with icons** (owner's decision, 2026-11-27).
   - The Folders | Backup switch works as in v2, but each part now has an icon before its label: a folder for Folders and the upload arrow for Backup.
   - A part shrinks slightly (to 95%) while pressed, so a click always shows (builder's call, from the owner's note that re-clicking Recent did nothing visible).
@@ -149,6 +150,7 @@ The how was proposed by the builder. The owner approves it with this document.
 - **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
 - **SB-33 Lighter footer.** Given everything backed up or backing up, then the footer's status is centered text with no box, and Add folder is a dashed outline button with a folder icon. Given everything backed up, then "Backed up to GitHub" is the normal text color with a green check mark. Given an error, a pause or sign in again, then the message is red, with no box. Given not connected, then "Not backed up yet" is the normal text color. How it looks is also checked by hand.
 - **ANIM-02 Backing up dots.** Given changes waiting or pushing, then the footer shows "Backing up" centered with dots added one at a time just to its right, the words don't move, and its accessible text is "Backing up…". Given "Reduce motion" is on, then it shows a still "Backing up…". How it moves is also checked by hand.
+- **SB-34 Projects icon.** Given an added project folder, then the Projects group row shows the grey code-brackets icon, not a folder, and each project inside it shows a folder icon.
 - **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the viewer's toolbar and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
 - **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
 
