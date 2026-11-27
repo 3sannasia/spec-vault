@@ -54,6 +54,10 @@
       }
       .play .pg { animation: drop 0.6s cubic-bezier(0.3, 0.7, 0.4, 1) both; }
       .play .wm { animation: rise 0.6s ease-out both; }
+      #splash { position: relative; overflow: hidden; }
+      .appview { position: absolute; inset: 0; display: grid; grid-template-columns: 160px 1fr; background: var(--bg); opacity: 0; transform: scale(0.98); }
+      .play .appview { animation: enter 0.3s ease-out 0.6s both; }
+      @keyframes enter { to { opacity: 1; transform: scale(1); } }
     </style>
   </head>
   <body>
@@ -89,7 +93,7 @@
         </div>
       </div>
 
-      <h2>3 · Splash screen: page and name together, about 0.6 s (click to replay)</h2>
+      <h2>3 · Splash screen: page and name together (0.6 s), then a 0.3 s crossfade into the app (click to replay)</h2>
       <div id="splash" class="card play" style="height: 300px; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; cursor: pointer">
         <svg width="120" height="124" viewBox="15 10 70 72" role="img" aria-label="Spec Vault">
           <path d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z" fill="#eab49d" />
@@ -102,6 +106,10 @@
           <path d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z" fill="#d26b47" />
         </svg>
         <div class="nr wm" style="font-size: 34px">Spec Vault</div>
+        <div class="appview" aria-hidden="true">
+          <div style="border-right: 1px solid #ddd9cc; padding: 14px 10px; font-family: 'Newsreader', Georgia, serif; font-size: 18px"><span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d97757; margin-right: 6px"></span>Spec Vault</div>
+          <div style="padding: 20px"><div style="background: #fdfcf8; border-radius: 8px; height: 100%"></div></div>
+        </div>
       </div>
     </main>
     <script>
