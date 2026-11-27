@@ -210,7 +210,10 @@ export class SyncEngine extends EventEmitter {
     const retired: string[] = [];
     for (const s of await this.vault.listSpecs()) {
       const rootPath = trim(s.rootPath);
-      if (userRoots.has(rootPath) || s.sourceRemoved || added.has(rootPath)) continue;
+      if (s.sourceRemoved) continue;
+      // The folder may have been added by one spelling and is now given by another (a link, a trailing slash).
+      const spellings = [rootPath, trim(await fs.realpath(s.rootPath).catch(() => s.rootPath))];
+      if (spellings.some((p) => userRoots.has(p) || added.has(p))) continue;
       const again = (await matchSpec(this.roots, s.resolvedPath)) ?? (await matchSpec(realRoots, s.resolvedPath));
       if (again && again.id === s.id) continue;
       await this.vault.setSourceRemoved(s.id, true, this.now());

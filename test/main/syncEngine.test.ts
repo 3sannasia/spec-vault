@@ -572,6 +572,11 @@ describe('SyncEngine', () => {
 
   describe('[SB-24] project folders that are no longer added', () => {
     const proj = (path0: string): Root => ({ path: path0, scope: 'project', userAdded: true });
+    // What start() retires, before the scan can change anything (a scan may revive or remove specs itself).
+    const retiredOnStart = async (ctx: Ctx, roots: Root[]): Promise<string[]> => {
+      const engine = new SyncEngine({ vault: ctx.vault, readState: ctx.readState, roots, debounceMs: 50 });
+      return (engine as unknown as { retireUnwatchedProjects(): Promise<string[]> }).retireUnwatchedProjects();
+    };
     const restart = async (ctx: Ctx, roots: Root[]) => {
       const next = { ...ctx, roots };
       return startEngine(next);
@@ -607,7 +612,7 @@ describe('SyncEngine', () => {
       expect(stored).toBeDefined();
       await first.stop();
 
-      await restart(ctx, [ctx.roots[0], proj(b)]);
+      expect(await retiredOnStart(ctx, [ctx.roots[0], proj(b)])).toEqual([]);
       expect((await ctx.vault.listSpecs()).find((s) => s.id === stored.id)!.sourceRemoved).toBe(false);
     });
 
@@ -619,14 +624,14 @@ describe('SyncEngine', () => {
       const first = await startEngine(ctx);
       const { id } = (await byName(ctx.vault, 'AGENTS.md (a)'))!;
       await first.stop();
+      // With the file gone, only the folder's own path can keep the spec (no re-match rescues it).
+      await rm(path.join(a, 'AGENTS.md'));
 
       const link = path.join(await makeTmpDir(), 'link');
       await symlink(a, link);
-      const viaLink = await restart(ctx, [ctx.roots[0], proj(link)]);
-      expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
-      await viaLink.stop();
-
-      await restart(ctx, [ctx.roots[0], proj(a + '/')]);
+      for (const given of [link, a + '/']) {
+        expect(await retiredOnStart(ctx, [ctx.roots[0], proj(given)])).toEqual([]);
+      }
       expect((await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved).toBe(false);
     });
 
