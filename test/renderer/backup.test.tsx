@@ -44,6 +44,8 @@ async function mount(
       route={extra.route ?? { page: 'home' }}
       onNavigate={onNavigate}
       onAddFolder={() => {}}
+      syncStatus={null}
+      onRemoveFailed={() => {}}
       github={github}
       onConnect={extra.onConnect ?? (() => {})}
       width={260}
@@ -307,6 +309,8 @@ describe('Backup scenarios', () => {
       route,
       onNavigate,
       onAddFolder: () => {},
+      syncStatus: null,
+      onRemoveFailed: () => {},
       github: idle,
       onConnect: () => {},
       width: 260,

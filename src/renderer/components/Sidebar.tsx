@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GithubState, SpecSummary } from '../../shared/types';
+import type { GithubState, SpecSummary, SyncStatus } from '../../shared/types';
 import type { Route } from '../App';
 import { buildTree, type FolderNode } from '../lib/sidebarTree';
 import { TYPE_LABELS } from '../lib/typeLabels';
@@ -34,6 +34,10 @@ interface Props {
   route: Route;
   onNavigate: (route: Route) => void;
   onAddFolder: () => void;
+  /** Which folders the user added; only those can be removed. */
+  syncStatus: SyncStatus | null;
+  /** A removal failed; the app shows a banner. */
+  onRemoveFailed: (folder: string) => void;
   github: GithubState | null;
   onConnect: () => void;
   onDetails?: () => void;
@@ -67,6 +71,8 @@ export function Sidebar({
   route,
   onNavigate,
   onAddFolder,
+  syncStatus,
+  onRemoveFailed,
   github,
   onConnect,
   onDetails,
@@ -146,7 +152,7 @@ export function Sidebar({
                   const cOpen = !closed.has(c.key);
                   return (
                     <div key={c.key}>
-                      {c.key.startsWith('project:') ? (
+                      {c.key.startsWith('project:') && syncStatus?.addedFolders.includes(c.key.slice('project:'.length)) ? (
                         <div
                           className="folder-row-wrap"
                           onContextMenu={(e) => {
@@ -165,7 +171,8 @@ export function Sidebar({
                             aria-label={`Remove ${c.label} from Spec Vault`}
                             title={`Remove ${c.label} from Spec Vault`}
                             onClick={() => {
-                              window.specVault.removeFolder(c.key.slice('project:'.length)).catch(() => {});
+                              const folder = c.key.slice('project:'.length);
+                              window.specVault.removeFolder(folder).catch(() => onRemoveFailed(folder));
                             }}
                           >
                             <TrashIcon />

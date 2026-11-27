@@ -85,7 +85,9 @@ export class SyncEngine extends EventEmitter {
     if (this.saveError !== null) saveErrors.add(this.saveError);
     for (const message of saveErrors) problems.push(saveProblem(message));
     if (this.unreadableCount > 0) problems.push(unreadableProblem(this.unreadableCount));
-    return { state: this.state, problems, unreachable: [...this.unreachable].sort(), lastSavedAt: this.lastSavedAt };
+    return { state: this.state, problems, unreachable: [...this.unreachable].sort(),
+      addedFolders: this.roots.filter((r) => r.userAdded).map((r) => r.path),
+      lastSavedAt: this.lastSavedAt };
   }
 
   async start(): Promise<void> {

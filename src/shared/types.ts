@@ -71,6 +71,8 @@ export interface SyncStatus {
   problems: string[];
   /** added folders that can't be reached right now; the banner offers to remove each */
   unreachable: string[];
+  /** paths of the folders the user added, in order; only these can be removed */
+  addedFolders: string[];
   lastSavedAt: string | null;
 }
 
@@ -148,6 +150,8 @@ export interface SpecVaultApi {
   openReleasePage(url: string): Promise<void>;
   onSpecsChanged(cb: () => void): () => void;
   onStatus(cb: (s: SyncStatus) => void): () => void;
+  /** A removal from the folder menu failed; `folder` is its path. */
+  onRemoveFailed(cb: (folder: string) => void): () => void;
   getGithubState(): Promise<GithubState>;
   onGithubState(cb: (s: GithubState) => void): () => void;
   beginDeviceSignIn(): Promise<void>;

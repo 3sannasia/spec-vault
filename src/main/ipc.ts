@@ -151,8 +151,13 @@ export function registerIpc(deps: IpcDeps): void {
     };
     const res = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
     if (res.response !== 0) return { removed: false };
-    await settings.removeFolder(folder);
-    await engine.removeRoot(folder);
+    try {
+      await settings.removeFolder(folder);
+      await engine.removeRoot(folder);
+    } catch (e) {
+      broadcast('spec-vault:remove-failed', folder);
+      throw e;
+    }
     broadcast('spec-vault:specs-changed');
     return { removed: true };
   };
@@ -175,7 +180,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('getStatus', async (): Promise<SyncStatus> => {
     if (engine) return engine.status();
     const { vaultError } = await ready;
-    return { state: 'error', problems: vaultError ? [vaultError] : [], unreachable: [], lastSavedAt: null };
+    return { state: 'error', problems: vaultError ? [vaultError] : [], unreachable: [], addedFolders: [], lastSavedAt: null };
   });
 
   handle('getOpenAtLogin', (): boolean => app.getLoginItemSettings().openAtLogin);

@@ -29,8 +29,9 @@ beforeEach(() => {
     listVersions: vi.fn(async () => []),
     readVersion: vi.fn(async () => 'body'),
     markOpened: vi.fn(async () => undefined),
-    getStatus: vi.fn(async () => ({ state: 'watching', problems: [], unreachable: [], lastSavedAt: null }) as SyncStatus),
+    getStatus: vi.fn(async () => ({ state: 'watching', problems: [], unreachable: [], addedFolders: [], lastSavedAt: null }) as SyncStatus),
     getGithubState: vi.fn(async () => ({ kind: 'disconnected', deviceSignIn: true })),
+    onRemoveFailed: vi.fn(() => () => {}),
     onGithubState: vi.fn((cb: (g: GithubState) => void) => {
       listeners.push(cb);
       return () => {

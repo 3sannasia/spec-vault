@@ -44,12 +44,13 @@ beforeEach(() => {
   api = {
     whenReady: vi.fn(async () => ({ vaultError: null })),
     listSpecs: vi.fn(async () => list),
-    getStatus: vi.fn(async () => ({ state: 'watching', problems: [], unreachable: [], lastSavedAt: null }) as SyncStatus),
+    getStatus: vi.fn(async () => ({ state: 'watching', problems: [], unreachable: [], addedFolders: [], lastSavedAt: null }) as SyncStatus),
     addFolder: vi.fn(async () => ({ added: false }) as const),
     listVersions: vi.fn(async () => [{ oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' }]),
     readVersion: vi.fn(async () => 'body text'),
     markOpened: vi.fn(async () => undefined),
     copyText: vi.fn(async () => undefined),
+    onRemoveFailed: vi.fn(() => () => {}),
     getGithubState: vi.fn(async () => ({ kind: 'disconnected', deviceSignIn: true }) as const),
     onGithubState: vi.fn(() => () => {}),
     getClosedFolders: vi.fn(async () => []),
@@ -117,18 +118,49 @@ describe('App', () => {
     api.whenReady = vi.fn(async () => ({ vaultError: 'The vault folder is not a vault.' }));
     await boot();
     await act(async () => {
-      statusCb?.({ state: 'error', problems: ['Cannot read /fake/x.'], unreachable: [], lastSavedAt: null });
+      statusCb?.({ state: 'error', problems: ['Cannot read /fake/x.'], unreachable: [], addedFolders: [], lastSavedAt: null });
     });
     const banner = screen.getByRole('alert');
     expect(banner.textContent).toContain('The vault folder is not a vault.');
     expect(banner.textContent).toContain('Cannot read /fake/x.');
   });
 
+  it('[SB-25] a failed removal shows the banner', async () => {
+    const root = '/Users/me/Spec Vault Test';
+    list = [{ ...spec('p', 'Planner'), scope: 'project', rootPath: root, tool: null as never }];
+    api.removeFolder = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    await boot();
+    await act(async () => {
+      statusCb?.({ state: 'watching', problems: [], unreachable: [], addedFolders: [root], lastSavedAt: null });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Spec Vault Test from Spec Vault' }));
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Couldn’t remove “Spec Vault Test” from Spec Vault. Try again, or quit and reopen Spec Vault.',
+    );
+  });
+
+  it('[SB-25] a remove-failed event from the folder menu shows the banner', async () => {
+    let cb: ((f: string) => void) | null = null;
+    api.onRemoveFailed = vi.fn((c: (f: string) => void) => {
+      cb = c;
+      return () => {};
+    });
+    await boot();
+    await act(async () => {
+      cb?.('/Users/me/Café');
+    });
+    expect(screen.getByRole('alert').textContent).toContain('Couldn’t remove “Café” from Spec Vault.');
+  });
+
   it('[SB-11] offers to remove an added folder it cannot reach', async () => {
     api.removeFolder = vi.fn(async () => ({ removed: true }));
     await boot();
     await act(async () => {
-      statusCb?.({ state: 'watching', problems: [], unreachable: ['/Users/me/Gone Project'], lastSavedAt: null });
+      statusCb?.({ state: 'watching', problems: [], unreachable: ['/Users/me/Gone Project'], addedFolders: [], lastSavedAt: null });
     });
     const banner = screen.getByRole('alert');
     expect(banner.textContent).toContain("Can't reach /Users/me/Gone Project. Versions saved so far are kept.");

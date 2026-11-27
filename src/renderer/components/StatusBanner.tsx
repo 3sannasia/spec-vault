@@ -4,12 +4,17 @@ import type { SyncStatus } from '../../shared/types';
 interface Props {
   status: SyncStatus | null;
   vaultError: string | null;
+  /** Plain sentences about actions that failed; each can be dismissed. */
+  notices: string[];
+  onDismissNotice: (text: string) => void;
 }
 
 interface Message {
   text: string;
   /** set for an added folder that can't be reached; offers Remove */
   folder?: string;
+  /** an action's failure, owned by the app: dismissing tells it */
+  notice?: boolean;
 }
 
 const folderName = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
@@ -26,11 +31,15 @@ const TrashIcon = () => (
   </svg>
 );
 
-export function StatusBanner({ status, vaultError }: Props) {
+export const removeFailedText = (folder: string): string =>
+  `Couldn’t remove “${folderName(folder)}” from Spec Vault. Try again, or quit and reopen Spec Vault.`;
+
+export function StatusBanner({ status, vaultError, notices, onDismissNotice }: Props) {
   const messages: Message[] = [
     ...(status?.unreachable ?? []).map((folder) => ({ text: `Can't reach ${folder}. Versions saved so far are kept.`, folder })),
     ...(vaultError ? [{ text: vaultError }] : []),
     ...(status?.problems ?? []).map((text) => ({ text })),
+    ...notices.map((text) => ({ text, notice: true })),
   ];
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const current = messages.map((m) => m.text).join('\n');
@@ -46,13 +55,16 @@ export function StatusBanner({ status, vaultError }: Props) {
 
   const shown = messages.filter((m) => !dismissed.has(m.text));
   if (shown.length === 0) return null;
-  const dismiss = (text: string) => setDismissed((prev) => new Set(prev).add(text));
+  const dismiss = (m: Message) => {
+    setDismissed((prev) => new Set(prev).add(m.text));
+    if (m.notice) onDismissNotice(m.text);
+  };
 
   return (
     <div className="status-banner" role="alert">
       {shown.map((m) => (
         <div key={m.text} className="banner-row">
-          <button type="button" className="banner-close" aria-label={`Dismiss: ${m.text}`} title="Dismiss" onClick={() => dismiss(m.text)}>
+          <button type="button" className="banner-close" aria-label={`Dismiss: ${m.text}`} title="Dismiss" onClick={() => dismiss(m)}>
             <CloseIcon />
           </button>
           <span>{m.text}</span>

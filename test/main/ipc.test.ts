@@ -4,13 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const handlers = new Map<string, (...a: unknown[]) => unknown>();
 const openExternal = vi.fn(async (_u: string) => undefined);
 const sent: string[] = [];
+const sentArgs: unknown[][] = [];
 const showMessageBox = vi.fn(async (..._a: unknown[]) => ({ response: 1 }));
 const popup = vi.fn();
 let menuTemplate: { label: string; click: () => void }[] = [];
 vi.mock('electron', () => ({
   app: { getVersion: () => '0', getLoginItemSettings: () => ({ openAtLogin: false }), setLoginItemSettings: () => undefined },
   BrowserWindow: {
-    getAllWindows: () => [{ isDestroyed: () => false, webContents: { send: (ch: string) => sent.push(ch) } }],
+    getAllWindows: () => [{ isDestroyed: () => false, webContents: { send: (ch: string, ...a: unknown[]) => {
+      sent.push(ch);
+      sentArgs.push([ch, ...a]);
+    } } }],
     getFocusedWindow: () => null,
   },
   clipboard: { writeText: () => undefined },
@@ -305,6 +309,17 @@ describe('removeFolder IPC', () => {
     expect(await call('removeFolder', '/fake/proj')).toEqual({ removed: false });
     expect(settings.removeFolder).not.toHaveBeenCalled();
     expect(engine.removeRoot).not.toHaveBeenCalled();
+  });
+
+  it('[SB-25] a failed removal from the folder menu sends remove-failed', async () => {
+    const engine = engineMock();
+    const { settings } = await setup({ engine });
+    settings.removeFolder.mockRejectedValueOnce(new Error('disk'));
+    sentArgs.length = 0;
+    await call('showFolderMenu', '/fake/proj');
+    showMessageBox.mockResolvedValueOnce({ response: 0 });
+    menuTemplate[0]!.click();
+    await vi.waitFor(() => expect(sentArgs).toContainEqual(['spec-vault:remove-failed', '/fake/proj']));
   });
 
   it('showFolderMenu pops up a Remove Folder… item that runs the same flow', async () => {

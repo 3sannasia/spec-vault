@@ -261,6 +261,7 @@ describe('SyncEngine', () => {
     for (const s of specs) expect(s.sourceRemoved).toBe(false);
     expect(engine.status().problems).toEqual([]);
     expect(engine.status().unreachable).toEqual([added]);
+    expect(engine.status().addedFolders).toEqual([added]);
   });
 
   it('addRoot scans a new folder and then watches it', async () => {

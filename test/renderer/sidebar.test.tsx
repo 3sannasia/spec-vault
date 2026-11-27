@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from '../../src/renderer/components/Sidebar';
 import { SidebarResizer } from '../../src/renderer/components/SidebarResizer';
 import { SyncFooter } from '../../src/renderer/components/SyncFooter';
-import type { GithubState, SpecSummary, SpecVaultApi } from '../../src/shared/types';
+import type { GithubState, SpecSummary, SpecVaultApi, SyncStatus } from '../../src/shared/types';
 
 function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
   return {
@@ -50,7 +50,15 @@ afterEach(cleanup);
 
 const idle: GithubState = { kind: 'idle', repo: 'me/lib', lastPushAt: null };
 
-async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
+const statusWith = (addedFolders: string[]): SyncStatus => ({
+  state: 'watching',
+  problems: [],
+  unreachable: [],
+  addedFolders,
+  lastSavedAt: null,
+});
+
+async function mount(specs: SpecSummary[], github: GithubState | null = idle, status: SyncStatus | null = statusWith(['/work/proj']), onRemoveFailed: (f: string) => void = () => {}) {
   const onNavigate = vi.fn();
   render(
     <Sidebar
@@ -58,6 +66,8 @@ async function mount(specs: SpecSummary[], github: GithubState | null = idle) {
       route={{ page: 'home' }}
       onNavigate={onNavigate}
       onAddFolder={() => {}}
+      syncStatus={status}
+      onRemoveFailed={onRemoveFailed}
       github={github}
       onConnect={() => {}}
       width={260}
@@ -92,6 +102,31 @@ describe('Sidebar project folders', () => {
     expect(notPrevented).toBe(false);
     expect(showFolderMenu).toHaveBeenCalledWith('/work/proj');
     await act(async () => {});
+  });
+
+  it('[SB-25] only added folders show the trash icon and the folder menu', async () => {
+    const showFolderMenu = vi.fn(async () => undefined);
+    Object.assign(api, { showFolderMenu });
+    const other = (id: string) => spec(id, { scope: 'project', rootPath: '/work/other', tool: null as never });
+    await mount([proj('a'), other('b')]);
+    expect(screen.getByRole('button', { name: 'Remove proj from Spec Vault' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove other from Spec Vault' })).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^other$/ }));
+    expect(showFolderMenu).not.toHaveBeenCalled();
+    fireEvent.contextMenu(screen.getByRole('button', { name: /^proj$/ }));
+    expect(showFolderMenu).toHaveBeenCalledWith('/work/proj');
+  });
+
+  it('[SB-25] a failed removal is reported to the app', async () => {
+    const removeFolder = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    Object.assign(api, { removeFolder });
+    const onRemoveFailed = vi.fn();
+    await mount([proj('a')], idle, statusWith(['/work/proj']), onRemoveFailed);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove proj from Spec Vault' }));
+    await act(async () => {});
+    expect(onRemoveFailed).toHaveBeenCalledWith('/work/proj');
   });
 
   it('[SB-09] tool folders have no remove button', async () => {
@@ -338,6 +373,8 @@ describe('Sidebar scenarios', () => {
       route: { page: 'home' } as const,
       onNavigate: () => {},
       onAddFolder: () => {},
+      syncStatus: statusWith([]),
+      onRemoveFailed: () => {},
       github: idle,
       onConnect: () => {},
       width: 260,

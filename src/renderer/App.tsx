@@ -8,7 +8,7 @@ import { Home } from './components/Home';
 import { Sidebar } from './components/Sidebar';
 import { DEFAULT_WIDTH, clampWidth } from './components/SidebarResizer';
 import { Splash } from './components/Splash';
-import { StatusBanner } from './components/StatusBanner';
+import { removeFailedText, StatusBanner } from './components/StatusBanner';
 import { SyncPausedPanel } from './components/SyncPausedPanel';
 import { Viewer } from './components/Viewer';
 
@@ -36,6 +36,7 @@ export function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [specs, setSpecs] = useState<SpecSummary[]>([]);
   const [status, setStatus] = useState<SyncStatus | null>(null);
+  const [notices, setNotices] = useState<string[]>([]);
   const [github, setGithub] = useState<GithubState | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_WIDTH);
   const [connectOpen, setConnectOpen] = useState(false);
@@ -44,6 +45,11 @@ export function App() {
   const [route, setRoute] = useState<Route>({ page: 'home' });
   const listSeq = useRef(0);
   const alive = useRef(true);
+
+  const addRemoveFailed = useCallback((folder: string) => {
+    const text = removeFailedText(folder);
+    setNotices((prev) => (prev.includes(text) ? prev : [...prev, text]));
+  }, []);
 
   // Only the newest listSpecs() answer is applied, so a slow early call cannot overwrite a later one.
   const refresh = useCallback(async () => {
@@ -62,6 +68,7 @@ export function App() {
 
     const offSpecs = api.onSpecsChanged(() => void refresh());
     const offStatus = api.onStatus((s) => setStatus(s));
+    const offRemoveFailed = api.onRemoveFailed(addRemoveFailed);
     const offGithub = api.onGithubState((g) => setGithub(g));
     // A state pushed while getGithubState() is in flight is newer; keep it.
     api.getGithubState().then(
@@ -96,9 +103,10 @@ export function App() {
       alive.current = false;
       offSpecs();
       offStatus();
+      offRemoveFailed();
       offGithub();
     };
-  }, [refresh]);
+  }, [refresh, addRemoveFailed]);
 
   const current = route.page === 'spec' ? specs.find((s) => s.id === route.id) : undefined;
 
@@ -158,6 +166,8 @@ export function App() {
         route={route}
         onNavigate={setRoute}
         onAddFolder={addFolder}
+        syncStatus={status}
+        onRemoveFailed={addRemoveFailed}
         github={github}
         onConnect={connectGithub}
         onDetails={showDetails}
@@ -167,7 +177,12 @@ export function App() {
         onWidthCommit={commitWidth}
       />
       <main className="main">
-        <StatusBanner status={status} vaultError={vaultError ?? startError} />
+        <StatusBanner
+          status={status}
+          vaultError={vaultError ?? startError}
+          notices={notices}
+          onDismissNotice={(text) => setNotices((prev) => prev.filter((t) => t !== text))}
+        />
         {notice && (
           <div className="notice" role="status">
             <span>{notice}</span>

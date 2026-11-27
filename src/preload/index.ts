@@ -29,6 +29,7 @@ const api: SpecVaultApi = {
   openReleasePage: (url) => invoke('openReleasePage', url),
   onSpecsChanged: (cb) => subscribe('spec-vault:specs-changed', () => cb()),
   onStatus: (cb) => subscribe<[SyncStatus]>('spec-vault:status', (s) => cb(s)),
+  onRemoveFailed: (cb) => subscribe<[string]>('spec-vault:remove-failed', (f) => cb(f)),
   getGithubState: () => invoke('getGithubState'),
   onGithubState: (cb) => subscribe<[GithubState]>('spec-vault:github-state', (s) => cb(s)),
   beginDeviceSignIn: () => invoke('beginDeviceSignIn'),
