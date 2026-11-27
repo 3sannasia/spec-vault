@@ -77,7 +77,7 @@ Background process: a separate helper process was rejected for v1 as too much in
 
 The mockup is the visual reference for the viewer: https://claude.ai/artifact/8pEv7BL5mzruyhPZDQb9Kc. It does not yet show the splash screen or the home page, and it still shows a Restore button and an MCP group. Follow this document where they differ.
 
-**1. Splash screen.** When the app opens, "Spec Vault" is written out in black, fancy cursive text, animated as if by a pen, centered on the app's cream background (owner's decision). It was first chosen to stand in for a logo; the app now has an icon (below), and the splash stays as it is until the owner decides otherwise. The animation is short, about 1.5 seconds (builder's call), and plays while the startup scan runs. The home page appears as soon as both are done. The splash is not drawn out any longer. If the system's "Reduce motion" setting is on, the text appears without the animation.
+**1. Splash screen.** *Replaced in v2 (owner's decision, 2026-11-26): the splash now shows the app icon with the page dropping into the folder; see the v2 spec, Logo, splash and share image.* In v1, "Spec Vault" was written out in black, fancy cursive text, animated as if by a pen, centered on the app's cream background (owner's decision), standing in for a logo until one existed. It played while the startup scan ran, and the home page appeared as soon as both were done. If the system's "Reduce motion" setting was on, the text appeared without the animation.
 
 **2. Home page.** The first screen after the splash. It lists every spec, with:
 - the spec's name, its type (slash workflow, instruction, subagent, hooks) and its source tool,
@@ -142,6 +142,6 @@ Research done during design, kept so it is not repeated. The local vault is the 
 - Decided: the owner chose React instead of Preact.
 - Verify the Cursor commands path (`.cursor/commands`) on a real install.
 - Decided: the app icon is concept A1, "Tilted drop" (owner's decision, 2026-11-26; see Screens → App icon).
-- Open: whether the splash screen and the sidebar should use the new icon instead of the cursive text and the coral dot. Until decided they stay as they are. The splash font must have a license that allows bundling it (an open-license script font from Google Fonts).
+- Decided: the splash shows the app icon (owner's decision, 2026-11-26; see the v2 spec). Whether the sidebar shows the icon instead of the coral dot is tracked in the v2 spec's open items.
 - Decided: the license is MIT (owner's decision, 2026-11-24).
 - Apple Developer membership: owner has none; v1 ships unsigned for testers (decided). Revisit before any public launch.
