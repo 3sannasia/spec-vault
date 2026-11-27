@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import git from 'isomorphic-git';
@@ -157,7 +157,7 @@ describe('Library', () => {
     );
   });
 
-  it('[LIB-03] apply moves a spec to no-longer-in-use when its source is removed', async () => {
+  it('[DEL-07] a deleted source moves to deleted/, and an old no-longer-in-use/ folder moves in one commit', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     await lib.apply(skill({}, 'skill\n', 1, { 'a.txt': 'a\n' }), marker);
@@ -172,17 +172,87 @@ describe('Library', () => {
       'Removed source of deploy (Codex)',
     );
     expect(commits[0].commit.parent).toEqual([before]);
-    const now = await files(dir);
-    expect(now).toContain('no-longer-in-use/codex/skills/deploy/SKILL.md');
-    expect(now).toContain('no-longer-in-use/codex/skills/deploy/a.txt');
+    let now = await files(dir);
+    expect(now).toContain('deleted/codex/skills/deploy/SKILL.md');
+    expect(now).toContain('deleted/codex/skills/deploy/a.txt');
     expect(now.some((f) => f.startsWith('codex/'))).toBe(false);
     expect(existsSync(path.join(dir, 'codex'))).toBe(false);
     expect(marker.paths['deploy0000000000']).toBe(
-      'no-longer-in-use/codex/skills/deploy',
+      'deleted/codex/skills/deploy',
     );
-    expect((await lib.readMarker())?.paths['deploy0000000000']).toBe(
-      'no-longer-in-use/codex/skills/deploy',
+
+    // A v3 library: the removed spec sits in no-longer-in-use/.
+    const old = {
+      ...marker,
+      paths: {
+        ...marker.paths,
+        review0000000000: 'no-longer-in-use/claude-code/commands/review.md',
+      },
+    };
+    await writeFile(path.join(dir, LIBRARY_MARKER), JSON.stringify(old));
+    await mkdir(path.join(dir, 'no-longer-in-use/claude-code/commands'), {
+      recursive: true,
+    });
+    await writeFile(
+      path.join(dir, 'no-longer-in-use/claude-code/commands/review.md'),
+      'r1\n',
     );
+    for (const f of [
+      LIBRARY_MARKER,
+      'no-longer-in-use/claude-code/commands/review.md',
+    ])
+      await git.add({ fs, dir, filepath: f });
+    const v3 = await git.commit({
+      fs,
+      dir,
+      message: 'v3 layout',
+      author: { name: 'x', email: 'x@x' },
+    });
+    await lib.resetTo(v3);
+    const m3 = (await lib.readMarker())!;
+    expect(
+      await lib.reconcile(
+        [
+          skill({ sourceRemoved: true }, 'skill\n', 2, { 'a.txt': 'a\n' }),
+          change({ sourceRemoved: true }, 'r1\n', 3),
+        ],
+        new Set(),
+        m3,
+        new Date(at(10)),
+      ),
+    ).not.toBeNull();
+    const after = await log(dir);
+    expect(after[1].oid).toBe(v3);
+    now = await files(dir);
+    expect(now.some((f) => f.startsWith('no-longer-in-use/'))).toBe(false);
+    expect(now).toContain('deleted/claude-code/commands/review.md');
+    expect(existsSync(path.join(dir, 'no-longer-in-use'))).toBe(false);
+    expect(m3.paths['review0000000000']).toBe(
+      'deleted/claude-code/commands/review.md',
+    );
+  });
+
+  it('[DEL-05] an id missing from current is unmanaged: its file stays and managedPaths no longer lists it', async () => {
+    const { dir, lib } = await fresh();
+    const marker = newMarker();
+    const review = change({}, 'v1\n', 1);
+    const deploy = skill({}, 'skill\n', 2, { 'a.txt': 'a\n' });
+    await lib.apply(review, marker);
+    await lib.apply(deploy, marker);
+    await lib.reconcile([review, deploy], new Set(), marker, new Date(at(5)));
+    expect(
+      await lib.reconcile([review], new Set(), marker, new Date(at(6))),
+    ).not.toBeNull();
+    const now = await files(dir);
+    expect(now).toContain('codex/skills/deploy/SKILL.md');
+    expect(now).toContain('codex/skills/deploy/a.txt');
+    expect(marker.paths['deploy0000000000']).toBeUndefined();
+    expect((await lib.readMarker())?.paths['deploy0000000000']).toBeUndefined();
+    const readme = await readFile(path.join(dir, 'README.md'), 'utf8');
+    expect(readme).not.toContain('deploy');
+    const managed = lib.managedPaths(marker);
+    expect([...managed].some((p) => p.startsWith('codex/'))).toBe(false);
+    expect(managed).toContain('claude-code/commands/review.md');
   });
 
   it('[LIB-02] gives two specs that land on the same path a suffix', async () => {
@@ -232,38 +302,103 @@ describe('Library', () => {
     });
   });
 
-  it('[LOCK-06] reconcile removes a locked spec and keeps history', async () => {
+  it("[LOCK-12] reconcile keeps a locked spec's file at its pushed content", async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     const review = change({}, 'v1\n', 1);
-    const deploy = skill({}, 'skill\n', 2, { 'a.txt': 'a\n' });
+    const deploy = skill({}, '---\ndescription: Old\n---\n', 2, {
+      'a.txt': 'a\n',
+    });
     await lib.apply(review, marker);
     await lib.apply(deploy, marker);
-    const oid = await lib.reconcile(
-      [review, deploy],
-      new Set(['deploy0000000000']),
+    await lib.reconcile([review, deploy], new Set(), marker, new Date(at(5)));
+    const before = (await log(dir)).length;
+    const locked = new Set(['deploy0000000000']);
+    const v2 = skill({}, '---\ndescription: Secret\n---\n', 6, {
+      'b.txt': 'b\n',
+    });
+    expect(
+      await lib.reconcile([review, v2], locked, marker, new Date(at(10))),
+    ).toBeNull();
+    expect(await log(dir)).toHaveLength(before);
+    const now = await files(dir);
+    expect(now).toContain('codex/skills/deploy/SKILL.md');
+    expect(now).toContain('codex/skills/deploy/a.txt');
+    expect(now).not.toContain('codex/skills/deploy/b.txt');
+    expect(
+      await readFile(path.join(dir, 'codex/skills/deploy/SKILL.md'), 'utf8'),
+    ).toBe('---\ndescription: Old\n---\n');
+    expect(marker.paths['deploy0000000000']).toBe('codex/skills/deploy');
+    const readme = await readFile(path.join(dir, 'README.md'), 'utf8');
+    expect(readme).toContain('| deploy | Codex | Slash workflows | Old |');
+    expect(readme).not.toContain('Secret');
+    // locked paths are not managed, so an outside edit to them doesn't pause
+    expect(
+      [...lib.managedPaths(marker, locked)].some((p) => p.startsWith('codex/')),
+    ).toBe(false);
+    expect(lib.managedPaths(marker)).toContain('codex/skills/deploy/a.txt');
+  });
+
+  it('[LOCK-16] a locked spec whose source is deleted keeps its path', async () => {
+    const { dir, lib } = await fresh();
+    const marker = newMarker();
+    const review = change({}, 'v1\n', 1);
+    await lib.apply(review, marker);
+    await lib.reconcile([review], new Set(), marker, new Date(at(5)));
+    await lib.reconcile(
+      [change({ sourceRemoved: true }, 'v1\n', 6)],
+      new Set(['review0000000000']),
       marker,
       new Date(at(10)),
     );
-    expect(oid).not.toBeNull();
-    const now = await files(dir);
-    expect(now.some((f) => f.startsWith('codex/'))).toBe(false);
-    expect(now).toContain('claude-code/commands/review.md');
-    expect(now).toContain('README.md');
-    expect(now).toContain(LIBRARY_MARKER);
-    expect(marker.paths['deploy0000000000']).toBeUndefined();
-    const commits = await log(dir);
-    expect(commits).toHaveLength(3);
-    expect(commits[0].commit.committer.timestamp).toBe(
-      Date.parse(at(10)) / 1000,
+    expect(await files(dir)).toContain('claude-code/commands/review.md');
+    expect((await files(dir)).some((f) => f.startsWith('deleted/'))).toBe(
+      false,
     );
-    // earlier versions remain in history
-    const old = await git.listFiles({ fs, dir, ref: commits[1].oid });
-    expect(old).toContain('codex/skills/deploy/SKILL.md');
+    expect(marker.paths['review0000000000']).toBe(
+      'claude-code/commands/review.md',
+    );
+    expect(
+      await readFile(path.join(dir, 'claude-code/commands/review.md'), 'utf8'),
+    ).toBe('v1\n');
+  });
+
+  it('reconcile with only writes just those ids and leaves README.md as it is', async () => {
+    const { dir, lib } = await fresh();
+    const marker = newMarker();
+    const review = change({}, 'v1\n', 1);
+    const deploy = skill({}, 's1\n', 2, { 'a.txt': 'a\n' });
+    await lib.reconcile([review, deploy], new Set(), marker, new Date(at(5)));
     const readme = await readFile(path.join(dir, 'README.md'), 'utf8');
-    expect(readme).not.toContain('deploy');
-    const saved = await lib.readMarker();
-    expect(saved).toEqual(marker);
+    const zeta = change(
+      {
+        id: 'z000000000000000',
+        name: 'zeta',
+        sourcePath: `${USER}/.claude/commands/zeta.md`,
+        libraryRel: 'commands/zeta.md',
+      },
+      'z\n',
+      3,
+    );
+    expect(
+      await lib.reconcile(
+        [change({}, 'v2\n', 6), skill({}, 's2\n', 7, { 'a.txt': 'a\n' }), zeta],
+        new Set(),
+        marker,
+        new Date(at(10)),
+        { only: new Set(['review0000000000']) },
+      ),
+    ).not.toBeNull();
+    expect(
+      await readFile(path.join(dir, 'claude-code/commands/review.md'), 'utf8'),
+    ).toBe('v2\n');
+    expect(
+      await readFile(path.join(dir, 'codex/skills/deploy/SKILL.md'), 'utf8'),
+    ).toBe('s1\n');
+    expect(await files(dir)).not.toContain('claude-code/commands/zeta.md');
+    expect(await readFile(path.join(dir, 'README.md'), 'utf8')).toBe(readme);
+    expect(marker.paths['z000000000000000']).toBeUndefined();
+    expect((await lib.readMarker())?.paths).toEqual(marker.paths);
   });
 
   it('reconcile writes README index sorted by tool, type, name', async () => {
@@ -374,7 +509,7 @@ describe('Library', () => {
     await expect(lib.apply(bad, marker)).rejects.toThrow(/outside the library/);
     expect(marker).toEqual(before);
     expect(await lib.head()).toBe(head);
-    expect(existsSync(path.join(dir, 'no-longer-in-use'))).toBe(false);
+    expect(existsSync(path.join(dir, 'deleted'))).toBe(false);
     // the valid retry removes the old path and is labelled as a move, not an add
     expect(
       await lib.apply(
@@ -384,7 +519,7 @@ describe('Library', () => {
     ).not.toBeNull();
     const now = await files(dir);
     expect(now.some((f) => f.startsWith('codex/'))).toBe(false);
-    expect(now).toContain('no-longer-in-use/codex/skills/deploy/a.txt');
+    expect(now).toContain('deleted/codex/skills/deploy/a.txt');
     expect(subject((await log(dir))[0].commit.message)).toBe(
       'Removed source of deploy (Codex)',
     );
@@ -407,7 +542,7 @@ describe('Library', () => {
     expect(await lib.head()).toBeNull();
   });
 
-  it('a reconcile that fails then succeeds still removes a locked spec', async () => {
+  it('a reconcile that fails then succeeds leaves a locked spec in place', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();
     const review = change({}, 'v1\n', 1);
@@ -438,8 +573,8 @@ describe('Library', () => {
         new Date(at(11)),
       ),
     ).not.toBeNull();
-    expect((await files(dir)).some((f) => f.startsWith('codex/'))).toBe(false);
-    expect(marker.paths['deploy0000000000']).toBeUndefined();
+    expect(await files(dir)).toContain('codex/skills/deploy/SKILL.md');
+    expect(marker.paths['deploy0000000000']).toBe('codex/skills/deploy');
   });
 
   it('resetTo moves main and the work tree, and resetTo(null) empties the branch', async () => {

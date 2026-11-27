@@ -72,7 +72,7 @@ export function basePath(
   let out = `${toolSlug(meta.tool)}/${rel}`;
   if (meta.rootPath !== userRootPath)
     out = `projects/${projectName(meta.rootPath, projectNames)}/${out}`;
-  if (meta.sourceRemoved) out = `no-longer-in-use/${out}`;
+  if (meta.sourceRemoved) out = `deleted/${out}`;
   return out;
 }
 

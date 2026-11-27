@@ -88,6 +88,10 @@ export interface CycleDeps {
   locked(): Set<string>;
   /** Bumped on every lock change. */
   lockEpoch(): number;
+  /** Specs unlocked since the last push: their waiting versions go up as one commit, the latest. */
+  unlocked(): Set<string>;
+  /** Called after a push lands with the unlocked ids it carried. */
+  pushedUnlocked(ids: Set<string>): void;
   /** False once the connection was dropped. */
   alive(): boolean;
   /** The last push started but not confirmed (it may have landed). */
@@ -127,15 +131,13 @@ async function changesUpTo(
   return i >= 0 ? changes.slice(0, i + 1) : changes;
 }
 
-/** True when no commit after `from` names a locked spec and the marker places none. */
+/** True when no commit after `from` names a locked spec (its GitHub copy stays as it was). */
 async function freeOfLocked(
   dir: string,
   from: string | null,
   to: string | null,
   locked: Set<string>,
-  marker: LibraryMarker,
 ) {
-  if (Object.keys(marker.paths).some((id) => locked.has(id))) return false;
   if (!to || to === from) return true;
   for (const { oid, commit } of await git.log({ fs, dir, ref: to })) {
     if (oid === from) break;
@@ -254,8 +256,18 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   }
   if (fetched !== null && fetched !== remoteBase) {
     // managedPaths holds each spec's path itself, so a skill folder's entry covers every file below it.
+    // Locked specs (and ones unlocked since the last push, whose Mac version goes on top) and specs
+    // deleted from Spec Vault aren't managed: edits on GitHub to them are kept.
+    const present = new Set((await vault.listSpecs()).map((s) => s.id));
     const managed = fetchedMarker
-      ? library.managedPaths(fetchedMarker)
+      ? library.managedPaths(
+          fetchedMarker,
+          new Set([
+            ...d.locked(),
+            ...d.unlocked(),
+            ...Object.keys(fetchedMarker.paths).filter((id) => !present.has(id)),
+          ]),
+        )
       : new Set(['README.md', LIBRARY_MARKER]);
     const touched = await outsideTouched(dir, remoteBase, fetched, managed);
     if (touched.length > 0) {
@@ -278,6 +290,7 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   for (let tries = 0; ; tries++) {
     const epoch = d.lockEpoch();
     const locked = d.locked();
+    const unlocked = new Set([...d.unlocked()].filter((id) => !locked.has(id)));
     const marker: LibraryMarker = fetchedMarker
       ? structuredClone(fetchedMarker)
       : {
@@ -288,17 +301,17 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
           projectNames: {},
         };
     const head = await vault.headOid();
+    const current = await vault.currentVersions(head);
+    const present = new Set(current.map((c) => c.meta.id));
     for (const c of await changesUpTo(vault, vaultBase, head)) {
-      if (!locked.has(c.meta.id)) await library.apply(c, marker);
+      // Locked and deleted specs' versions never go up; an unlocked spec's go up as its latest only.
+      const id = c.meta.id;
+      if (!locked.has(id) && !unlocked.has(id) && present.has(id))
+        await library.apply(c, marker);
     }
-    await library.reconcile(
-      await vault.currentVersions(head),
-      locked,
-      marker,
-      d.now(),
-    );
+    await library.reconcile(current, locked, marker, d.now());
     const libHead = await library.head();
-    const clean = await freeOfLocked(dir, fetched, libHead, d.locked(), marker);
+    const clean = await freeOfLocked(dir, fetched, libHead, d.locked());
     if (!d.alive()) throw new CycleCancelledError('disconnected');
     // The last check before anything leaves this Mac: a lock made while building means rebuild.
     if (clean && epoch === d.lockEpoch()) {
@@ -313,6 +326,7 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
         lastPushedRemoteOid: libHead ?? fetched,
         ...(pushed ? { lastPushAt: d.now().toISOString() } : {}),
       });
+      d.pushedUnlocked(unlocked);
       return { kind: 'done' };
     }
     if (tries >= 4)

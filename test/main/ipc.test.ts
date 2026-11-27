@@ -113,7 +113,6 @@ describe('toSummaries', () => {
         ['a', 'ok'],
         ['b', 'local'],
       ]),
-      removing: new Set(['b']),
       githubUrl: (m) =>
         m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null,
     });
@@ -121,17 +120,6 @@ describe('toSummaries', () => {
       ['b', 'local', null],
       ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
     ]);
-    expect(
-      out.map((s) => [s.id, (s as unknown as { removing: boolean }).removing]),
-    ).toEqual([
-      ['b', true],
-      ['a', false],
-    ]);
-    expect(
-      toSummaries(input, rs).every(
-        (s) => (s as unknown as { removing: boolean }).removing === false,
-      ),
-    ).toBe(true);
   });
 
   it('marks specs under the user root as user scope and others as project scope', async () => {
@@ -199,7 +187,6 @@ async function setup(
     on: vi.fn(),
     state: () => ({ kind: 'idle', repo: 'me/lib', lastPushAt: null }),
     syncStatusFor: () => new Map([[ID, 'ok']]),
-    removingFor: () => new Set([ID]),
     githubUrlFor: () => 'https://github.com/me/lib/blob/main/x.md',
     useToken: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
@@ -296,7 +283,6 @@ describe('GitHub IPC', () => {
       githubUrl: string;
     }[];
     expect(out[0]!.syncStatus).toBe('ok');
-    expect((out[0] as unknown as { removing: boolean }).removing).toBe(true);
     expect(out[0]!.githubUrl).toBe('https://github.com/me/lib/blob/main/x.md');
   });
 

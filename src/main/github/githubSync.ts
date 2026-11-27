@@ -27,7 +27,6 @@ import {
 import {
   AUTH_MESSAGE,
   batchCounts,
-  removingIds,
   blobUrl,
   connectError,
   failedMessage,
@@ -132,6 +131,8 @@ export class GithubSync extends EventEmitter {
   /** Lock changes not yet saved to settings. */
   private lockOverrides = new Map<string, boolean>();
   private lockEpoch = 0;
+  /** Specs unlocked since the last push; they wait for it even when GitHub still has a copy. */
+  private unlocked = new Set<string>();
 
   constructor(opts: GithubSyncOptions) {
     super();
@@ -242,7 +243,7 @@ export class GithubSync extends EventEmitter {
     return {
       connected: this.connected(),
       locked: this.lockedSet(),
-      changed: this.changedIds,
+      changed: new Set([...this.changedIds, ...this.unlocked]),
       entries: this.entries,
       failing:
         this.syncState?.kind === 'error' || this.syncState?.kind === 'paused',
@@ -251,14 +252,6 @@ export class GithubSync extends EventEmitter {
 
   syncStatusFor(specs: StoredSpec[]): Map<string, SpecSyncStatus> {
     return statusesFor(specs, this.view());
-  }
-
-  /** Ids of locked specs still on GitHub, which the next push removes. */
-  removingFor(specs: StoredSpec[]): Set<string> {
-    return removingIds(
-      specs.map((s) => s.id),
-      this.view(),
-    );
   }
 
   githubUrlFor(meta: StoredSpec): string | null {
@@ -459,6 +452,10 @@ export class GithubSync extends EventEmitter {
       timeoutMs: this.timeoutMs,
       locked: () => this.lockedSet(),
       lockEpoch: () => this.lockEpoch,
+      unlocked: () => this.unlocked,
+      pushedUnlocked: (ids: Set<string>) => {
+        for (const id of ids) this.unlocked.delete(id);
+      },
       alive: () => this.session === session,
       attempt: () => this.attempt,
       setAttempt: (a: { remote: string; vault: string } | null) => {
@@ -572,6 +569,8 @@ export class GithubSync extends EventEmitter {
   /** Locks or unlocks a spec. Takes effect for pushes at once, before the setting is saved. */
   async setLocked(id: string, locked: boolean): Promise<void> {
     this.lockOverrides.set(id, locked);
+    if (locked) this.unlocked.delete(id);
+    else this.unlocked.add(id);
     this.lockEpoch++;
     this.maybeBatch(this.now());
     try {
