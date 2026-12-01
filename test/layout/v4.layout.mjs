@@ -64,7 +64,7 @@ export default [
           const sc = document.querySelector('.side-scroll').getBoundingClientRect();
           const edge = (sel) =>
             [...document.querySelectorAll(sel)].map((e) => {
-              const r = (e.querySelector('svg') ?? e).getBoundingClientRect();
+              const r = e.getBoundingClientRect();
               return sc.right - r.right;
             });
           const long = [...document.querySelectorAll('.spec-name')].find((n) =>
@@ -73,7 +73,7 @@ export default [
           return {
             // The status icon is the rightmost thing in every row.
             status: [...document.querySelectorAll('.spec-row .status-switch')].map(
-              (sw) => sc.right - (sw.querySelector('svg') ?? sw).getBoundingClientRect().right,
+              (sw) => sc.right - sw.getBoundingClientRect().right,
             ),
             hscroll: ['auto', 'scroll'].includes(getComputedStyle(document.querySelector('.side-scroll')).overflowX) && document.querySelector('.side-scroll').scrollWidth > document.querySelector('.side-scroll').clientWidth,
             remove: edge('.folder-remove'),

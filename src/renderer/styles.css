@@ -144,8 +144,7 @@ button:focus-visible {
 .side-scroll {
   flex: 1;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: auto;
 }
 .side-foot {
   flex: none;
@@ -380,14 +379,6 @@ button:focus-visible {
   font-size: 11px;
   color: var(--accent-ink);
 }
-/* The glyph stays centred in its box. The box reaches 3 px past the list's edge, so the glyph ends 3 px from it. */
-.spec-row .status-switch {
-  margin-right: -3px;
-}
-/* The x glyph is 12 px, so its box reaches 5 px out. */
-.spec-row .spec-delete {
-  margin-right: -5px;
-}
 .status-switch-tight {
   width: 22px;
   margin-left: 3px;
@@ -509,7 +500,7 @@ button:focus-visible {
 }
 .folder-remove {
   position: absolute;
-  right: -3px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 28px;
