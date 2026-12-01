@@ -124,6 +124,7 @@ Requires Node.js 26 or newer (see `.nvmrc`).
 ```sh
 npm install   # install dependencies
 npm start     # run the app in development
+npm run start:demo   # run it on sample specs, never your own files
 npm test      # run the tests
 ```
 
