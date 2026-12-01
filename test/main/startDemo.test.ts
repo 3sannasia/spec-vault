@@ -1,0 +1,26 @@
+// `npm run start:demo` must point the app at sample specs only, never at the real home.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { prepareDemo } from '../../scripts/start-demo.mjs';
+import { makeTmpDir } from '../helpers/tmp';
+
+describe('start:demo', () => {
+  it('copies the sample home into a fresh folder and points every path there', async () => {
+    const dir = await makeTmpDir();
+    const env = prepareDemo(dir);
+    expect(env.SPEC_VAULT_HOME).toBe(join(dir, 'home'));
+    expect(env.SPEC_VAULT_DIR).toBe(join(dir, 'vault'));
+    expect(env.SPEC_VAULT_USER_DATA).toBe(join(dir, 'data'));
+    expect(existsSync(join(dir, 'home/.claude/CLAUDE.md'))).toBe(true);
+    expect(
+      existsSync(join(dir, 'home/.claude/skills/release-notes/SKILL.md')),
+    ).toBe(true);
+    const settings = JSON.parse(
+      readFileSync(join(dir, 'data/settings.json'), 'utf8'),
+    );
+    expect(settings.addedFolders).toEqual([
+      join(dir, 'home/projects/docs-site'),
+    ]);
+  });
+});
