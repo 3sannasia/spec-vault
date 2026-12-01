@@ -373,9 +373,7 @@ describe('Sidebar', () => {
     await mount([spec('review')]);
     const scroll = screen.getByTestId('side-scroll');
     expect(scroll.contains(screen.getByText('review'))).toBe(true);
-    expect(scroll.contains(screen.getByText('Backed up to GitHub'))).toBe(
-      false,
-    );
+    expect(scroll.contains(screen.getByText('Backed up'))).toBe(false);
     expect(
       scroll.contains(screen.getByRole('button', { name: 'Add folder' })),
     ).toBe(false);
@@ -547,7 +545,7 @@ describe('SyncFooter', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('[SB-21] shows backed up with the time of the last backup', () => {
+  it('[SB-33] shows backed up with the time of the last backup', () => {
     render(
       <SyncFooter
         state={{
@@ -558,7 +556,7 @@ describe('SyncFooter', () => {
         onConnect={() => {}}
       />,
     );
-    expect(screen.getByText('Backed up to GitHub')).toBeTruthy();
+    expect(screen.getByText('Backed up')).toBeTruthy();
     expect(screen.getByText('2 minutes ago')).toBeTruthy();
   });
 
@@ -573,28 +571,20 @@ describe('SyncFooter', () => {
     },
     { kind: 'pushing', repo: 'me/lib', lastPushAt: null },
     { kind: 'uploading', repo: 'me/lib', lastPushAt: null },
-  ])(
-    '[SB-20] shows a calm centered "Backing up…" with no numbers for %o',
-    (state) => {
-      const onSettings = vi.fn();
-      const { container } = render(
-        <SyncFooter
-          state={state}
-          onConnect={() => {}}
-          onSettings={onSettings}
-        />,
-      );
-      const footer = container.querySelector('.sync-footer')!;
-      expect(footer.classList.contains('centered')).toBe(true);
-      expect(footer.classList.contains('tone-wait')).toBe(false);
-      expect(footer.querySelector('svg')).toBeNull();
-      expect(footer.textContent).toBe('Backing up…GitHub settings');
-      act(() => void vi.advanceTimersByTime(5000));
-      expect(footer.textContent).toBe('Backing up…GitHub settings');
-      fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
-      expect(onSettings).toHaveBeenCalled();
-    },
-  );
+  ])('[SB-20] shows a calm "Backing up…" with no numbers for %o', (state) => {
+    const onSettings = vi.fn();
+    const { container } = render(
+      <SyncFooter state={state} onConnect={() => {}} onSettings={onSettings} />,
+    );
+    const footer = container.querySelector('.sync-footer')!;
+    expect(footer.classList.contains('tone-wait')).toBe(false);
+    expect(footer.querySelector('svg')).toBeNull();
+    expect(footer.textContent).toBe('Backing up…GitHub settings');
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(footer.textContent).toBe('Backing up…GitHub settings');
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
+    expect(onSettings).toHaveBeenCalled();
+  });
 
   it('[SB-22] shows retry and paused lines', () => {
     const err: GithubState = {

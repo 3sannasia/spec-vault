@@ -6,14 +6,13 @@ import { ToolBadge } from './ToolBadge';
 
 interface Props {
   specs: SpecSummary[];
-  /** Whether GitHub is connected; when not, a line offers to connect. */
+  /** Whether GitHub is connected; when not (or not known yet), the view is empty. */
   connected: boolean;
   selectedId: string | null;
   isClosed: (key: string) => boolean;
   onToggle: (key: string) => void;
   onOpen: (id: string) => void;
   onToggleLock: (spec: SpecSummary) => void;
-  onConnect: () => void;
 }
 
 const LOOK: Record<BackupGroup['key'], { color: string; line: string }> = {
@@ -77,7 +76,6 @@ export function BackupView({
   onToggle,
   onOpen,
   onToggleLock,
-  onConnect,
 }: Props) {
   const backUpNow = () => {
     window.specVault.pushNow().catch(() => undefined);
@@ -85,17 +83,11 @@ export function BackupView({
   const backUpOne = (id: string) => {
     window.specVault.pushSpec(id).catch(() => undefined);
   };
+  // Empty while GitHub isn't connected (or its state isn't known yet): the footer offers to connect.
+  if (!connected) return null;
   const groups = buildBackupGroups(specs);
   return (
     <div className="backup-view">
-      {!connected && (
-        <div className="backup-offline">
-          <span>Not backed up yet</span>
-          <button type="button" className="footer-btn" onClick={onConnect}>
-            Connect GitHub
-          </button>
-        </div>
-      )}
       <ul className="folders">
         {groups.map((g) => {
           const key = `b:${g.key}`;

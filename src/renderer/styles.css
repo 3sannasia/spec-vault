@@ -305,9 +305,6 @@ button:focus-visible {
 .dot-wait {
   background: #9b968a;
 }
-.dot-clay {
-  background: var(--accent);
-}
 .dot-red {
   background: #a2321a;
 }
@@ -315,16 +312,6 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.backup-offline {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  padding: 0 8px;
-  font-size: 13px;
-  color: #5f5c54;
 }
 .backup-head {
   display: flex;
@@ -641,44 +628,53 @@ button:focus-visible {
   padding-top: 10px;
   border-top: 1px solid #ddd9cc;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.35;
+}
+/* One line in every backup state: the status wraps on the left, its action stays whole on the right. */
+.footer-row {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sync-footer.centered {
+  justify-content: space-between;
   align-items: center;
-  text-align: center;
+  gap: 10px;
+  padding: 0 2px;
 }
-.sync-footer.centered .sync-line {
-  justify-content: center;
+.footer-status {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--muted);
 }
-.sync-footer.centered .footer-actions {
-  justify-content: center;
+.footer-status svg {
+  color: #3f6b2a;
+  vertical-align: -3px;
+  margin-left: 3px;
 }
-/* Only the words are centered; the check mark hangs off their right edge. */
-.sync-line.backed-up,
-.hang {
-  position: relative;
-  display: inline-block;
-}
-.sync-line.backed-up svg {
-  position: absolute;
-  left: 100%;
-  top: 50%;
+.footer-when {
+  color: var(--muted);
   margin-left: 6px;
-  transform: translateY(-50%);
-}
-.sync-line.backed-up strong {
-  color: var(--text);
-}
-/* "Backing up" adds its dots one at a time, just right of the words, so the words never move. */
-.dots {
-  position: absolute;
-  left: 100%;
-  bottom: 0;
-  text-align: left;
   white-space: nowrap;
+}
+.tone-error .footer-status {
+  color: #a2321a;
+}
+.footer-action {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #b5562f;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.footer-action:hover {
+  text-decoration: underline;
+}
+/* "Backing up" adds its dots one at a time in a space kept for them, so the words never move. */
+.dots {
+  display: inline-block;
+  width: 1.1em;
+  text-align: left;
 }
 .dots::after {
   content: '...';
@@ -704,56 +700,17 @@ button:focus-visible {
     content: '…';
   }
 }
-.sync-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text);
-}
-.sync-line svg {
-  flex: none;
-}
-.tone-ok .sync-line svg {
-  color: #3f6b2a;
-}
-.tone-error .sync-line {
-  color: #a2321a;
-}
-.sync-line strong {
-  font-weight: 600;
-}
-.sync-sub {
-  color: #5f5c54;
-}
-.footer-btn {
-  border: 1px solid #b5562f;
-  background: none;
-  color: #b5562f;
-  border-radius: 16px;
-  padding: 6px 12px;
-  min-height: 32px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.footer-link {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-  font-size: inherit;
-}
 .add-folder {
-  margin-top: 4px;
-  padding: 7px;
+  margin-top: 8px;
+  height: 34px;
+  padding: 0 10px;
   border: 1px dashed #b5562f;
   border-radius: 8px;
   background: none;
   color: #5f5c54;
   cursor: pointer;
   display: flex;
-  gap: 6px;
+  gap: 7px;
   justify-content: center;
   align-items: center;
   font-size: 12px;

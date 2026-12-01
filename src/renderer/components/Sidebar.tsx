@@ -28,7 +28,7 @@ const NEUTRAL = { color: '#7a776d', line: '#cfcabd', tint: '#ebe9e2' };
 
 /** The Backup tile's dot and the status words in its accessible name. */
 function backupStatus(kind: GithubState['kind'] | undefined): {
-  dot: 'wait' | 'clay' | 'red' | null;
+  dot: 'wait' | 'red' | null;
   words: string | null;
 } {
   if (kind === 'uploading' || kind === 'waiting' || kind === 'pushing')
@@ -36,7 +36,8 @@ function backupStatus(kind: GithubState['kind'] | undefined): {
   if (kind === 'error' || kind === 'paused')
     return { dot: 'red', words: 'needs attention' };
   if (kind === undefined || kind === 'idle') return { dot: null, words: null };
-  return { dot: 'clay', words: 'not connected' };
+  // Not connected shows no dot: the footer's Connect GitHub already says so.
+  return { dot: null, words: 'not connected' };
 }
 
 /** Backed up starts collapsed in the Backup view; open/closed there lasts for the session only. */
@@ -392,13 +393,12 @@ export function Sidebar({
             <BackupView
               specs={specs}
               // Until the GitHub state arrives, don't flash "Not backed up yet".
-              connected={github === null || isGithubConnected(github.kind)}
+              connected={github !== null && isGithubConnected(github.kind)}
               selectedId={selectedId}
               isClosed={(key) => backupClosed.has(key)}
               onToggle={toggleBackupGroup}
               onOpen={openSpec}
               onToggleLock={toggleLock}
-              onConnect={onConnect}
             />
           ) : (
             <ul className="folders">{tree.map(renderFolder)}</ul>

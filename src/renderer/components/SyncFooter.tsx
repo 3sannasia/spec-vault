@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import type { GithubState } from '../../shared/types';
-import { isGithubConnected } from '../../shared/githubConnected';
 import { relativeTime } from '../lib/relativeTime';
 
 interface Props {
@@ -25,7 +24,7 @@ const SVG = {
   strokeLinecap: 'round',
 } as const;
 
-/** Only the green check after "Backed up to GitHub" has a mark; everything else is plain text. */
+/** Only the green check after "Backed up" has a mark; everything else is plain text. */
 function CheckIcon() {
   return (
     <svg {...SVG} strokeLinejoin="round">
@@ -64,133 +63,86 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
 
   if (!state) return null;
 
-  if (state.kind === 'idle') {
-    return (
-      <div className="sync-footer tone-ok centered">
-        <span className="sync-line backed-up">
-          <strong>Backed up to GitHub</strong>
-          <CheckIcon />
-        </span>
-        {state.lastPushAt && (
-          <span className="sync-sub">
-            {relativeTime(state.lastPushAt, new Date(now))}
-          </span>
-        )}
-        {onSettings && (
-          <span className="footer-actions">
-            <button
-              type="button"
-              className="footer-link footer-settings"
-              onClick={onSettings}
-            >
-              GitHub settings
-            </button>
-          </span>
-        )}
-      </div>
-    );
-  }
-
-  // Routine syncing is calm: no spinner, counts or countdown while changes wait or push.
-  if (
-    state.kind === 'waiting' ||
-    state.kind === 'pushing' ||
-    state.kind === 'uploading'
-  ) {
-    return (
-      <div className="sync-footer centered">
-        <span className="sync-line">
-          <strong className="hang">
-            Backing up
-            <span className="dots" aria-hidden="true" />
-          </strong>
-          <span className="sr-only">…</span>
-        </span>
-        {onSettings && (
-          <span className="footer-actions">
-            <button
-              type="button"
-              className="footer-link footer-settings"
-              onClick={onSettings}
-            >
-              GitHub settings
-            </button>
-          </span>
-        )}
-      </div>
-    );
-  }
-
+  // One line in every state: the status on the left, its one action on the right.
   let tone: Tone = 'idle';
-  let title = '';
-  let sub: React.ReactNode = null;
-  let button: React.ReactNode = null;
-  const connectButton = (label: string) => (
-    <button type="button" className="footer-btn" onClick={onConnect}>
-      {label}
-    </button>
-  );
+  let status: React.ReactNode = null;
+  let action: { label: string; onClick?: () => void } | null = null;
+  const settings = { label: 'GitHub settings', onClick: onSettings };
 
   switch (state.kind) {
     case 'disconnected':
-      title = 'Not backed up yet';
-      button = connectButton('Connect GitHub');
+      status = 'Not backed up yet';
+      action = { label: 'Connect GitHub', onClick: onConnect };
       break;
     case 'signing-in':
     case 'needs-install':
     case 'choose-repo':
     case 'confirm-takeover':
-      title = 'Connecting to GitHub';
-      button = connectButton('Continue');
+      status = 'Connecting to GitHub';
+      action = { label: 'Continue', onClick: onConnect };
+      break;
+    case 'idle':
+      status = (
+        <>
+          Backed up
+          <CheckIcon />
+          {state.lastPushAt && (
+            <span className="footer-when">
+              {relativeTime(state.lastPushAt, new Date(now))}
+            </span>
+          )}
+        </>
+      );
+      action = settings;
+      break;
+    // Routine syncing is calm: no spinner, counts or countdown while changes wait or push.
+    case 'waiting':
+    case 'pushing':
+    case 'uploading':
+      status = (
+        <>
+          Backing up
+          <span className="dots" aria-hidden="true" />
+          <span className="sr-only">…</span>
+        </>
+      );
+      action = settings;
       break;
     case 'error':
       tone = 'error';
-      title = state.signInAgain
-        ? 'Sign in to GitHub again'
-        : liveMessage(state.message, state.retryAt, now);
-      sub = state.repo;
-      if (state.signInAgain) button = connectButton('Sign in again');
+      if (state.signInAgain) {
+        status = 'Sign in to GitHub again';
+        action = { label: 'Sign in again', onClick: onConnect };
+      } else {
+        status = liveMessage(state.message, state.retryAt, now);
+        action = settings;
+      }
       break;
     case 'paused':
       tone = 'error';
-      title = 'Sync paused';
-      sub = onDetails ? (
-        <button type="button" className="footer-link" onClick={onDetails}>
-          See details
-        </button>
-      ) : (
-        'See details'
-      );
+      status = 'Sync paused';
+      action = { label: 'See details', onClick: onDetails };
       break;
   }
 
   return (
-    <div className={`sync-footer tone-${tone} centered`}>
-      <span className="sync-line">
-        <span>
-          <strong>{title}</strong>
-          {sub && (
-            <>
-              <br />
-              <span className="sync-sub">{sub}</span>
-            </>
-          )}
-        </span>
-      </span>
-      {(button || (onSettings && isGithubConnected(state.kind))) && (
-        <span className="footer-actions">
-          {button}
-          {onSettings && isGithubConnected(state.kind) && (
+    <div className={`sync-footer${tone === 'error' ? ' tone-error' : ''}`}>
+      <div className="footer-row">
+        <span className="footer-status">{status}</span>
+        {action &&
+          (action.onClick ? (
             <button
               type="button"
-              className="footer-link footer-settings"
-              onClick={onSettings}
+              className="footer-action"
+              onClick={action.onClick}
             >
-              GitHub settings
+              {action.label}
             </button>
-          )}
-        </span>
-      )}
+          ) : (
+            // Without a handler the action is plain text.
+            <span className="footer-action">{action.label}</span>
+          ))}
+      </div>
     </div>
   );
 }

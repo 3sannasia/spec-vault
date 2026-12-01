@@ -162,12 +162,12 @@ describe('tiles', () => {
       'Backup, backing up',
       null,
     ],
-    ['disconnected', disconnected, 'Backup, not connected', 'clay'],
+    ['disconnected', disconnected, 'Backup, not connected', null],
     [
       'connecting',
       { kind: 'signing-in', userCode: 'A', verificationUri: 'u' },
       'Backup, not connected',
-      'clay',
+      null,
     ],
     ['error', err, 'Backup, needs attention', 'red'],
     [
@@ -384,24 +384,22 @@ describe('Backup view groups', () => {
     expect(api.setLocked).toHaveBeenCalledWith('lk', false);
   });
 
-  it('[SB-19] before the GitHub state is known, does not claim "Not backed up yet"', async () => {
+  it('[SB-35] before the GitHub state is known, the Backup view is empty', async () => {
     await open([spec('a', { syncStatus: 'none' })], null);
-    const view = within(screen.getByTestId('side-scroll'));
-    expect(view.queryByText('Not backed up yet')).toBeNull();
-    expect(view.queryByRole('button', { name: 'Connect GitHub' })).toBeNull();
+    expect(screen.getByTestId('side-scroll').textContent).toBe('');
   });
 
-  it('[SB-19] when disconnected shows one line with Connect GitHub and no old controls', async () => {
-    const onConnect = vi.fn();
-    await mount([spec('a', { syncStatus: 'none' })], disconnected, {
-      onConnect,
-    });
-    fireEvent.click(backupTile());
-    const view = within(screen.getByTestId('side-scroll'));
-    expect(view.getByText('Not backed up yet')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Connect GitHub' }));
-    expect(onConnect).toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Push now' })).toBeNull();
+  it('[SB-35] when disconnected the Backup view is empty: no text, no Connect GitHub, no rows', async () => {
+    await open(
+      [
+        spec('secret', { syncStatus: 'local' }),
+        spec('plain', { syncStatus: 'none' }),
+      ],
+      disconnected,
+    );
+    const view = screen.getByTestId('side-scroll');
+    expect(view.textContent).toBe('');
+    expect(within(view).queryAllByRole('button')).toHaveLength(0);
   });
 });
 
@@ -558,24 +556,6 @@ describe('Backup scenarios', () => {
     expect(group('Needs backing up').getAttribute('aria-expanded')).toBe(
       'true',
     );
-  });
-
-  it('[SB-19] while GitHub is not connected the Backup view still lists locked specs', async () => {
-    await open(
-      [
-        spec('secret', { syncStatus: 'local' }),
-        spec('plain', { syncStatus: 'none' }),
-      ],
-      disconnected,
-    );
-    const view = within(screen.getByTestId('side-scroll'));
-    expect(view.getByText('Not backed up yet')).toBeTruthy();
-    expect(
-      view
-        .getByRole('button', { name: 'Locked' })
-        .getAttribute('aria-expanded'),
-    ).toBe('true');
-    expect(view.getByText('secret')).toBeTruthy();
   });
 
   it('[LOCK-02] focus stays inside the lock dialog while tabbing', async () => {

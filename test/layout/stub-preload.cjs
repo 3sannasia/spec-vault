@@ -75,10 +75,38 @@ window.specVault = {
   onSpecsChanged: none,
   onStatus: none,
   onRemoveFailed: none,
-  getGithubState: async () =>
-    connected
-      ? { kind: 'idle', repo: 'layout-check/library', lastPushAt: null }
-      : { kind: 'disconnected', deviceSignIn: false },
+  // ?github=idle|error|paused picks the footer state for [SB-33]; otherwise as ?connected says.
+  getGithubState: async () => {
+    const repo = 'layout-check/library';
+    const g = params.get('github');
+    if (g === 'idle')
+      return {
+        kind: 'idle',
+        repo,
+        lastPushAt: new Date(Date.now() - 5000).toISOString(),
+      };
+    if (g === 'error')
+      return {
+        kind: 'error',
+        repo,
+        lastPushAt: null,
+        signInAgain: false,
+        retryAt: null,
+        message: "Can't reach GitHub. Retrying in 30s.",
+      };
+    if (g === 'paused')
+      return {
+        kind: 'paused',
+        repo,
+        reason: 'public',
+        message: 'm',
+        conflict: null,
+        lastPushAt: null,
+      };
+    return connected
+      ? { kind: 'idle', repo, lastPushAt: null }
+      : { kind: 'disconnected', deviceSignIn: false };
+  },
   onGithubState: none,
   beginDeviceSignIn: empty,
   useToken: empty,

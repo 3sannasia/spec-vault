@@ -1,4 +1,4 @@
-// v4 layout checks: [SB-29] icons at the right edge, [SB-32] top edges, [VIEW-08] history column, [VIEW-09] one-row toolbar.
+// v4 layout checks: [SB-29] icons at the right edge, [SB-32] top edges, [VIEW-08] history column, [VIEW-09] one-row toolbar, [SB-33] one-line footer.
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function until(exec, js) {
@@ -243,6 +243,52 @@ export default [
           failures.push('buttons are not on one row');
       }
       return failures;
+    },
+  },
+  {
+    id: 'SB-33',
+    name: '[SB-33] Footer status never overlaps its action',
+    specCount: 8,
+    windows: ['', 'idle', 'error', 'paused'].flatMap((github) =>
+      [200, 260].map((sidebarWidth) => ({
+        width: 1000,
+        height: 600,
+        sidebarWidth,
+        query: github ? { github } : {},
+      })),
+    ),
+    async check(exec) {
+      await until(
+        exec,
+        `!!document.querySelector('.footer-row .footer-action')`,
+      );
+      const m = await exec(`(() => {
+        const s = document.querySelector('.footer-status')?.getBoundingClientRect();
+        const a = document.querySelector('.footer-action')?.getBoundingClientRect();
+        const add = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add folder')?.getBoundingClientRect();
+        const foot = document.querySelector('.side-foot')?.getBoundingClientRect();
+        return s && a && add && foot && { sr: s.right, st: s.top, sb: s.bottom, al: a.left, ar: a.right, at: a.top, ab: a.bottom, addTop: add.top, addH: add.height, fr: foot.right };
+      })()`);
+      if (!m) return ['footer status, action or Add folder not found'];
+      const f = [];
+      if (m.sr > m.al + 0.5)
+        f.push(
+          `status ends at ${m.sr.toFixed(1)}, past the action's start ${m.al.toFixed(1)}`,
+        );
+      if (m.at < m.st - 0.5 || (m.ab > m.sb + 0.5 && m.at > m.st + 4))
+        f.push('action is not on the status row');
+      if (m.sr > m.fr + 0.5)
+        f.push(
+          `status ends at ${m.sr.toFixed(1)}, past the sidebar (${m.fr.toFixed(1)})`,
+        );
+      if (m.ar > m.fr + 0.5)
+        f.push(
+          `action ends at ${m.ar.toFixed(1)}, past the sidebar (${m.fr.toFixed(1)})`,
+        );
+      if (m.addTop < m.sb) f.push('Add folder overlaps the status');
+      if (Math.abs(m.addH - 34) > 0.5)
+        f.push(`Add folder is ${m.addH} px tall, not 34`);
+      return f;
     },
   },
 ];
