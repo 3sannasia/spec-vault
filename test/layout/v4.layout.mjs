@@ -141,6 +141,15 @@ export default [
           ),
         ),
       );
+      const card = await exec(
+        `(() => ({ bar: document.querySelector('.vbar')?.getBoundingClientRect().bottom, card: document.querySelector('.viewer .page')?.getBoundingClientRect().top }))()`,
+      );
+      if (typeof card.bar !== 'number' || typeof card.card !== 'number')
+        failures.push('toolbar or page card not found');
+      else if (card.card < card.bar)
+        failures.push(
+          `the page card starts at ${card.card.toFixed(1)} px, above the toolbar's bottom (${card.bar.toFixed(1)} px)`,
+        );
       return failures;
     },
   },

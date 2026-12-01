@@ -274,53 +274,53 @@ export function Viewer({ spec, onHistoryLayout }: Props) {
     <div className="viewer" ref={viewerEl}>
       {confirmLock.dialog}
       <div className="page-wrap">
-        <article className="page">
-          <div className="vbar">
-            <div className="crumbs">
-              {crumbs.map((c, i) => (
-                <span key={i}>
-                  {i > 0 && <span className="sep">{'\u203A'}</span>}
-                  {c}
-                </span>
-              ))}
-              {spec.deleted && <span className="tag del">Deleted</span>}
-            </div>
-            <div className="ibtns">
-              <button
-                type="button"
-                className="ib"
-                title={copied ? 'Copied' : 'Copy this version'}
-                aria-label={copied ? 'Copied' : 'Copy this version'}
-                onClick={copy}
-                disabled={shownText === undefined}
-              >
-                {copied ? <CheckIcon /> : <CopyIcon />}
-              </button>
-              {showGithub && (
-                <button
-                  type="button"
-                  className="ib"
-                  title="Open on GitHub"
-                  aria-label="Open on GitHub"
-                  onClick={openOnGitHub}
-                >
-                  <GithubIcon />
-                </button>
-              )}
-              <button
-                type="button"
-                className="ib"
-                aria-pressed={panelOpen}
-                aria-label="Version history"
-                title={
-                  panelOpen ? 'Hide version history' : 'Show version history'
-                }
-                onClick={toggleHistory}
-              >
-                <ClockIcon />
-              </button>
-            </div>
+        <div className="vbar">
+          <div className="crumbs">
+            {crumbs.map((c, i) => (
+              <span key={i}>
+                {i > 0 && <span className="sep">{'\u203A'}</span>}
+                {c}
+              </span>
+            ))}
+            {spec.deleted && <span className="tag del">Deleted</span>}
           </div>
+          <div className="ibtns">
+            <button
+              type="button"
+              className="ib"
+              title={copied ? 'Copied' : 'Copy this version'}
+              aria-label={copied ? 'Copied' : 'Copy this version'}
+              onClick={copy}
+              disabled={shownText === undefined}
+            >
+              {copied ? <CheckIcon /> : <CopyIcon />}
+            </button>
+            {showGithub && (
+              <button
+                type="button"
+                className="ib"
+                title="Open on GitHub"
+                aria-label="Open on GitHub"
+                onClick={openOnGitHub}
+              >
+                <GithubIcon />
+              </button>
+            )}
+            <button
+              type="button"
+              className="ib"
+              aria-pressed={panelOpen}
+              aria-label="Version history"
+              title={
+                panelOpen ? 'Hide version history' : 'Show version history'
+              }
+              onClick={toggleHistory}
+            >
+              <ClockIcon />
+            </button>
+          </div>
+        </div>
+        <article className="page">
           {viewingOlder && shownVersion && (
             <div className="banner" role="status">
               <span>
