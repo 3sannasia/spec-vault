@@ -66,7 +66,12 @@ beforeEach(() => {
     ),
     addFolder: vi.fn(async () => ({ added: false }) as const),
     listVersions: vi.fn(async () => [
-      { oid: 'c1', label: 'Added from Codex', at: '2026-11-20T10:00:00.000Z' },
+      {
+        oid: 'c1',
+        label: 'Added from Codex',
+        at: '2026-11-20T10:00:00.000Z',
+        pushed: false,
+      },
     ]),
     readVersion: vi.fn(async () => 'body text'),
     copyText: vi.fn(async () => undefined),

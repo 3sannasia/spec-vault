@@ -99,7 +99,8 @@ export function Viewer({ spec, onHistoryLayout }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(true);
   const [copied, setCopied] = useState(false);
-  const [lastPushAt, setLastPushAt] = useState<string | null>(null);
+  // Changes when a push lands or the connection changes, so the ✓ marks are read again.
+  const [pushKey, setPushKey] = useState<string>('');
   // null until the saved panel state has been read, so a hidden panel never flashes.
   const [panel, setPanel] = useState<{ open: boolean; width: number } | null>(
     null,
@@ -144,7 +145,7 @@ export function Viewer({ spec, onHistoryLayout }: Props) {
     return () => {
       alive = false;
     };
-  }, [spec.id, spec.contentHash, spec.updatedAt]);
+  }, [spec.id, spec.contentHash, spec.updatedAt, pushKey]);
 
   const currentOid = versions?.[0]?.oid ?? null;
   const shownOid =
@@ -176,12 +177,15 @@ export function Viewer({ spec, onHistoryLayout }: Props) {
 
   useEffect(() => () => clearTimeout(copyTimer.current), []);
 
-  // The last push time drives the check marks in the history.
+  // A new push (or connecting or disconnecting) can change which versions are on GitHub.
   useEffect(() => {
     const api = window.specVault;
     let alive = true;
     const apply = (s: GithubState) => {
-      if (alive) setLastPushAt('lastPushAt' in s ? s.lastPushAt : null);
+      if (alive)
+        setPushKey(
+          'lastPushAt' in s ? `on:${s.lastPushAt ?? ''}` : 'disconnected',
+        );
     };
     api
       .getGithubState()
@@ -414,7 +418,6 @@ export function Viewer({ spec, onHistoryLayout }: Props) {
           versions={versions}
           shownOid={shownOid}
           now={now}
-          pushedUntil={spec.syncStatus === 'none' || locked ? null : lastPushAt}
           width={panel.width}
           min={histMin}
           onMinChange={setHistMin}

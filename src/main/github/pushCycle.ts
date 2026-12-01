@@ -447,3 +447,29 @@ export async function entriesAt(
   }
   return out;
 }
+
+/**
+ * `<spec id>:<vault oid>` for every vault version a library commit up to oid carries (the
+ * "spec:" and "vault:" lines each version's commit has). Versions sent only as a spec's latest
+ * (after an unlock) have no such commit.
+ */
+export async function versionsAt(
+  dir: string,
+  oid: string | null,
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!oid) return out;
+  try {
+    for (const { commit } of await git.log({ fs, dir, ref: oid })) {
+      const spec = /^spec: (\S+)$/m.exec(commit.message)?.[1];
+      const v = /^vault: (\S+)$/m.exec(commit.message)?.[1];
+      if (spec && v) out.add(`${spec}:${v}`);
+    }
+  } catch {
+    // unreadable: nothing counts as pushed
+  }
+  return out;
+}
+
+/** The text of filepath at commit oid in the library repo, or null. */
+export const libraryTextAt = readAt;

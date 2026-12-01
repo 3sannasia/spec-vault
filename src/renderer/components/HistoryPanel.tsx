@@ -14,8 +14,6 @@ interface Props {
   /** The oid being shown. */
   shownOid: string | null;
   now: Date;
-  /** Versions at or before this time show a check mark; null shows none. */
-  pushedUntil?: string | null;
   onSelect: (oid: string) => void;
   /** The saved width. The panel narrows toward its minimum when the text would get too narrow. */
   width: number;
@@ -32,7 +30,6 @@ export function HistoryPanel({
   versions,
   shownOid,
   now,
-  pushedUntil = null,
   onSelect,
   width,
   min,
@@ -80,9 +77,6 @@ export function HistoryPanel({
             {g.versions.map((v) => {
               const isCurrent = v.oid === currentOid;
               const sel = v.oid === shownOid;
-              const pushed =
-                pushedUntil !== null &&
-                Date.parse(v.at) <= Date.parse(pushedUntil);
               return (
                 <button
                   type="button"
@@ -93,7 +87,7 @@ export function HistoryPanel({
                 >
                   <span className="vtime">
                     {clockTime(new Date(v.at))}
-                    {pushed && (
+                    {v.pushed && (
                       <span
                         className="pushed-mark"
                         role="img"

@@ -173,9 +173,19 @@ async function setup(
     }),
   };
   const s = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
-  const vault = { listSpecs: async () => [s] };
+  const vault = {
+    listSpecs: async () => [s],
+    listVersions: async () => [
+      { oid: 'v2', label: 'Updated', at: 'T2', pushed: false },
+      { oid: 'v1', label: 'Added', at: 'T1', pushed: false },
+    ],
+  };
   const sync = {
     on: vi.fn(),
+    markPushed: vi.fn(
+      async (_id: string, vs: { oid: string; pushed: boolean }[]) =>
+        vs.map((v) => ({ ...v, pushed: v.oid === 'v1' })),
+    ),
     state: () => ({ kind: 'idle', repo: 'me/lib', lastPushAt: null }),
     syncStatusFor: () => new Map([[ID, 'ok']]),
     githubUrlFor: () => 'https://github.com/me/lib/blob/main/x.md',
@@ -195,6 +205,22 @@ async function setup(
 
 describe('GitHub IPC', () => {
   beforeEach(() => handlers.clear());
+
+  it('[VIEW-04] listVersions marks pushed versions through GithubSync, and none without it', async () => {
+    const { sync } = await setup();
+    expect(
+      ((await call('listVersions', ID)) as { pushed: boolean }[]).map(
+        (v) => v.pushed,
+      ),
+    ).toEqual([false, true]);
+    expect(sync.markPushed).toHaveBeenCalledWith(ID, expect.any(Array));
+    await setup({ sync: false });
+    expect(
+      ((await call('listVersions', ID)) as { pushed: boolean }[]).map(
+        (v) => v.pushed,
+      ),
+    ).toEqual([false, false]);
+  });
 
   it('openOnGitHub refuses other URLs', async () => {
     await setup({ htmlUrl: 'https://github.com/me/lib' });

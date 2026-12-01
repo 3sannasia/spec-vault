@@ -4,6 +4,7 @@ import type {
   GithubState,
   SpecSyncStatus,
   StoredSpec,
+  VersionInfo,
 } from '../../shared/types';
 import type { Library } from '../library/library';
 import type { Settings } from '../settings';
@@ -14,10 +15,12 @@ import { adopt, checkRepo, type RepoCheck, REFUSAL_COPY } from './connector';
 import {
   CycleCancelledError,
   entriesAt,
+  libraryTextAt,
   type PushAttempt,
   pushedAhead,
   RepoMissingError,
   runCycle,
+  versionsAt,
   withTimeout,
 } from './pushCycle';
 import {
@@ -280,6 +283,50 @@ export class GithubSync extends EventEmitter {
     const entry = this.entries.get(meta.id);
     if (!entry) return null;
     return blobUrl(g.htmlUrl, entry);
+  }
+
+  /** What the library holds at lastPushedRemoteOid, read once per push. */
+  private pushedCache: {
+    oid: string;
+    versions: Set<string>;
+    entries: Map<string, string>;
+  } | null = null;
+
+  /**
+   * Sets `pushed` on a spec's versions (newest first). A version is pushed when the last pushed
+   * library state on GitHub has a commit carrying it, or when it is the newest version whose text
+   * is the spec's copy there (an unlocked spec's latest goes up in the index commit). Versions
+   * recorded while the spec was locked, or still waiting, never have either. All false while
+   * GitHub isn't connected.
+   */
+  async markPushed(id: string, versions: VersionInfo[]): Promise<VersionInfo[]> {
+    const out = versions.map((v) => ({ ...v, pushed: false }));
+    const oid = this.connected()
+      ? (this.settings.github?.lastPushedRemoteOid ?? null)
+      : null;
+    if (oid === null) return out;
+    const dir = this.library.directory;
+    if (this.pushedCache?.oid !== oid) {
+      this.pushedCache = {
+        oid,
+        versions: await versionsAt(dir, oid),
+        entries: await entriesAt(dir, oid),
+      };
+    }
+    const { versions: sent, entries } = this.pushedCache;
+    for (const v of out) v.pushed = sent.has(`${id}:${v.oid}`);
+    const entry = entries.get(id);
+    const copy = entry ? await libraryTextAt(dir, oid, entry) : null;
+    if (copy === null) return out;
+    for (const v of out) {
+      if (v.pushed) break; // a newer version went up as its own commit
+      const text = await this.vault.readVersion(id, v.oid).catch(() => null);
+      if (text === copy) {
+        v.pushed = true;
+        break;
+      }
+    }
+    return out;
   }
 
   /** Re-reads what is pushed and what is waiting. Runs in the chain. */

@@ -131,7 +131,8 @@ export function registerIpc(deps: IpcDeps): void {
   handle('listVersions', async (id): Promise<VersionInfo[]> => {
     assertId(id);
     if (!vault) return [];
-    return vault.listVersions(id);
+    const versions = await vault.listVersions(id);
+    return githubSync ? githubSync.markPushed(id, versions) : versions;
   });
 
   handle('readVersion', async (id, oid): Promise<string> => {

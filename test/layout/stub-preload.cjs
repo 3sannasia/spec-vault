@@ -41,8 +41,8 @@ window.specVault = {
   whenReady: async () => ({ vaultError: null }),
   listSpecs: async () => specs,
   listVersions: async () => [
-    { oid: 'v2', label: 'Edited', at: '2026-01-02T10:00:00.000Z' },
-    { oid: 'v1', label: 'First saved', at: '2026-01-01T10:00:00.000Z' },
+    { oid: 'v2', label: 'Edited', at: '2026-01-02T10:00:00.000Z', pushed: false },
+    { oid: 'v1', label: 'First saved', at: '2026-01-01T10:00:00.000Z', pushed: false },
   ],
   readVersion: async () => 'Some text\nMore text\n',
   searchSpecs: async () =>

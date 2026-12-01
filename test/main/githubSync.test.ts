@@ -2004,3 +2004,75 @@ describe('GithubSync one spec and delete', () => {
     expect(env.settings.aheadSpecs).toEqual({});
   });
 });
+
+describe('GithubSync pushed versions', () => {
+  /** spec content per version, newest first, with whether it shows ✓. */
+  const marks = async (env: Env, s: FoundSpec) => {
+    const versions = await env.vault.listVersions(s.id);
+    const out = await env.sync.markPushed(s.id, versions);
+    return Promise.all(
+      out.map(async (v) => [await env.vault.readVersion(s.id, v.oid), v.pushed]),
+    );
+  };
+
+  it("[VIEW-04] a one-spec backup of A checks A's versions, not B's waiting ones", async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    expect(await marks(env, A)).toEqual([['a1', false]]);
+    await env.sync.pushSpec(A.id);
+    expect(await marks(env, A)).toEqual([['a1', true]]);
+    expect(await marks(env, B)).toEqual([['b1', false]]);
+    await env.sync.pushNow();
+    expect(await marks(env, B)).toEqual([['b1', true]]);
+  });
+
+  it('[VIEW-04] versions recorded while locked are never checked, even after unlock', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    for (const v of ['a2', 'a3', 'a4']) {
+      await env.save(A, v);
+      env.sync.notifyVaultChanged();
+      await env.sync.pushNow();
+    }
+    await env.sync.setLocked(A.id, false);
+    await env.sync.pushNow();
+    expect(await marks(env, A)).toEqual([
+      ['a4', true],
+      ['a3', false],
+      ['a2', false],
+      ['a1', true],
+    ]);
+  });
+
+  it('[VIEW-04] a locked spec whose copy is on GitHub keeps the check on its pushed versions', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(A, 'a2');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a3');
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(await marks(env, A)).toEqual([
+      ['a3', false],
+      ['a2', true],
+      ['a1', true],
+    ]);
+  });
+
+  it('[VIEW-04] nothing is checked while GitHub is not connected', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    expect(await marks(env, A)).toEqual([['a1', true]]);
+    await env.sync.disconnect();
+    expect(await marks(env, A)).toEqual([['a1', false]]);
+  });
+});

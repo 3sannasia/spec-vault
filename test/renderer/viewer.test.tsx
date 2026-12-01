@@ -61,11 +61,13 @@ beforeEach(() => {
       oid: 'c2',
       label: 'Updated in Claude Code',
       at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      pushed: false,
     },
     {
       oid: 'c1',
       label: 'Added from Claude Code',
       at: new Date(Date.now() - 60 * 60_000).toISOString(),
+      pushed: false,
     },
   ];
   texts = { c2: CURRENT, c1: OLDER };
@@ -367,13 +369,15 @@ describe('Viewer', () => {
     expect(screen.getByText('Not saved: over 1 MB')).toBeTruthy();
   });
 
-  it('[VIEW-04] checks versions at or before the last push, unless locked', async () => {
-    const pushed = new Date(Date.now() - 30 * 60_000).toISOString();
-    (api.getGithubState as ReturnType<typeof vi.fn>).mockResolvedValue({
-      kind: 'idle',
-      repo: 'me/r',
-      lastPushAt: pushed,
-    });
+  it('[VIEW-04] checks the versions main marks as pushed, locked or not, and reloads them after a push', async () => {
+    versions[1].pushed = true;
+    let emit: (s: unknown) => void = () => {};
+    (api.onGithubState as ReturnType<typeof vi.fn>).mockImplementation(
+      (fn: (s: unknown) => void) => {
+        emit = fn;
+        return () => {};
+      },
+    );
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));
     await waitFor(() =>
       expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(1),
@@ -381,9 +385,21 @@ describe('Viewer', () => {
     expect(
       screen.getByLabelText('Pushed to GitHub').closest('button')?.textContent,
     ).toContain('Added from Claude Code');
+    // A push lands: the list is read again and the newer version gets its check.
+    versions = versions.map((v) => ({ ...v, pushed: true }));
+    act(() =>
+      emit({ kind: 'idle', repo: 'me/r', lastPushAt: new Date().toISOString() }),
+    );
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(2),
+    );
     unmount();
+    // A locked spec still shows the checks main gives it (its copy stays on GitHub).
+    versions = versions.map((v, i) => ({ ...v, pushed: i === 1 }));
     await mount(spec({ syncStatus: 'local' }));
-    expect(screen.queryByLabelText('Pushed to GitHub')).toBeNull();
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(1),
+    );
   });
 
   it('[VIEW-05] toolbar has crumbs and icon buttons above the title and Copy shows Copied', async () => {

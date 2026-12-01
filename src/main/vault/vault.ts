@@ -399,6 +399,7 @@ export class Vault {
           oid: c.oid,
           label: c.commit.message.split('\n')[0],
           at: new Date(c.commit.committer.timestamp * 1000).toISOString(),
+          pushed: false, // the vault doesn't know; GithubSync.markPushed sets it
         }));
     });
   }

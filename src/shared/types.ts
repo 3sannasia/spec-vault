@@ -63,6 +63,8 @@ export interface VersionInfo {
   oid: string;
   label: string;
   at: string;
+  /** This version is on GitHub (shows ✓ in Version history). */
+  pushed: boolean;
 }
 
 export interface SyncStatus {
