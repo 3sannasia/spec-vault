@@ -410,7 +410,7 @@ export function Sidebar({
             onSettings={onSettings}
           />
           <button type="button" className="add-folder" onClick={onAddFolder}>
-            <FolderIcon size={14} stroke="currentColor" />
+            <FolderIcon size={13} stroke="currentColor" />
             Add folder
           </button>
         </div>
