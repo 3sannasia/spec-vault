@@ -310,6 +310,26 @@ export class Library {
     return this.tracked.filter((f) => f === p || f.startsWith(`${p}/`));
   }
 
+  /**
+   * Tells whether library path p (a file, or a skill's folder) holds tracked files that no spec in
+   * the marker owns, such as the file of a spec deleted with the x. Compared without case (APFS).
+   */
+  private unmanagedAt(marker: LibraryMarker): (p: string) => boolean {
+    const owners = Object.values(marker.paths).map((p) => p.toLowerCase());
+    const unmanaged = this.tracked
+      .map((f) => f.toLowerCase())
+      .filter(
+        (f) =>
+          !owners.some((o) => f === o || f.startsWith(`${o}/`)) &&
+          f !== README.toLowerCase() &&
+          f !== LIBRARY_MARKER,
+      );
+    return (p) => {
+      const lp = p.toLowerCase();
+      return unmanaged.some((f) => f === lp || f.startsWith(`${lp}/`));
+    };
+  }
+
   /** Places one spec version: updates marker.paths and adds its writes and deletes. */
   private place(
     change: VaultChange,
@@ -324,6 +344,7 @@ export class Library {
       meta.id,
       basePath(meta, this.userRootPath, marker.projectNames),
       marker.paths,
+      this.unmanagedAt(marker),
     );
     const files = specFiles(p, rel, change);
     if (old !== undefined) for (const f of this.owned(old)) deletes.add(f);

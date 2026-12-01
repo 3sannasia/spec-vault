@@ -95,12 +95,14 @@ function sameBase(p: string, base: string): boolean {
 
 /**
  * The library path for spec `id`: its existing path when that came from the same base, otherwise
- * base, or the first of base-2, base-3… that no other id uses.
+ * base, or the first of base-2, base-3… that no other id uses and `occupied` doesn't hold (files
+ * Spec Vault no longer manages, which it never overwrites).
  */
 export function assignPath(
   id: string,
   base: string,
   taken: Record<string, string>,
+  occupied: (p: string) => boolean = () => false,
 ): string {
   const mine = taken[id];
   if (mine && sameBase(mine, base)) return mine;
@@ -110,9 +112,10 @@ export function assignPath(
       .filter(([k]) => k !== id)
       .map(([, p]) => p.toLowerCase()),
   );
-  if (!used.has(base.toLowerCase())) return base;
+  const free = (p: string) => !used.has(p.toLowerCase()) && !occupied(p);
+  if (free(base)) return base;
   for (let n = 2; ; n++) {
     const p = suffixed(base, n);
-    if (!used.has(p.toLowerCase())) return p;
+    if (free(p)) return p;
   }
 }

@@ -1877,4 +1877,31 @@ describe('GithubSync one spec and delete', () => {
       false,
     );
   });
+
+  it("[LIB-02] a spec deleted with the x whose original comes back gets a suffixed path and the old file stays as it was", async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+    // The original goes away and the user deletes it with the x before a backup moves it.
+    await env.vault.setSourceRemoved(A.id, true, new Date(T0.getTime() + 1000));
+    await env.vault.deleteSpec(A.id, new Date(T0.getTime() + 2000));
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+    // The original comes back.
+    await env.vault.save({
+      spec: A,
+      content: 'a-back',
+      at: new Date(T0.getTime() + 3000),
+    });
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await r.read('claude-code/commands/alpha-2.md')).toBe('a-back');
+    const marker = JSON.parse(await r.read(LIBRARY_MARKER)) as LibraryMarker;
+    expect(marker.paths[A.id]).toBe('claude-code/commands/alpha-2.md');
+  });
 });
