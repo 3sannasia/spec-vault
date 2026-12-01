@@ -184,6 +184,20 @@ describe('Vault', () => {
     expect(await vault.listVersions(spec(1).id)).toHaveLength(1);
   });
 
+  it('setSourceRemoved and deleteSpec refuse an invalid date and write nothing', async () => {
+    const { vault } = await fresh();
+    const s = spec();
+    await vault.save({ spec: s, content: 'a', at: at(1) });
+    const head = await vault.headOid();
+    const bad = new Date(Number.NaN);
+    await expect(vault.setSourceRemoved(s.id, true, bad)).rejects.toThrow(
+      'Invalid date',
+    );
+    await expect(vault.deleteSpec(s.id, bad)).rejects.toThrow('Invalid date');
+    expect(await vault.headOid()).toBe(head);
+    expect((await vault.listSpecs())[0].sourceRemoved).toBe(false);
+  });
+
   it('a failed source-removed commit is retried', async () => {
     const { vault } = await fresh();
     const s = spec();

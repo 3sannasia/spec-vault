@@ -41,7 +41,7 @@ async function isDir(p: string): Promise<boolean> {
 
 /**
  * Keeps the vault in step with the spec files: a catch-up scan on start, then a debounced
- * watcher. Reads source files only; writes go to the vault and the read-state file.
+ * watcher. Reads source files only; writes go only to the vault.
  *
  * Events: 'specs-changed' (ids: string[]), 'status' (SyncStatus).
  */
@@ -169,7 +169,7 @@ export class SyncEngine extends EventEmitter {
   }
 
   /**
-   * Stops watching a folder and moves its specs to "No longer in use" (history kept). Specs
+   * Stops watching a folder and moves its specs to Deleted (history kept). Specs
    * still reachable through another remaining folder are left alone. Never touches the folder.
    */
   async removeRoot(rootPath: string): Promise<void> {
@@ -202,7 +202,7 @@ export class SyncEngine extends EventEmitter {
   }
 
   /**
-   * On start, moves specs of project folders that are no longer added to "No longer in use"
+   * On start, moves specs of project folders that are no longer added to Deleted
    * (history kept). A spec still reachable through an added folder, or whose folder is added
    * but unreachable, is kept. Returns the IDs it moved.
    */

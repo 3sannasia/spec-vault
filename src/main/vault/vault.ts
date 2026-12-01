@@ -18,6 +18,12 @@ import type {
   VersionInfo,
 } from '../../shared/types';
 
+/** Refuses a Date that holds no time (new Date(NaN)), so no commit gets a broken time. */
+function assertValidDate(at: Date): void {
+  if (!(at instanceof Date) || Number.isNaN(at.getTime()))
+    throw new RangeError('Invalid date');
+}
+
 export class VaultConflictError extends Error {
   constructor(message: string) {
     super(message);
@@ -320,7 +326,7 @@ export class Vault {
 
   setSourceRemoved(id: string, removed: boolean, at: Date): Promise<void> {
     return this.enqueue(async () => {
-      at.toISOString();
+      assertValidDate(at); // before anything is written
       const meta = await this.readCommittedMeta(id);
       if (!meta || meta.sourceRemoved === removed) return;
       meta.sourceRemoved = removed;
@@ -339,7 +345,7 @@ export class Vault {
    */
   deleteSpec(id: string, at: Date): Promise<void> {
     return this.enqueue(async () => {
-      at.toISOString();
+      assertValidDate(at); // before anything is written
       const head = await git.resolveRef({
         fs,
         dir: this.dir,
