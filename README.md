@@ -16,13 +16,13 @@ Spec Vault only reads. It never changes, moves or deletes anything in a tool's f
 
 Every spec from every tool is in one sidebar, grouped by tool and type. Type in the sidebar's search box (or press Cmd+K) to find one in a second. Search looks at a spec's name, tool, type and tags, and inside the text of its latest version. Each result shows the first matching line with the match highlighted. Clear the box or press Escape to get back to the Recent page.
 
-![Typing "claude" in the search box lists the Claude Code specs](docs/screenshots/find-a-spec.gif)
+![Typing "tests" in the sidebar search box lists the specs that mention it, with the matching line highlighted](docs/screenshots/find-a-spec.gif)
 
 ### See exactly what changed
 
 Open a spec and pick an earlier version in Version history. Removed lines are shown in red and added lines in green.
 
-![Opening the react spec, then choosing its earlier version: the old lines are highlighted in red and the new ones in green](docs/screenshots/see-what-changed.gif)
+![Opening the release-notes spec, then choosing its earlier version: the old line is highlighted in red and the new one in green](docs/screenshots/see-what-changed.gif)
 
 ## What it reads
 
