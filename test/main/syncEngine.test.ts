@@ -374,7 +374,7 @@ describe('SyncEngine', () => {
     );
   });
 
-  it('[SB-09] the follow-up rescan after adding a folder skips it once it is removed', async () => {
+  it('the follow-up rescan after adding a folder skips it once it is removed', async () => {
     const ctx = await setup();
     const engine = await startEngine(ctx, 50, 300);
     const proj = path.join(await makeTmpDir(), 'proj');
