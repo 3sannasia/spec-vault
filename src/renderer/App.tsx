@@ -49,6 +49,8 @@ export function App() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [route, setRoute] = useState<Route>({ page: 'home' });
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const listSeq = useRef(0);
   const alive = useRef(true);
 
@@ -174,6 +176,23 @@ export function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
+  // Typing in the sidebar box shows the search page.
+  const changeQuery = useCallback((q: string) => {
+    setQuery(q);
+    setRoute({ page: 'home' });
+  }, []);
+
+  // Cmd+K (Ctrl+K elsewhere) jumps to the search box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [splashDone]);
 
   const splash = splashGone ? null : (
     <Splash done={ready} onFinished={finishSplash} onGone={removeSplash} />
@@ -197,6 +216,9 @@ export function App() {
           onRemoveFailed={addRemoveFailed}
           github={github}
           onConnect={connectGithub}
+          query={query}
+          onQuery={changeQuery}
+          searchRef={searchRef}
           onDetails={showDetails}
           onSettings={openSettings}
           width={sidebarWidth}
@@ -242,6 +264,7 @@ export function App() {
                 {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
                 {!(startError && specs.length === 0) && (
                   <Home
+                    query={query}
                     specs={specs}
                     onOpen={(id) => setRoute({ page: 'spec', id })}
                   />

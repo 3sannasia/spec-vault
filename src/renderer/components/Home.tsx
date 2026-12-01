@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import type { SpecSummary } from '../../shared/types';
 import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
@@ -7,6 +7,8 @@ import { useLockConfirm } from './LockConfirm';
 import { StatusSwitch } from './StatusSwitch';
 
 interface Props {
+  /** The text typed in the sidebar's search box. */
+  query: string;
   specs: SpecSummary[];
   onOpen: (id: string) => void;
 }
@@ -19,9 +21,8 @@ function matches(spec: SpecSummary, query: string): boolean {
   return fields.some((field) => field.toLowerCase().includes(q));
 }
 
-export function Home({ specs, onOpen }: Props) {
+export function Home({ query, specs, onOpen }: Props) {
   const now = useNow();
-  const [query, setQuery] = useState('');
   const confirmLock = useLockConfirm();
   const toggleLock = useCallback(
     (s: SpecSummary) => confirmLock.request(s),
@@ -43,17 +44,6 @@ export function Home({ specs, onOpen }: Props) {
   return (
     <>
       {confirmLock.dialog}
-      <div className="search">
-        <input
-          type="search"
-          className="search-input"
-          aria-label="Search specs"
-          placeholder="Search specs"
-          value={query}
-          onChange={(e) => setQuery(e.currentTarget.value)}
-          spellCheck={false}
-        />
-      </div>
       {sorted.length === 0 ? (
         <p className="empty">No specs match "{trimmed}".</p>
       ) : (

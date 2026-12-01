@@ -60,7 +60,7 @@ const github = {
 
 describe('Home', () => {
   it('lists rows newest first', () => {
-    render(<Home specs={specs} onOpen={() => {}} />);
+    render(<Home query="" specs={specs} onOpen={() => {}} />);
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual([
       'Newest',
@@ -69,28 +69,23 @@ describe('Home', () => {
     ]);
   });
 
-  it('[SB-13] shows the unread spec name in bold with hidden text and no dot', () => {
-    render(<Home specs={specs} onOpen={() => {}} />);
+  it('[SB-30] the search page never shows names in bold or says a spec changed', () => {
+    render(<Home specs={specs} query="" onOpen={() => {}} />);
     expect(screen.queryByRole('img')).toBeNull();
-    const hidden = screen.getAllByText(/changed since you last opened it/);
-    expect(hidden).toHaveLength(1);
-    expect(hidden[0].closest('li')?.textContent).toContain('Newest');
-    expect(screen.getByText('Newest').style.fontWeight).toBe('700');
+    expect(screen.queryByText(/changed since you last opened it/)).toBeNull();
+    expect(screen.getByText('Newest').style.fontWeight).toBe('');
     expect(screen.getByText('Middle').style.fontWeight).toBe('');
   });
 
   it('calls onOpen with the row id when clicked', () => {
     const onOpen = vi.fn();
-    render(<Home specs={specs} onOpen={onOpen} />);
+    render(<Home query="" specs={specs} onOpen={onOpen} />);
     fireEvent.click(screen.getByText('Middle'));
     expect(onOpen).toHaveBeenCalledWith('c');
   });
 
   it('filters rows by name as you type, ignoring case', () => {
-    render(<Home specs={specs} onOpen={() => {}} />);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), {
-      target: { value: 'mid' },
-    });
+    render(<Home specs={specs} query="mid" onOpen={() => {}} />);
     const rows = screen.getAllByRole('listitem');
     expect(rows.map((r) => r.querySelector('.row-name')?.textContent)).toEqual([
       'Middle',
@@ -108,15 +103,15 @@ describe('Home', () => {
         type: 'instruction' as const,
       },
     ];
-    render(<Home specs={mixed} onOpen={() => {}} />);
-    const box = screen.getByRole('searchbox', { name: 'Search specs' });
-    fireEvent.change(box, { target: { value: 'cursor' } });
+    const view = render(
+      <Home query="cursor" specs={mixed} onOpen={() => {}} />,
+    );
     expect(
       screen
         .getAllByRole('listitem')
         .map((r) => r.querySelector('.row-name')?.textContent),
     ).toEqual(['Alpha']);
-    fireEvent.change(box, { target: { value: 'instruction' } });
+    view.rerender(<Home query="instruction" specs={mixed} onOpen={() => {}} />);
     expect(
       screen
         .getAllByRole('listitem')
@@ -125,37 +120,37 @@ describe('Home', () => {
   });
 
   it('says when nothing matches the search', () => {
-    render(<Home specs={specs} onOpen={() => {}} />);
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), {
-      target: { value: 'zzz' },
-    });
+    render(<Home specs={specs} query="zzz" onOpen={() => {}} />);
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
     expect(screen.getByText('No specs match "zzz".')).toBeTruthy();
   });
 
   it('shows every row again when the search is cleared', () => {
-    render(<Home specs={specs} onOpen={() => {}} />);
-    const box = screen.getByRole('searchbox', { name: 'Search specs' });
-    fireEvent.change(box, { target: { value: 'mid' } });
-    fireEvent.change(box, { target: { value: '  ' } });
+    render(<Home query="  " specs={specs} onOpen={() => {}} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('shows the empty state', () => {
-    render(<Home specs={[]} onOpen={() => {}} />);
+    render(<Home query="" specs={[]} onOpen={() => {}} />);
     expect(screen.getByText(/^No specs found yet\./)).toBeTruthy();
   });
 
   it('[LOCK-09] searching "local" finds locked specs', () => {
-    render(<Home specs={[...specs, lockedSpec]} onOpen={() => {}} />);
-    const box = screen.getByRole('searchbox', { name: 'Search specs' });
-    fireEvent.change(box, { target: { value: 'local' } });
+    const view = render(
+      <Home query="local" specs={[...specs, lockedSpec]} onOpen={() => {}} />,
+    );
     expect(
       screen
         .getAllByRole('listitem')
         .map((r) => r.querySelector('.row-name')?.textContent),
     ).toEqual(['Secret']);
-    fireEvent.change(box, { target: { value: 'local only' } });
+    view.rerender(
+      <Home
+        query="local only"
+        specs={[...specs, lockedSpec]}
+        onOpen={() => {}}
+      />,
+    );
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(screen.getByText('Local only')).toBeTruthy();
   });
@@ -168,7 +163,7 @@ describe('Home', () => {
       ...spec('o', 'Pushed', '2026-11-05T10:00:00.000Z'),
       syncStatus: 'ok' as const,
     };
-    render(<Home specs={[ok]} onOpen={onOpen} />);
+    render(<Home query="" specs={[ok]} onOpen={onOpen} />);
     fireEvent.click(
       screen.getByRole('button', { name: /Click to lock it to this Mac/ }),
     );
@@ -183,7 +178,7 @@ describe('Home', () => {
       throw new Error('nope');
     });
     window.specVault = { setLocked, ...github } as never;
-    render(<Home specs={[lockedSpec]} onOpen={() => {}} />);
+    render(<Home query="" specs={[lockedSpec]} onOpen={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: /Click to push it/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Back up' }));
     expect(setLocked).toHaveBeenCalledWith('l', false);
@@ -195,7 +190,7 @@ describe('Home', () => {
       ...spec('s', 'Shared', '2026-11-05T10:00:00.000Z'),
       alsoUsedBy: ['Cursor' as const, 'Codex' as const],
     };
-    render(<Home specs={[s]} onOpen={() => {}} />);
+    render(<Home query="" specs={[s]} onOpen={() => {}} />);
     expect(screen.getByText('Also used by Cursor')).toBeTruthy();
     expect(screen.getByText('Also used by Codex')).toBeTruthy();
   });

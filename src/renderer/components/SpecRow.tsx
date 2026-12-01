@@ -40,6 +40,7 @@ export function SpecRow({
         >
           <span>{spec.name}</span>
         </button>
+        {/* The name takes the room; the icons sit at the right edge. */}
         <StatusSwitch
           spec={spec}
           onToggle={onToggleLock}

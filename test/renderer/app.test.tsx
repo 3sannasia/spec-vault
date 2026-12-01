@@ -284,23 +284,24 @@ describe('App', () => {
     expect(wrap.style.width).toBe('346px');
   });
 
-  it('[SB-13] opening an unread spec makes its name regular again', async () => {
-    list = [{ ...spec('a', 'Reviewer'), unread: true } as never];
-    (api as unknown as { markOpened: unknown }).markOpened = vi.fn(async () => {
-      list = [spec('a', 'Reviewer')];
-    });
+  it('[SB-27] typing in the sidebar box opens the search page with that query, and Cmd+K focuses the box', async () => {
+    list = [spec('a', 'Reviewer'), spec('b', 'Planner')];
     await boot();
-    const sideName = () =>
-      screen.getAllByText('Reviewer').find((el) => el.closest('nav'))!;
-    expect(sideName().style.fontWeight).toBe('700');
+    const box = screen.getByRole('searchbox', { name: 'Search specs' });
     await act(async () => {
-      fireEvent.click(sideName());
+      fireEvent.click(screen.getAllByText('Reviewer')[0]);
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledWith('a');
-    expect(sideName().style.fontWeight).toBe('');
+    expect(document.querySelector('.viewer, .toolbar')).not.toBeNull();
+    fireEvent.change(box, { target: { value: 'plan' } });
+    expect((box as HTMLInputElement).value).toBe('plan');
+    expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
+    expect(document.querySelectorAll('.rows .row-name').length).toBe(1);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect((box as HTMLInputElement).value).toBe('');
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    expect(document.activeElement).toBe(box);
   });
 
   async function clickAddFolder() {

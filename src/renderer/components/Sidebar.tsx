@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 import type { GithubState, SpecSummary, SyncStatus } from '../../shared/types';
 import type { Route } from '../App';
 import { buildTree, type FolderNode } from '../lib/sidebarTree';
 import { TYPE_LABELS } from '../lib/typeLabels';
 import { BackupView } from './BackupView';
 import { useLockConfirm } from './LockConfirm';
-import { Chevron, FolderIcon } from './SidebarIcons';
+import {
+  Chevron,
+  CodeIcon,
+  FolderIcon,
+  LogoIcon,
+  SearchIcon,
+  SpinIcon,
+  UploadIcon,
+} from './SidebarIcons';
 import { SidebarResizer } from './SidebarResizer';
 import { SpecRow } from './SpecRow';
 import { SyncFooter } from './SyncFooter';
@@ -31,7 +39,7 @@ function backupStatus(kind: GithubState['kind'] | undefined): {
   words: string | null;
 } {
   if (kind === 'uploading' || kind === 'waiting' || kind === 'pushing')
-    return { dot: 'wait', words: 'backing up' };
+    return { dot: 'wait', words: 'backing up' }; // shown as the spinner, not a dot
   if (kind === 'error' || kind === 'paused')
     return { dot: 'red', words: 'needs attention' };
   if (kind === undefined || kind === 'idle') return { dot: null, words: null };
@@ -52,6 +60,11 @@ interface Props {
   onRemoveFailed: (folder: string) => void;
   github: GithubState | null;
   onConnect: () => void;
+  /** The search text. App owns it and shows the search page while it changes. */
+  query: string;
+  onQuery: (query: string) => void;
+  /** Lets App focus the box on Cmd+K. */
+  searchRef?: RefObject<HTMLInputElement | null>;
   onDetails?: () => void;
   /** Opens the GitHub settings (repo name, Disconnect) while connected. */
   onSettings?: () => void;
@@ -87,6 +100,9 @@ export function Sidebar({
   onRemoveFailed,
   github,
   onConnect,
+  query,
+  onQuery,
+  searchRef,
   onDetails,
   onSettings,
   width,
@@ -181,6 +197,8 @@ export function Sidebar({
           <Chevron open={open} size={14} />
           {f.tool ? (
             <ToolBadge tool={f.tool} />
+          ) : f.key === 'projects' ? (
+            <CodeIcon size={18} />
           ) : (
             <FolderIcon size={18} stroke={NEUTRAL.color} />
           )}
@@ -265,23 +283,38 @@ export function Sidebar({
   return (
     <div className="side-wrap" style={{ width }}>
       <nav className="side" aria-label="Specs">
-        <div className="brand">Spec Vault</div>
-        <div className="nav-row">
-          <button
-            type="button"
-            className="tile-recent"
-            aria-current={route.page === 'home' ? 'page' : undefined}
-            onClick={() => onNavigate({ page: 'home' })}
-          >
-            Recent
-          </button>
-          <div role="group" aria-label="Sidebar view" className="view-switch">
+        <div className="brand">
+          <span>Spec Vault</span>
+          <LogoIcon size={26} />
+        </div>
+        <div className="nav">
+          <label className={`sbox${route.page === 'home' ? ' on' : ''}`}>
+            <SearchIcon />
+            <input
+              ref={searchRef}
+              type="search"
+              aria-label="Search specs"
+              placeholder="Search specs"
+              value={query}
+              spellCheck={false}
+              onChange={(e) => onQuery(e.currentTarget.value)}
+              onFocus={() => {
+                if (route.page !== 'home') onNavigate({ page: 'home' });
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') onQuery('');
+              }}
+            />
+            <kbd>⌘K</kbd>
+          </label>
+          <div role="group" aria-label="Sidebar view" className="tiles">
             <button
               type="button"
               aria-pressed={view === 'folders'}
               onClick={() => setView('folders')}
             >
-              Folders
+              <FolderIcon size={12} stroke="currentColor" />
+              <span>Folders</span>
             </button>
             <button
               type="button"
@@ -289,8 +322,13 @@ export function Sidebar({
               aria-label={backupLabel}
               onClick={() => setView('backup')}
             >
+              {status.dot === 'wait' ? (
+                <SpinIcon size={12} color="currentColor" />
+              ) : (
+                <UploadIcon size={12} strokeWidth={2.4} />
+              )}
               <span>Backup</span>
-              {status.dot && (
+              {status.dot && status.dot !== 'wait' && (
                 <span
                   className={`backup-dot dot-${status.dot}`}
                   aria-hidden="true"

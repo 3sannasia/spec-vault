@@ -83,6 +83,8 @@ async function mount(
       onRemoveFailed={() => {}}
       github={github}
       onConnect={extra.onConnect ?? (() => {})}
+      query=""
+      onQuery={() => {}}
       width={260}
       onWidthChange={() => {}}
       onWidthCommit={() => {}}
@@ -105,23 +107,7 @@ const open = async (
 const group = (name: string | RegExp) => screen.getByRole('button', { name });
 
 describe('tiles', () => {
-  it('[SB-14] Recent opens the main page and is current only there', async () => {
-    const nav = await mount([spec('a')]);
-    const recent = screen.getByRole('button', { name: 'Recent' });
-    expect(recent.getAttribute('aria-current')).toBe('page');
-    fireEvent.click(recent);
-    expect(nav).toHaveBeenCalledWith({ page: 'home' });
-    expect(screen.queryByRole('button', { name: 'Home' })).toBeNull();
-    cleanup();
-    await mount([spec('a')], idle, { route: { page: 'spec', id: 'a' } });
-    expect(
-      screen
-        .getByRole('button', { name: 'Recent' })
-        .getAttribute('aria-current'),
-    ).toBeNull();
-  });
-
-  it('[SB-14] Folders | Backup is a two-button group with exactly one pressed', async () => {
+  it('[SB-27] Folders | Backup is a two-button group with exactly one pressed', async () => {
     await mount([spec('a')]);
     const g = screen.getByRole('group', { name: 'Sidebar view' });
     expect(within(g).getAllByRole('button')).toHaveLength(2);
@@ -139,7 +125,7 @@ describe('tiles', () => {
     expect(foldersTile().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('[SB-14] the view is not remembered across mounts', async () => {
+  it('[SB-27] the view is not remembered across mounts', async () => {
     await mount([spec('a')]);
     fireEvent.click(backupTile());
     cleanup();
@@ -154,7 +140,7 @@ describe('tiles', () => {
       'uploading',
       { kind: 'uploading', repo: 'r', lastPushAt: null },
       'Backup, backing up',
-      'wait',
+      null,
     ],
     [
       'waiting',
@@ -167,13 +153,13 @@ describe('tiles', () => {
         lastPushAt: null,
       },
       'Backup, backing up',
-      'wait',
+      null,
     ],
     [
       'pushing',
       { kind: 'pushing', repo: 'r', lastPushAt: null },
       'Backup, backing up',
-      'wait',
+      null,
     ],
     ['disconnected', disconnected, 'Backup, not connected', 'clay'],
     [
@@ -196,9 +182,13 @@ describe('tiles', () => {
       'Backup, needs attention',
       'red',
     ],
-  ])('[SB-15] %s: name "%s", dot %s', async (_n, github, name, dot) => {
+  ])('[SB-28] %s: name "%s", dot %s', async (_n, github, name, dot) => {
     await mount([spec('a')], github);
     const tile = screen.getByRole('button', { name });
+    const busy = name === 'Backup, backing up';
+    // Backing up shows the spinner in place of the upload arrow, and no dot.
+    expect(tile.querySelector('svg.spin') !== null).toBe(busy);
+    expect(tile.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     const el = tile.querySelector('.backup-dot');
     if (dot === null) expect(el).toBeNull();
     else {
@@ -284,12 +274,9 @@ describe('Backup view groups', () => {
     expect(line('Backed up · 2')).toBe('rgb(207, 220, 192)');
   });
 
-  it('rows open on any click, are bold when unread, nest no buttons', async () => {
-    const nav = await open([
-      spec('pe', { syncStatus: 'pending', unread: true } as never),
-    ]);
+  it('rows open on any click, nest no buttons', async () => {
+    const nav = await open([spec('pe', { syncStatus: 'pending' })]);
     const row = screen.getByText('pe').closest('li')!;
-    expect(screen.getByText('pe').style.fontWeight).toBe('700');
     fireEvent.click(row);
     expect(nav).toHaveBeenCalledWith({ page: 'spec', id: 'pe' });
     expect(row.querySelector('button button')).toBeNull();
@@ -492,7 +479,7 @@ describe('lock confirmation', () => {
 });
 
 describe('Backup scenarios', () => {
-  it('[SB-14] choosing Recent leaves the Backup view as it is, and the scroll area swaps views', async () => {
+  it('[SB-27] typing in the search box leaves the Backup view as it is, and the scroll area swaps views', async () => {
     const onNavigate = vi.fn();
     const props = (route: Route) => ({
       specs: [spec('a')],
@@ -503,6 +490,8 @@ describe('Backup scenarios', () => {
       onRemoveFailed: () => {},
       github: idle,
       onConnect: () => {},
+      query: '',
+      onQuery: () => {},
       width: 260,
       onWidthChange: () => {},
       onWidthCommit: () => {},
@@ -519,8 +508,9 @@ describe('Backup scenarios', () => {
       screen.queryByRole('button', { name: 'Slash workflows' }),
     ).toBeNull();
     expect(group('Backed up · 1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
-    expect(onNavigate).toHaveBeenCalledWith({ page: 'home' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), {
+      target: { value: 'a' },
+    });
     rerender(<Sidebar {...props({ page: 'home' })} />);
     expect(backupTile().getAttribute('aria-pressed')).toBe('true');
     expect(group('Backed up · 1')).toBeTruthy();
