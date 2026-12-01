@@ -176,10 +176,10 @@ export function App() {
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
-  // Typing in the sidebar box shows the search page.
+  // Typing in the sidebar box shows the search page. Clearing it never leaves the open spec.
   const changeQuery = useCallback((q: string) => {
     setQuery(q);
-    setRoute({ page: 'home' });
+    if (q !== '') setRoute({ page: 'home' });
   }, []);
 
   // Cmd+K (Ctrl+K elsewhere) jumps to the search box.

@@ -633,11 +633,11 @@ describe('Sidebar header (v4)', () => {
     expect(onQuery).toHaveBeenLastCalledWith('');
   });
 
-  it('[SB-27] choosing the box opens the search page', async () => {
+  it('[SB-27] focusing the box leaves the open spec alone', async () => {
     routeValue = { page: 'spec', id: 'a' };
     const onNavigate = await mount([spec('a')]);
     fireEvent.focus(box());
-    expect(onNavigate).toHaveBeenCalledWith({ page: 'home' });
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it('[SB-28] Folders has a folder icon and Backup an upload arrow, both hidden from readers', async () => {

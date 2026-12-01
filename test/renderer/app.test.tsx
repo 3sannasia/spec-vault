@@ -304,6 +304,23 @@ describe('App', () => {
     expect(document.activeElement).toBe(box);
   });
 
+  it('[SB-27] focusing or clearing the box keeps the open spec; typing opens the search page', async () => {
+    list = [spec('a', 'Reviewer')];
+    await boot();
+    const box = screen.getByRole('searchbox', { name: 'Search specs' });
+    await act(async () => {
+      fireEvent.click(screen.getAllByText('Reviewer')[0]);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole('list', { name: 'All specs' })).toBeNull();
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    expect(document.activeElement).toBe(box);
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(screen.queryByRole('list', { name: 'All specs' })).toBeNull();
+    fireEvent.change(box, { target: { value: 'r' } });
+    expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
+  });
+
   async function clickAddFolder() {
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add folder' }));

@@ -298,9 +298,6 @@ export function Sidebar({
               value={query}
               spellCheck={false}
               onChange={(e) => onQuery(e.currentTarget.value)}
-              onFocus={() => {
-                if (route.page !== 'home') onNavigate({ page: 'home' });
-              }}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') onQuery('');
               }}
