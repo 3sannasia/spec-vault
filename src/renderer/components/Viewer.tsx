@@ -358,13 +358,13 @@ export function Viewer({ spec, onHistoryLayout }: Props) {
                 />
                 Always local
               </label>
-              <p className="hint">
-                {locked
-                  ? spec.onGithub
+              {locked && (
+                <p className="hint">
+                  {spec.onGithub
                     ? 'New edits stay on this Mac. GitHub keeps the last backed-up copy.'
-                    : 'New edits stay on this Mac.'
-                  : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
-              </p>
+                    : 'New edits stay on this Mac.'}
+                </p>
+              )}
             </div>
           )}
           {versions !== null && versions.length === 0 ? (

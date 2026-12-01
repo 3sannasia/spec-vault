@@ -8,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { Viewer } from '../../src/renderer/components/Viewer';
 import type {
   SpecSummary,
@@ -253,11 +254,8 @@ describe('Viewer', () => {
 
   it('[LOCK-02] Always local toggles setLocked and the hint text', async () => {
     const { unmount } = await mount(spec({ syncStatus: 'ok' }));
-    expect(
-      screen.getByText(
-        'Keep this spec on this Mac only. It will never be pushed to GitHub.',
-      ),
-    ).toBeTruthy();
+    expect(document.querySelector('.lock-row .hint')).toBeNull();
+    expect(screen.queryByText(/never be pushed/)).toBeNull();
     const box = screen.getByRole('checkbox', {
       name: 'Always local',
     }) as HTMLInputElement;
@@ -522,5 +520,12 @@ describe('Viewer', () => {
     await waitFor(() => expect(sep.getAttribute('aria-valuenow')).toBe('410'));
     fireEvent.keyDown(sep, { key: 'ArrowLeft' });
     expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ width: 420 });
+  });
+
+  it('[VIEW-08] no narrow-window rule turns Version history into a bottom strip', () => {
+    const css = readFileSync('src/renderer/styles.css', 'utf8');
+    expect(css).not.toMatch(/@media \(max-width: 900px\)/);
+    expect(css).not.toMatch(/\.hist \{[^}]*(border-top|max-height)/);
+    expect(css).toMatch(/@container \(max-width: 700px\)/);
   });
 });

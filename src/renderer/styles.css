@@ -947,6 +947,7 @@ button:focus-visible {
 .viewer > .page-wrap {
   flex: 1 1 0;
   min-width: 320px;
+  container-type: inline-size;
 }
 .vbar {
   display: flex;
@@ -1163,16 +1164,8 @@ button:focus-visible {
   color: var(--accent-dark);
   font-weight: 500;
 }
-@media (max-width: 900px) {
-  .viewer {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .hist {
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    max-height: 40vh;
-  }
+/* A narrow text column gives the page's side padding back, so the text itself stays readable. */
+@container (max-width: 700px) {
   .page {
     padding: 28px 20px;
   }
