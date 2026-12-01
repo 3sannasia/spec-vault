@@ -8,7 +8,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 // run.mjs passes the folder in the environment: Electron keeps Chromium switches in argv, so argv is unreliable.
 const outDir = process.env.SPEC_VAULT_LAYOUT_OUT;
 
-async function checkWindow(mod, { width, height, sidebarWidth }) {
+async function checkWindow(mod, { width, height, sidebarWidth, query = {} }) {
   const win = new BrowserWindow({
     width,
     height,
@@ -21,7 +21,11 @@ async function checkWindow(mod, { width, height, sidebarWidth }) {
   });
   try {
     await win.loadFile(join(outDir, 'index.html'), {
-      query: { specs: String(mod.specCount), sidebar: String(sidebarWidth) },
+      query: {
+        specs: String(mod.specCount),
+        sidebar: String(sidebarWidth),
+        ...query,
+      },
     });
     const exec = (js) => win.webContents.executeJavaScript(js);
     for (
@@ -31,6 +35,8 @@ async function checkWindow(mod, { width, height, sidebarWidth }) {
     ) {
       await new Promise((r) => setTimeout(r, 100));
     }
+    // The app fades and scales in for 0.3 s. Measure after that, or every size is 2% off.
+    await new Promise((r) => setTimeout(r, 500));
     return await mod.check(exec);
   } catch (e) {
     return [`check crashed: ${e instanceof Error ? e.message : e}`];
@@ -47,16 +53,20 @@ app.whenReady().then(async () => {
   for (const file of readdirSync(here)
     .filter((f) => f.endsWith('.layout.mjs'))
     .sort()) {
-    const mod = (await import(pathToFileURL(join(here, file)).href)).default;
-    for (const w of mod.windows) {
-      const failures = await checkWindow(mod, w);
-      const label = `${mod.name} (${w.width}×${w.height}, sidebar ${w.sidebarWidth})`;
-      if (failures.length) failed = true;
-      console.log(
-        failures.length
-          ? `FAIL ${label} — ${failures.join('; ')}`
-          : `PASS ${label}`,
-      );
+    const exported = (await import(pathToFileURL(join(here, file)).href))
+      .default;
+    // A file exports one check or a list of them.
+    for (const mod of [exported].flat()) {
+      for (const w of mod.windows) {
+        const failures = await checkWindow(mod, w);
+        const label = `${mod.name} (${w.width}×${w.height}, sidebar ${w.sidebarWidth})`;
+        if (failures.length) failed = true;
+        console.log(
+          failures.length
+            ? `FAIL ${label} — ${failures.join('; ')}`
+            : `PASS ${label}`,
+        );
+      }
     }
   }
   app.exit(failed ? 1 : 0);

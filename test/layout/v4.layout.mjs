@@ -1,0 +1,243 @@
+// v4 layout checks: [SB-29] icons at the right edge, [SB-32] top edges, [VIEW-08] history column, [VIEW-09] one-row toolbar.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function until(exec, js) {
+  for (let i = 0; i < 50; i++) {
+    if (await exec(js)) return true;
+    await sleep(100);
+  }
+  return false;
+}
+
+const clickTab = (name) =>
+  `[...document.querySelectorAll('.tiles button')].find((b) => b.textContent.trim() === '${name}')?.click()`;
+const openFirstSpec = `document.querySelector('.spec-name')?.click()`;
+const tops = (sels) =>
+  `(() => Object.fromEntries(${JSON.stringify(sels)}.map(([k, s]) => [k, document.querySelector(s)?.getBoundingClientRect().top])))()`;
+
+function withinOne(name, t) {
+  const vals = Object.entries(t);
+  const missing = vals.filter(([, v]) => typeof v !== 'number');
+  if (missing.length)
+    return [`${missing.map(([k]) => k).join(', ')} not found`];
+  const lo = Math.min(...vals.map(([, v]) => v));
+  const hi = Math.max(...vals.map(([, v]) => v));
+  return hi - lo <= 1
+    ? []
+    : [
+        `${name} tops differ by ${(hi - lo).toFixed(1)} px (${vals.map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')})`,
+      ];
+}
+
+export default [
+  {
+    name: '[SB-29] Icons end at the right edge in Folders and Backup',
+    specCount: 8,
+    windows: [
+      {
+        width: 1000,
+        height: 600,
+        sidebarWidth: 260,
+        query: { longName: '1', deleted: '2', connected: '1' },
+      },
+      {
+        width: 1000,
+        height: 600,
+        sidebarWidth: 200,
+        query: { longName: '1', deleted: '2', connected: '1' },
+      },
+    ],
+    async check(exec) {
+      const failures = [];
+      for (const view of ['Folders', 'Backup']) {
+        await exec(clickTab(view));
+        await until(
+          exec,
+          `!!document.querySelector('.side-scroll .spec-row, .side-scroll .folder-row')`,
+        );
+        // Open every closed group so all rows are in the layout.
+        await exec(
+          `[...document.querySelectorAll('.side-scroll [aria-expanded="false"]')].forEach((b) => b.click())`,
+        );
+        await sleep(200);
+        const m = await exec(`(() => {
+          const sc = document.querySelector('.side-scroll').getBoundingClientRect();
+          const edge = (sel) =>
+            [...document.querySelectorAll(sel)].map((e) => {
+              const r = (e.querySelector('svg') ?? e).getBoundingClientRect();
+              return sc.right - r.right;
+            });
+          const long = [...document.querySelectorAll('.spec-name')].find((n) =>
+            n.textContent.startsWith('long-'),
+          );
+          return {
+            // A Backup row may end with its own upload icon, so the last icon of the row is measured.
+            status: edge('.spec-row .status-switch').length
+              ? [...document.querySelectorAll('.spec-row')]
+                  .map((row) => row.querySelector('.status-switch'))
+                  .filter(Boolean)
+                  .map((sw) => {
+                    const last = sw.parentElement.querySelector('.spec-push') ?? sw;
+                    return sc.right - (last.querySelector('svg') ?? last).getBoundingClientRect().right;
+                  })
+              : [],
+            remove: edge('.folder-remove'),
+            del: edge('.spec-delete'),
+            long: long
+              ? getComputedStyle(long).textOverflow + '/' + (long.scrollWidth > long.clientWidth)
+              : null,
+          };
+        })()`);
+        if (!m.status.length) failures.push(`${view}: no status icons found`);
+        if (view === 'Folders' && !m.remove.length)
+          failures.push(`${view}: no project folder icons found`);
+        if (view === 'Folders' && !m.del.length)
+          failures.push(`${view}: no Deleted x found`);
+        for (const [kind, list] of [
+          ['status icon', m.status],
+          ['folder icon', m.remove],
+          ['Deleted x', m.del],
+        ])
+          for (const gap of list)
+            if (!(gap >= -0.5 && gap <= 4))
+              failures.push(
+                `${view}: a ${kind} ends ${gap.toFixed(1)} px from the right edge`,
+              );
+        if (m.long === null) failures.push(`${view}: long name not found`);
+        else if (!m.long.startsWith('ellipsis/true'))
+          failures.push(
+            `${view}: long name is not cut with an ellipsis (${m.long})`,
+          );
+      }
+      return failures;
+    },
+  },
+  {
+    name: '[SB-32] Top edges line up',
+    specCount: 8,
+    windows: [
+      { width: 1000, height: 600, sidebarWidth: 260 },
+      { width: 760, height: 600, sidebarWidth: 200 },
+    ],
+    async check(exec) {
+      const failures = [
+        ...withinOne(
+          'search page',
+          await exec(
+            tops([
+              ['search box', '.sbox'],
+              ['heading', '.page-head'],
+            ]),
+          ),
+        ),
+      ];
+      await exec(openFirstSpec);
+      await until(exec, `!!document.querySelector('.hist-head')`);
+      failures.push(
+        ...withinOne(
+          'viewer',
+          await exec(
+            tops([
+              ['search box', '.sbox'],
+              ['toolbar', '.vbar'],
+              ['Version history', '.hist-head'],
+            ]),
+          ),
+        ),
+      );
+      return failures;
+    },
+  },
+  {
+    name: '[VIEW-08] Version history stays a column beside the text',
+    specCount: 8,
+    windows: [
+      { width: 760, height: 600, sidebarWidth: 200, query: { history: '420' } },
+      { width: 760, height: 600, sidebarWidth: 260, query: { history: '200' } },
+    ],
+    async check(exec) {
+      await exec(openFirstSpec);
+      await until(exec, `!!document.querySelector('.hist-head')`);
+      const m = await exec(`(() => {
+        const r = (s) => document.querySelector(s)?.getBoundingClientRect();
+        const text = r('.viewer > .page-wrap'), hist = r('.hist'), label = r('.hist-head span');
+        return {
+          text, hist, labelHeight: label?.height,
+          min: parseFloat(getComputedStyle(document.querySelector('.hist')).minWidth),
+          innerWidth,
+        };
+      })()`);
+      if (!m.text || !m.hist) return ['text column or history not found'];
+      const failures = [];
+      if (m.hist.left < m.text.right - 0.5)
+        failures.push(
+          `history starts at ${m.hist.left}, over the text that ends at ${m.text.right}`,
+        );
+      if (m.hist.top !== m.text.top)
+        failures.push('history is not beside the text');
+      if (m.text.width < 320)
+        failures.push(`the text is ${m.text.width} px wide, under 320`);
+      if (m.hist.width < m.min - 0.5)
+        failures.push(
+          `history is ${m.hist.width} px, under its minimum ${m.min}`,
+        );
+      if (m.hist.right > m.innerWidth + 0.5)
+        failures.push(`history ends at ${m.hist.right}, outside the window`);
+      if (m.labelHeight > 30)
+        failures.push(
+          `the Version history heading wraps (${m.labelHeight} px tall)`,
+        );
+      return failures;
+    },
+  },
+  {
+    name: '[VIEW-09] Toolbar stays one 32 px row with a long name',
+    specCount: 8,
+    windows: [
+      {
+        width: 760,
+        height: 600,
+        sidebarWidth: 420,
+        query: { longName: '1', history: '420' },
+      },
+      {
+        width: 760,
+        height: 600,
+        sidebarWidth: 200,
+        query: { longName: '1' },
+      },
+    ],
+    async check(exec) {
+      await exec(openFirstSpec);
+      await until(exec, `!!document.querySelector('.vbar .ib')`);
+      const m = await exec(`(() => {
+        const bar = document.querySelector('.vbar').getBoundingClientRect();
+        const wrap = document.querySelector('.viewer > .page-wrap').getBoundingClientRect();
+        return {
+          height: bar.height, wrapRight: wrap.right, innerWidth,
+          btns: [...document.querySelectorAll('.vbar .ib')].map((b) => {
+            const r = b.getBoundingClientRect();
+            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+          }),
+        };
+      })()`);
+      const failures = [];
+      if (m.height !== 32)
+        failures.push(`the toolbar is ${m.height} px tall, not 32`);
+      if (!m.btns.length) failures.push('no toolbar buttons');
+      for (const b of m.btns) {
+        if (b.right > m.innerWidth || b.left < 0)
+          failures.push(
+            `a button is outside the window (${b.left}-${b.right})`,
+          );
+        if (b.right > m.wrapRight + 0.5)
+          failures.push(
+            `a button ends at ${b.right}, past the text column (${m.wrapRight})`,
+          );
+        if (b.bottom - b.top > 32 || Math.abs(b.top - m.btns[0].top) > 0.5)
+          failures.push('buttons are not on one row');
+      }
+      return failures;
+    },
+  },
+];
