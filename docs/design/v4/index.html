@@ -59,13 +59,15 @@ button{font:inherit;color:inherit}
 .foot .offline{color:var(--muted);font-size:12px}
 .foot.one{gap:8px;align-items:stretch}
 .foot .offrow{gap:10px}
-.foot .offrow > span:first-child{min-width:0;line-height:1.35}
+.foot .offrow > span:first-child{flex:1 1 auto;min-width:0;line-height:1.35}
+.foot .offrow > a{flex:none}
 .foot .slink{color:#b5562f;font-weight:600;text-decoration:none;white-space:nowrap}
 .foot .slink:hover{text-decoration:underline}
 .foot .clink{white-space:nowrap}
 .foot .bad2{color:#a2321a}
-.foot .ok2{display:inline-flex;align-items:center;gap:4px;color:var(--text);white-space:nowrap}
-.foot .ok2 .when{color:var(--muted);margin-left:4px}
+.foot .ok2{color:var(--text)}
+.foot .ok2 svg{vertical-align:-2px;margin-left:2px}
+.foot .ok2 .when{color:var(--muted);margin-left:6px;white-space:nowrap}
 .dots2::after{content:'...';display:inline-block;width:1.1em;text-align:left;animation:dots 1.6s steps(1,end) infinite}
 @media (prefers-reduced-motion:reduce){.dots2::after{animation:none;content:'…'}}
 .foot .offrow{display:flex;justify-content:space-between;align-items:center;padding:0 2px}
