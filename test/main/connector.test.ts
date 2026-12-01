@@ -420,4 +420,38 @@ describe('connector', () => {
       lastPushAt: null,
     });
   });
+
+  it('connecting a new repo or taking one over forgets one-spec backups; resuming the same repo keeps them', async () => {
+    const d = await deps();
+    const saved = (repo: RepoInfo) =>
+      d.settings.setGithub({
+        repo: repo.fullName,
+        cloneUrl: repo.cloneUrl,
+        htmlUrl: repo.htmlUrl,
+        auth: 'token',
+        lastPushedVaultOid: null,
+        lastPushedRemoteOid: null,
+        lastPushAt: null,
+      });
+    const own = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
+    await saved(own);
+    await d.settings.setAhead('a', 'o1');
+    await adopt(own, await checkRepo(own, d), d);
+    expect(d.settings.aheadSpecs).toEqual({ a: 'o1' });
+
+    const empty = await remote(null);
+    await adopt(empty, await checkRepo(empty, d), d);
+    expect(d.settings.aheadSpecs).toEqual({});
+
+    await saved(own);
+    await d.settings.setAhead('a', 'o1');
+    const other = await remote({ [LIBRARY_MARKER]: marker(d.settings.macId) });
+    await adopt(other, await checkRepo(other, d), d);
+    expect(d.settings.aheadSpecs).toEqual({});
+
+    await d.settings.setAhead('a', 'o1');
+    const theirs = await remote({ [LIBRARY_MARKER]: marker('other-mac') });
+    await adopt(theirs, await checkRepo(theirs, d), d);
+    expect(d.settings.aheadSpecs).toEqual({});
+  });
 });

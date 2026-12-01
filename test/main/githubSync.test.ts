@@ -95,12 +95,12 @@ async function setup(opts: { private?: boolean } = {}) {
     encrypt: async (s) => Buffer.from(s),
     decrypt: async (b) => b.toString(),
   });
-  const repo = { private: opts.private ?? true, installed: true };
+  const repo = { private: opts.private ?? true, installed: true, name };
   const info = (): RepoInfo => ({
-    fullName: `me/${name}`,
+    fullName: `me/${repo.name}`,
     private: repo.private,
-    cloneUrl: server.urlFor(`${name}.git`),
-    htmlUrl: `https://github.com/me/${name}`,
+    cloneUrl: server.urlFor(`${repo.name}.git`),
+    htmlUrl: `https://github.com/me/${repo.name}`,
   });
   const api = (token: string): RepoApi => ({
     getRepo: async () => {
@@ -161,6 +161,32 @@ async function setup(opts: { private?: boolean } = {}) {
 }
 
 type Env = Awaited<ReturnType<typeof setup>>;
+
+/** Empties the repo on GitHub (as deleting and recreating it would). */
+async function emptyRepo(env: Env) {
+  const bare = path.join(root, `${env.repo.name}.git`);
+  await fs.promises.rm(bare, { recursive: true, force: true });
+  await git.init({ fs, dir: bare, bare: true, defaultBranch: 'main' });
+}
+
+/** Points env at a new, empty repo and connects to it. */
+async function connectNewRepo(env: Env) {
+  await env.sync.disconnect();
+  env.repo.name = `lib${n++}`;
+  await git.init({
+    fs,
+    dir: path.join(root, `${env.repo.name}.git`),
+    bare: true,
+    defaultBranch: 'main',
+  });
+  await env.sync.useToken(GOOD, `https://github.com/me/${env.repo.name}`);
+  await env.sync.settled();
+}
+
+const specCommits = (r: Awaited<ReturnType<typeof remote>>, id: string) =>
+  r.log
+    .filter((c) => c.commit.message.includes(`spec: ${id}`))
+    .map((c) => c.commit.message.split('\n')[0]);
 
 /** The remote's commits (newest first) as seen by a fresh clone. */
 async function remote(env: Env) {
@@ -1903,5 +1929,78 @@ describe('GithubSync one spec and delete', () => {
     expect(await r.read('claude-code/commands/alpha-2.md')).toBe('a-back');
     const marker = JSON.parse(await r.read(LIBRARY_MARKER)) as LibraryMarker;
     expect(marker.paths[A.id]).toBe('claude-code/commands/alpha-2.md');
+  });
+
+  it('a one-spec backup then a fresh repo: the first push sends the whole history', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    await env.save(A, 'a2');
+    await env.save(B, 'b1');
+    env.sync.notifyVaultChanged();
+    await env.sync.pushSpec(A.id);
+    expect(Object.keys(env.settings.aheadSpecs)).toEqual([A.id]);
+    await connectNewRepo(env);
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(specCommits(r, A.id)).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(specCommits(r, B.id)).toEqual(['Added beta (Claude Code)']);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(env.settings.aheadSpecs).toEqual({});
+  });
+
+  it('a one-spec backup then an emptied repo: the next full push sends the whole history', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.save(A, 'a2');
+    env.sync.notifyVaultChanged();
+    await env.sync.pushSpec(A.id);
+    await emptyRepo(env);
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(specCommits(r, A.id)).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(specCommits(r, B.id)).toEqual(['Added beta (Claude Code)']);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(env.settings.aheadSpecs).toEqual({});
+  });
+
+  it('a one-spec backup into an emptied repo sends that spec, and the others keep their whole history waiting', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.save(A, 'a2');
+    await env.save(B, 'b2');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await emptyRepo(env);
+    await env.sync.pushSpec(A.id);
+    let r = await remote(env);
+    expect(specCommits(r, A.id)).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(specCommits(r, B.id)).toEqual([]);
+    expect(
+      Object.fromEntries(env.sync.syncStatusFor(await env.vault.listSpecs())),
+    ).toEqual({ [A.id]: 'ok', [B.id]: 'pending' });
+    await env.sync.pushNow();
+    r = await remote(env);
+    expect(specCommits(r, A.id)).toHaveLength(2);
+    expect(specCommits(r, B.id)).toEqual([
+      'Updated beta (Claude Code)',
+      'Added beta (Claude Code)',
+    ]);
+    expect(await r.read(fileOf(B))).toBe('b2');
+    expect(env.settings.aheadSpecs).toEqual({});
   });
 });

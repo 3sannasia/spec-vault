@@ -101,11 +101,15 @@ export interface CycleDeps {
   only: Set<string> | null;
 }
 
-/** A push in flight. `only` is set for a one-spec backup, which leaves the vault bookmark alone. */
+/**
+ * A push in flight. `only` is set for a one-spec backup, which leaves the vault bookmark alone,
+ * unless `emptied`: it went into an empty repo, so nothing else is on GitHub any more.
+ */
 export interface PushAttempt {
   remote: string;
   vault: string;
   only?: string[];
+  emptied?: boolean;
 }
 
 /**
@@ -245,8 +249,13 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
         .catch(() => false)))
   ) {
     if (a.only) {
-      await settings.updateGithub({ lastPushedRemoteOid: a.remote });
-      for (const id of a.only) await settings.setAhead(id, a.vault);
+      await settings.updateGithub(
+        {
+          lastPushedRemoteOid: a.remote,
+          ...(a.emptied ? { lastPushedVaultOid: null } : {}),
+        },
+        { ids: a.only, oid: a.vault },
+      );
     } else {
       await settings.updateGithub({
         lastPushedRemoteOid: a.remote,
@@ -341,7 +350,8 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
     const only = d.only
       ? new Set([...d.only].filter((id) => !locked.has(id) && present.has(id)))
       : null;
-    const ahead = settings.aheadSpecs;
+    // An empty repo holds nothing a one-spec backup sent: everything goes up again.
+    const ahead = fetched === null ? {} : settings.aheadSpecs;
     const already = await pushedAhead(vault, ahead);
     for (const c of await changesUpTo(vault, vaultBase, head)) {
       // Locked and deleted specs' versions never go up; an unlocked spec's go up as its latest only.
@@ -373,7 +383,7 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
         d.setAttempt({
           remote: libHead,
           vault: head,
-          ...(only ? { only: [...only] } : {}),
+          ...(only ? { only: [...only], emptied: fetched === null } : {}),
         });
         await withTimeout(pushRemote(dir, g.cloneUrl, d.token), d.timeoutMs);
         d.setAttempt(null);
@@ -381,11 +391,16 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
       const lastPush = pushed ? { lastPushAt: d.now().toISOString() } : {};
       if (only) {
         // The other specs keep waiting: the vault bookmark stays, and these specs are marked ahead.
-        await settings.updateGithub({
-          lastPushedRemoteOid: libHead ?? fetched,
-          ...lastPush,
-        });
-        for (const id of only) await settings.setAhead(id, head);
+        // Into an empty repo, the bookmark goes back to the start so the others' whole history
+        // still goes up (and earlier one-spec backups are forgotten).
+        await settings.updateGithub(
+          {
+            lastPushedRemoteOid: libHead ?? fetched,
+            ...(fetched === null ? { lastPushedVaultOid: null } : {}),
+            ...lastPush,
+          },
+          { ids: only, oid: head },
+        );
         await d.pushedUnlocked(
           new Set([...unlocked].filter((id) => only.has(id))),
         );
@@ -398,8 +413,9 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
       });
       const order = await vault.commitOrder();
       const at = order.get(head) ?? -1;
+      const saved = settings.aheadSpecs;
       await settings.clearAhead(
-        Object.keys(ahead).filter((id) => (order.get(ahead[id]) ?? -1) <= at),
+        Object.keys(saved).filter((id) => (order.get(saved[id]) ?? -1) <= at),
       );
       await d.pushedUnlocked(unlocked);
       return { kind: 'done' };

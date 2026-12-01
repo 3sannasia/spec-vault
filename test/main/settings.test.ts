@@ -128,6 +128,64 @@ describe('Settings', () => {
     expect((await Settings.load(f)).aheadSpecs).toEqual({ b: 'o' });
   });
 
+  it('setting lastPushedVaultOid to null forgets one-spec backups, unless asked to keep them', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    const g = {
+      repo: 'o/r',
+      cloneUrl: 'c',
+      htmlUrl: 'h',
+      auth: 'app' as const,
+      lastPushedVaultOid: 'v1',
+      lastPushedRemoteOid: 'r1',
+      lastPushAt: null,
+    };
+    await s.setGithub(g);
+    await s.setAhead('a', 'o1');
+    await s.updateGithub({ lastPushedRemoteOid: 'r2' });
+    expect(s.aheadSpecs).toEqual({ a: 'o1' });
+    await s.updateGithub({ lastPushedVaultOid: null });
+    expect((await Settings.load(f)).aheadSpecs).toEqual({});
+    await s.setAhead('a', 'o1');
+    await s.setGithub({ ...g, lastPushedVaultOid: null }, { keepAhead: true });
+    expect(s.aheadSpecs).toEqual({ a: 'o1' });
+    await s.setGithub({ ...g, lastPushedVaultOid: null });
+    expect((await Settings.load(f)).aheadSpecs).toEqual({});
+    await s.setAhead('a', 'o1');
+    await s.setGithub(null);
+    expect(s.aheadSpecs).toEqual({});
+  });
+
+  it('updateGithub can mark specs ahead in the same change', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setGithub({
+      repo: 'o/r',
+      cloneUrl: 'c',
+      htmlUrl: 'h',
+      auth: 'app',
+      lastPushedVaultOid: 'v1',
+      lastPushedRemoteOid: 'r1',
+      lastPushAt: null,
+    });
+    await s.setAhead('b', 'o0');
+    await s.updateGithub(
+      { lastPushedRemoteOid: 'r2' },
+      { ids: ['a'], oid: 'o1' },
+    );
+    let saved = await Settings.load(f);
+    expect(saved.github?.lastPushedRemoteOid).toBe('r2');
+    expect(saved.aheadSpecs).toEqual({ a: 'o1', b: 'o0' });
+    // A reset vault bookmark drops the earlier entries and keeps the new ones.
+    await s.updateGithub(
+      { lastPushedRemoteOid: 'r3', lastPushedVaultOid: null },
+      { ids: ['a'], oid: 'o2' },
+    );
+    saved = await Settings.load(f);
+    expect(saved.github?.lastPushedVaultOid).toBeNull();
+    expect(saved.aheadSpecs).toEqual({ a: 'o2' });
+  });
+
   it('[DEL-03] forgetSpec forgets a lock and an unlock', async () => {
     const f = await file();
     const s = await Settings.load(f);

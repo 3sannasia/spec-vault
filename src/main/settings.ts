@@ -291,15 +291,43 @@ export class Settings {
     });
   }
 
-  setGithub(g: GithubSettings | null): Promise<void> {
-    return this.change((d) => ({ ...d, github: g ? { ...g } : null }));
+  /**
+   * Saves the connection. With no vault bookmark (or no connection) the one-spec backups are
+   * forgotten too, since they were about a library that is gone, unless `keepAhead` (resuming
+   * the same repo).
+   */
+  setGithub(
+    g: GithubSettings | null,
+    opts: { keepAhead?: boolean } = {},
+  ): Promise<void> {
+    return this.change((d) => ({
+      ...d,
+      github: g ? { ...g } : null,
+      aheadSpecs:
+        (g === null || g.lastPushedVaultOid === null) && !opts.keepAhead
+          ? {}
+          : d.aheadSpecs,
+    }));
   }
 
-  /** Changes some GitHub fields. Does nothing when GitHub is not set up. */
-  updateGithub(p: Partial<GithubSettings>): Promise<void> {
-    return this.change((d) =>
-      d.github ? { ...d, github: { ...d.github, ...p } } : null,
-    );
+  /**
+   * Changes some GitHub fields, and marks `ahead.ids` as pushed up to vault oid `ahead.oid`, in one
+   * change. Setting lastPushedVaultOid to null forgets the earlier one-spec backups. Does nothing
+   * when GitHub is not set up.
+   */
+  updateGithub(
+    p: Partial<GithubSettings>,
+    ahead?: { ids: Iterable<string>; oid: string },
+  ): Promise<void> {
+    return this.change((d) => {
+      if (!d.github) return null;
+      const aheadSpecs =
+        'lastPushedVaultOid' in p && p.lastPushedVaultOid === null
+          ? {}
+          : { ...d.aheadSpecs };
+      if (ahead) for (const id of ahead.ids) aheadSpecs[id] = ahead.oid;
+      return { ...d, github: { ...d.github, ...p }, aheadSpecs };
+    });
   }
 
   setSidebarWidth(px: number): Promise<void> {
