@@ -122,7 +122,7 @@ describe('Sidebar project folders', () => {
   const proj = (id: string) =>
     spec(id, { scope: 'project', rootPath: '/work/proj', tool: null as never });
 
-  it('[SB-09] the trash button removes the folder by its root path', async () => {
+  it('[DEL-02] the trash button removes the folder by its root path', async () => {
     const removeFolder = vi.fn(async () => ({ removed: true }));
     Object.assign(api, { removeFolder });
     const onNavigate = await mount([proj('a')]);
@@ -133,7 +133,7 @@ describe('Sidebar project folders', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it('[SB-09] right-click on the folder row shows the folder menu; a rejection is caught', async () => {
+  it('[DEL-02] right-click on the folder row shows the folder menu; a rejection is caught', async () => {
     const showFolderMenu = vi.fn(async () => {
       throw new Error('boom');
     });
@@ -182,11 +182,136 @@ describe('Sidebar project folders', () => {
     expect(onRemoveFailed).toHaveBeenCalledWith('/work/proj');
   });
 
-  it('[SB-09] tool folders have no remove button', async () => {
+  it('[DEL-02] tool folders have no remove button', async () => {
     await mount([spec('review')]);
     expect(
       screen.queryByRole('button', { name: /Remove .* from Spec Vault/ }),
     ).toBeNull();
+  });
+});
+
+describe('Deleted group and the x', () => {
+  const gone = (id: string, over: Partial<SpecSummary> = {}) =>
+    spec(id, { sourceRemoved: true, deleted: 'file', ...over });
+  const goneProj = (id: string, root = '/work/old') =>
+    spec(id, {
+      sourceRemoved: true,
+      deleted: 'project',
+      scope: 'project',
+      rootPath: root,
+    });
+
+  it('[DEL-01] the Deleted group shows its note and the specs whose file is gone', async () => {
+    await mount([spec('kept'), gone('old')]);
+    const group = screen
+      .getByRole('button', { name: 'Deleted' })
+      .closest('li.folder') as HTMLElement;
+    expect(
+      within(group).getByText('Previous saved versions still exist'),
+    ).toBeTruthy();
+    expect(within(group).getByText('old')).toBeTruthy();
+    expect(within(group).queryByText('kept')).toBeNull();
+    expect(screen.queryByText('No longer in use')).toBeNull();
+  });
+
+  it('[DEL-02] specs of a removed project appear under a Deleted folder with its name', async () => {
+    await mount([goneProj('a'), goneProj('b'), gone('loose')]);
+    const group = screen
+      .getByRole('button', { name: 'Deleted' })
+      .closest('li.folder') as HTMLElement;
+    const folder = within(group).getByRole('button', { name: /^old$/ });
+    expect(folder.getAttribute('aria-expanded')).toBe('true');
+    const items = within(
+      folder.closest('.folder-row-wrap')!.parentElement as HTMLElement,
+    );
+    expect(items.getByText('a')).toBeTruthy();
+    expect(items.getByText('b')).toBeTruthy();
+    expect(items.queryByText('loose')).toBeNull();
+    expect(within(group).getByText('loose')).toBeTruthy();
+  });
+
+  const xFor = (name: string) =>
+    screen.getByRole('button', { name: `Delete ${name} from Spec Vault` });
+
+  it('[DEL-03] every Deleted spec has an x that shows on hover and focus, at the right edge', async () => {
+    await mount([spec('live'), gone('old')]);
+    expect(
+      screen.queryByRole('button', { name: 'Delete live from Spec Vault' }),
+    ).toBeNull();
+    const row = screen.getByText('old').closest('li')!;
+    expect(row.contains(xFor('old'))).toBe(true);
+    expect(row.querySelector('.status-switch')).toBeNull();
+    const css = readFileSync('src/renderer/styles.css', 'utf8');
+    expect(css).toMatch(/\.spec-row:hover \.spec-delete/);
+    expect(css).toMatch(/\.spec-delete:focus-visible/);
+  });
+
+  it('[DEL-03] the x asks first: Cancel is the default and leaves everything, Delete calls deleteSpecs', async () => {
+    const deleteSpecs = vi.fn(async () => undefined);
+    Object.assign(api, { deleteSpecs });
+    const onNavigate = await mount([gone('old')]);
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog');
+    expect(
+      within(dlg).getByRole('heading', {
+        name: 'Delete “old” from Spec Vault?',
+      }),
+    ).toBeTruthy();
+    expect(within(dlg).getByText('Spec')).toBeTruthy();
+    expect(within(dlg).getByText('It’s removed from Spec Vault.')).toBeTruthy();
+    expect(
+      within(dlg).getByText('The copy on GitHub stays as it is.'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(dlg);
+    expect(
+      within(dlg)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cancel', 'Delete']);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    expect(deleteSpecs).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteSpecs).toHaveBeenCalledWith(['old']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('[DEL-03] the dialog leaves out the GitHub sentence while GitHub is not connected', async () => {
+    Object.assign(api, {
+      getGithubState: vi.fn(async () => ({
+        kind: 'disconnected',
+        deviceSignIn: false,
+      })),
+    });
+    await mount([gone('old')], { kind: 'disconnected', deviceSignIn: false });
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog');
+    expect(within(dlg).getByText('It’s removed from Spec Vault.')).toBeTruthy();
+    expect(within(dlg).queryByText(/GitHub/)).toBeNull();
+  });
+
+  it('[DEL-04] the x on a removed project deletes every spec in it', async () => {
+    const deleteSpecs = vi.fn(async () => undefined);
+    Object.assign(api, { deleteSpecs });
+    await mount([goneProj('a'), goneProj('b'), goneProj('c', '/work/other')]);
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog');
+    expect(
+      within(dlg).getByRole('heading', {
+        name: 'Delete “old” from Spec Vault?',
+      }),
+    ).toBeTruthy();
+    expect(within(dlg).getByText('Project and its specs')).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Delete' }));
+    expect(deleteSpecs).toHaveBeenCalledTimes(1);
+    const [ids] = deleteSpecs.mock.calls[0] as unknown as [string[]];
+    expect(ids.slice().sort()).toEqual(['a', 'b']);
   });
 });
 
@@ -236,7 +361,7 @@ describe('Sidebar', () => {
     ).toBe('false');
     expect(
       screen
-        .getByRole('button', { name: /No longer in use/ })
+        .getByRole('button', { name: /Deleted/ })
         .getAttribute('aria-expanded'),
     ).toBe('false');
     expect(screen.queryByText('x')).toBeNull();
@@ -539,7 +664,7 @@ describe('Sidebar scenarios', () => {
     );
     await act(async () => {});
     const removed = screen
-      .getByRole('button', { name: 'No longer in use' })
+      .getByRole('button', { name: 'Deleted' })
       .closest('li.folder')!;
     expect(within(removed as HTMLElement).getByText('back')).toBeTruthy();
     rerender(
@@ -547,16 +672,14 @@ describe('Sidebar scenarios', () => {
         {...props([spec('kept'), spec('back', { sourceRemoved: false })])}
       />,
     );
-    expect(
-      screen.queryByRole('button', { name: 'No longer in use' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deleted' })).toBeNull();
     const workflows = screen.getByRole('button', {
       name: 'Slash workflows',
     }).parentElement!;
     expect(within(workflows).getByText('back')).toBeTruthy();
   });
 
-  it('[SB-05] tool folders show their badge and brand color; Projects and No longer in use are grey', async () => {
+  it('[SB-05] tool folders show their badge and brand color; Projects and Deleted are grey', async () => {
     await mount([
       spec('a'),
       spec('x', { tool: 'Codex' }),
@@ -583,7 +706,7 @@ describe('Sidebar scenarios', () => {
     expect(top('Projects').querySelector('.tool-badge')).toBeNull();
     expect(guide('Projects')).toBe('rgb(207, 202, 189)');
     expect(subIcon('Projects', 'proj')).toBe('#7a776d');
-    expect(guide('No longer in use')).toBe('rgb(207, 202, 189)');
+    expect(guide('Deleted')).toBe('rgb(207, 202, 189)');
   });
 
   it('[SB-07] the search box and tiles also stay outside the scrolling folder tree', async () => {

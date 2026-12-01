@@ -1,5 +1,5 @@
 import type { SpecSummary } from '../../shared/types';
-import { UploadIcon } from './SidebarIcons';
+import { UploadIcon, XIcon } from './SidebarIcons';
 import { StatusSwitch } from './StatusSwitch';
 
 /**
@@ -12,6 +12,7 @@ export function SpecRow({
   onOpen,
   onToggleLock,
   onBackUp,
+  onDelete,
   note,
 }: {
   spec: SpecSummary;
@@ -19,6 +20,8 @@ export function SpecRow({
   onOpen: (id: string) => void;
   onToggleLock: (spec: SpecSummary) => void;
   onBackUp?: () => void;
+  /** Under Deleted: an x at the right edge (shown on hover and focus) replaces the status switch. */
+  onDelete?: (spec: SpecSummary) => void;
   note?: string;
 }) {
   const noteId = `spec-note-${spec.id}`;
@@ -27,7 +30,11 @@ export function SpecRow({
       <li
         className={`spec-row${selected ? ' sel' : ''}`}
         onClick={(e) => {
-          if ((e.target as Element).closest('.status-switch, .spec-push'))
+          if (
+            (e.target as Element).closest(
+              '.status-switch, .spec-push, .spec-delete',
+            )
+          )
             return;
           onOpen(spec.id);
         }}
@@ -41,11 +48,23 @@ export function SpecRow({
           <span>{spec.name}</span>
         </button>
         {/* The name takes the room; the icons sit at the right edge. */}
-        <StatusSwitch
-          spec={spec}
-          onToggle={onToggleLock}
-          size={onBackUp ? 'tight' : 'sm'}
-        />
+        {onDelete ? (
+          <button
+            type="button"
+            className="spec-delete"
+            aria-label={`Delete ${spec.name} from Spec Vault`}
+            title="Delete from Spec Vault"
+            onClick={() => onDelete(spec)}
+          >
+            <XIcon />
+          </button>
+        ) : (
+          <StatusSwitch
+            spec={spec}
+            onToggle={onToggleLock}
+            size={onBackUp ? 'tight' : 'sm'}
+          />
+        )}
         {onBackUp && (
           <button
             type="button"

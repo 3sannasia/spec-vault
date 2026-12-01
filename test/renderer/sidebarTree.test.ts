@@ -87,7 +87,7 @@ describe('buildTree', () => {
       ['project:/work/my-app', 'my-app'],
     ]);
     expect(projects.children[1].specs.map((s) => s.id)).toEqual(['p1', 'p2']);
-    expect(tree[2].label).toBe('No longer in use');
+    expect(tree[2].label).toBe('Deleted');
     expect(tree[2].children).toEqual([]);
     expect(tree[2].specs.map((s) => s.id).sort()).toEqual(['gone', 'gone2']);
     expect(tree[0].children).toHaveLength(1);
@@ -139,5 +139,39 @@ describe('buildBackupGroups', () => {
       'bt:backed/Projects',
     ]);
     expect(groups[0].tools[3].tool).toBeNull();
+  });
+});
+
+describe('buildTree Deleted group', () => {
+  it('[DEL-01] lists one folder per removed project (by name) before the loose specs', () => {
+    const gone = (id: string, over: Partial<SpecSummary> = {}) =>
+      spec(id, { sourceRemoved: true, ...over });
+    const tree = buildTree([
+      spec('live'),
+      gone('z-file', { deleted: 'file' }),
+      gone('a-file', { deleted: 'file' }),
+      gone('p2', {
+        deleted: 'project',
+        scope: 'project',
+        rootPath: '/w/beta',
+        name: 'b',
+      }),
+      gone('p1', {
+        deleted: 'project',
+        scope: 'project',
+        rootPath: '/w/beta',
+        name: 'a',
+      }),
+      gone('q', { deleted: 'project', scope: 'project', rootPath: '/w/alpha' }),
+    ]);
+    const del = tree[tree.length - 1];
+    expect(del.key).toBe('removed');
+    expect(del.label).toBe('Deleted');
+    expect(del.children.map((c) => [c.key, c.label])).toEqual([
+      ['deleted-project:/w/alpha', 'alpha'],
+      ['deleted-project:/w/beta', 'beta'],
+    ]);
+    expect(del.children[1].specs.map((s) => s.id)).toEqual(['p1', 'p2']);
+    expect(del.specs.map((s) => s.id)).toEqual(['a-file', 'z-file']);
   });
 });

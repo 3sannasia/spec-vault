@@ -4,6 +4,7 @@ import type { Route } from '../App';
 import { buildTree, type FolderNode } from '../lib/sidebarTree';
 import { TYPE_LABELS } from '../lib/typeLabels';
 import { BackupView } from './BackupView';
+import { DeleteConfirm, type DeleteTarget } from './DeleteConfirm';
 import { useLockConfirm } from './LockConfirm';
 import {
   Chevron,
@@ -13,6 +14,7 @@ import {
   SearchIcon,
   SpinIcon,
   UploadIcon,
+  XIcon,
 } from './SidebarIcons';
 import { SidebarResizer } from './SidebarResizer';
 import { SpecRow } from './SpecRow';
@@ -73,12 +75,12 @@ interface Props {
   onWidthCommit: (px: number) => void;
 }
 
-function TrashIcon() {
+function TrashIcon({ size = 14 }: { size?: number }) {
   return (
     <svg
       aria-hidden="true"
-      width={14}
-      height={14}
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -117,6 +119,7 @@ export function Sidebar({
     new Set(BACKUP_CLOSED_BY_DEFAULT),
   );
   const confirmLock = useLockConfirm();
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -162,10 +165,17 @@ export function Sidebar({
     [onNavigate],
   );
 
+  const deleteSpec = useCallback(
+    (s: SpecSummary) =>
+      setDeleting({ name: s.name, kind: 'spec', ids: [s.id] }),
+    [],
+  );
+
   const renderSpecs = (
     items: SpecSummary[],
     line: string,
     indented: boolean,
+    deletable = false,
   ) => (
     <ul
       className={indented ? 'spec-list indented' : 'spec-list flat'}
@@ -178,6 +188,7 @@ export function Sidebar({
           selected={s.id === selectedId}
           onOpen={openSpec}
           onToggleLock={toggleLock}
+          onDelete={deletable ? deleteSpec : undefined}
         />
       ))}
     </ul>
@@ -199,6 +210,8 @@ export function Sidebar({
             <ToolBadge tool={f.tool} />
           ) : f.key === 'projects' ? (
             <CodeIcon size={18} />
+          ) : f.key === 'removed' ? (
+            <TrashIcon size={18} />
           ) : (
             <FolderIcon size={18} stroke={NEUTRAL.color} />
           )}
@@ -206,16 +219,53 @@ export function Sidebar({
         </button>
         {open && (
           <div className="guide" style={{ borderLeftColor: brand.line }}>
+            {f.key === 'removed' && (
+              <div className="group-note">
+                Previous saved versions still exist
+              </div>
+            )}
             {f.children.length === 0
-              ? renderSpecs(f.specs, brand.line, false)
+              ? renderSpecs(f.specs, brand.line, false, f.key === 'removed')
               : f.children.map((c) => {
                   const cOpen = !closed.has(c.key);
                   return (
                     <div key={c.key}>
-                      {c.key.startsWith('project:') &&
-                      syncStatus?.addedFolders.includes(
-                        c.key.slice('project:'.length),
-                      ) ? (
+                      {c.key.startsWith('deleted-project:') ? (
+                        <div className="folder-row-wrap">
+                          <button
+                            type="button"
+                            className="folder-row sub"
+                            aria-expanded={cOpen}
+                            onClick={() => toggleFolder(c.key)}
+                          >
+                            <Chevron open={cOpen} size={12} />
+                            <FolderIcon
+                              size={14}
+                              stroke={brand.color}
+                              fill={brand.tint}
+                            />
+                            <span className="folder-name">{c.label}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="folder-remove"
+                            aria-label={`Delete ${c.label} from Spec Vault`}
+                            title="Delete from Spec Vault"
+                            onClick={() =>
+                              setDeleting({
+                                name: c.label,
+                                kind: 'project',
+                                ids: c.specs.map((s) => s.id),
+                              })
+                            }
+                          >
+                            <XIcon />
+                          </button>
+                        </div>
+                      ) : c.key.startsWith('project:') &&
+                        syncStatus?.addedFolders.includes(
+                          c.key.slice('project:'.length),
+                        ) ? (
                         <div
                           className="folder-row-wrap"
                           onContextMenu={(e) => {
@@ -270,10 +320,19 @@ export function Sidebar({
                           <span className="folder-name">{c.label}</span>
                         </button>
                       )}
-                      {cOpen && renderSpecs(c.specs, brand.line, true)}
+                      {cOpen &&
+                        renderSpecs(
+                          c.specs,
+                          brand.line,
+                          true,
+                          c.key.startsWith('deleted-project:'),
+                        )}
                     </div>
                   );
                 })}
+            {f.children.length > 0 &&
+              f.specs.length > 0 &&
+              renderSpecs(f.specs, brand.line, false, f.key === 'removed')}
           </div>
         )}
       </li>
@@ -365,6 +424,17 @@ export function Sidebar({
         </div>
       </nav>
       {confirmLock.dialog}
+      {deleting && (
+        <DeleteConfirm
+          target={deleting}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            const { ids } = deleting;
+            setDeleting(null);
+            window.specVault.deleteSpecs(ids).catch(() => undefined);
+          }}
+        />
+      )}
       <SidebarResizer
         width={width}
         onChange={onWidthChange}

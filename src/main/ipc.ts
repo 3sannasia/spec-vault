@@ -10,6 +10,7 @@ import {
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
+import { isGithubConnected } from '../shared/githubConnected';
 import type {
   AddFolderResult,
   GithubState,
@@ -259,9 +260,12 @@ export function registerIpc(deps: IpcDeps): void {
     const win = BrowserWindow.getFocusedWindow();
     const opts = {
       type: 'question' as const,
-      message: `Remove “${path.basename(folder) || folder}” from Spec Vault?`,
-      detail:
-        'Spec Vault stops watching this folder. Its specs move to No longer in use, with their history kept. Nothing in the folder is changed.',
+      message: `Remove “${path.basename(folder) || folder}”?`,
+      detail: `Spec Vault stops watching this folder. Nothing in the folder changes. ${
+        githubSync && isGithubConnected(githubSync.state().kind)
+          ? 'Its specs move to Deleted, and their history stays on GitHub.'
+          : 'Its specs move to Deleted.'
+      }`,
       buttons: ['Remove', 'Cancel'],
       defaultId: 1,
       cancelId: 1,

@@ -436,7 +436,7 @@ describe('removeFolder IPC', () => {
     expect(settings.removeFolder).not.toHaveBeenCalled();
   });
 
-  it('removes the folder when the user confirms, with the specified dialog', async () => {
+  it('[DEL-02] removes the folder when the user confirms, with the specified dialog', async () => {
     const engine = engineMock();
     const { settings } = await setup({ engine });
     showMessageBox.mockResolvedValueOnce({ response: 0 });
@@ -444,9 +444,9 @@ describe('removeFolder IPC', () => {
     expect(await call('removeFolder', '/fake/proj')).toEqual({ removed: true });
     expect(showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Remove “proj” from Spec Vault?',
+        message: 'Remove “proj”?',
         detail:
-          'Spec Vault stops watching this folder. Its specs move to No longer in use, with their history kept. Nothing in the folder is changed.',
+          'Spec Vault stops watching this folder. Nothing in the folder changes. Its specs move to Deleted, and their history stays on GitHub.',
         buttons: ['Remove', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
@@ -455,6 +455,20 @@ describe('removeFolder IPC', () => {
     expect(settings.removeFolder).toHaveBeenCalledWith('/fake/proj');
     expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj');
     expect(sent).toContain('spec-vault:specs-changed');
+  });
+
+  it('[DEL-02] the dialog leaves out the GitHub sentence while GitHub is not connected', async () => {
+    const engine = engineMock();
+    await setup({ engine, sync: false });
+    showMessageBox.mockResolvedValueOnce({ response: 1 });
+    await call('removeFolder', '/fake/proj');
+    expect(showMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Remove “proj”?',
+        detail:
+          'Spec Vault stops watching this folder. Nothing in the folder changes. Its specs move to Deleted.',
+      }),
+    );
   });
 
   it('keeps the folder when the user cancels', async () => {
