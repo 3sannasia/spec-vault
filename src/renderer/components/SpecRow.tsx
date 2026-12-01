@@ -48,6 +48,17 @@ export function SpecRow({
           <span>{spec.name}</span>
         </button>
         {/* The name takes the room; the icons sit at the right edge. */}
+        {onBackUp && (
+          <button
+            type="button"
+            className="spec-push"
+            aria-label={`Back up ${spec.name} now`}
+            title="Back up this spec now"
+            onClick={() => onBackUp(spec.id)}
+          >
+            <UploadIcon size={14} strokeWidth={2.4} />
+          </button>
+        )}
         {onDelete ? (
           <button
             type="button"
@@ -64,17 +75,6 @@ export function SpecRow({
             onToggle={onToggleLock}
             size={onBackUp ? 'tight' : 'sm'}
           />
-        )}
-        {onBackUp && (
-          <button
-            type="button"
-            className="spec-push"
-            aria-label={`Back up ${spec.name} now`}
-            title="Back up this spec now"
-            onClick={() => onBackUp(spec.id)}
-          >
-            <UploadIcon size={14} strokeWidth={2.4} />
-          </button>
         )}
       </li>
       {note && (

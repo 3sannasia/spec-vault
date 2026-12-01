@@ -71,16 +71,10 @@ export default [
             n.textContent.startsWith('long-'),
           );
           return {
-            // A Backup row may end with its own upload icon, so the last icon of the row is measured.
-            status: edge('.spec-row .status-switch').length
-              ? [...document.querySelectorAll('.spec-row')]
-                  .map((row) => row.querySelector('.status-switch'))
-                  .filter(Boolean)
-                  .map((sw) => {
-                    const last = sw.parentElement.querySelector('.spec-push') ?? sw;
-                    return sc.right - (last.querySelector('svg') ?? last).getBoundingClientRect().right;
-                  })
-              : [],
+            // The status icon is the rightmost thing in every row.
+            status: [...document.querySelectorAll('.spec-row .status-switch')].map(
+              (sw) => sc.right - (sw.querySelector('svg') ?? sw).getBoundingClientRect().right,
+            ),
             remove: edge('.folder-remove'),
             del: edge('.spec-delete'),
             long: long

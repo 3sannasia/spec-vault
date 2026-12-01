@@ -277,15 +277,15 @@ describe('Backup view groups', () => {
     expect(row.querySelector('button button')).toBeNull();
   });
 
-  it('[ONE-01] Needs backing up rows have an upload icon after the status icon, named for the spec; others do not', async () => {
+  it('[ONE-01] Needs backing up rows have an upload icon just left of the status icon, named for the spec; others do not', async () => {
     await open(mixed());
     fireEvent.click(group('Backed up · 2'));
     const row = screen.getByText('pe').closest('li')!;
     const kids = Array.from(row.querySelectorAll('button')).map(
       (b) => b.className,
     );
-    expect(kids[1]).toContain('status-switch');
-    expect(kids[2]).toContain('spec-push');
+    expect(kids[1]).toContain('spec-push');
+    expect(kids[2]).toContain('status-switch');
     const btn = within(row).getByRole('button', { name: 'Back up pe now' });
     expect(btn.getAttribute('title')).toBe('Back up this spec now');
     expect(

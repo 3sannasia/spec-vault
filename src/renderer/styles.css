@@ -367,7 +367,6 @@ button:focus-visible {
   width: 28px;
 }
 .spec-push {
-  margin-left: -5px;
   width: 18px;
 }
 .head-push:hover,
@@ -380,10 +379,11 @@ button:focus-visible {
   font-size: 11px;
   color: var(--accent-ink);
 }
-/* In the sidebar the icon ends within 4 px of the right edge: a 20 px box around the 14 px icon. */
-.spec-row .status-switch:not(.status-switch-tight),
+/* In the sidebar the glyph ends 3 px from the right edge. The boxes keep their size, only the glyph moves inside. */
+.spec-row .status-switch,
 .spec-row .spec-delete {
-  width: 20px;
+  justify-content: flex-end;
+  padding: 0 3px 0 0;
 }
 .status-switch-tight {
   width: 22px;
@@ -502,24 +502,24 @@ button:focus-visible {
   position: relative;
 }
 .folder-row-wrap .folder-row.sub {
-  padding-right: 24px;
+  padding-right: 32px;
 }
 .folder-remove {
   position: absolute;
   right: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 20px;
+  width: 28px;
   height: 28px;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   border: 0;
   border-radius: 6px;
   background: none;
   color: #5f5c54;
   cursor: pointer;
-  padding: 0;
+  justify-content: flex-end;
+  padding: 0 3px 0 0;
   opacity: 0;
 }
 .folder-row-wrap:hover .folder-remove,
