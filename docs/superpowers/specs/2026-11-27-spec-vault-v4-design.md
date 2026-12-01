@@ -121,7 +121,8 @@ The how was proposed by the builder. The owner approves it with this document.
   - A part shrinks slightly (to 95%) while pressed, so a click always shows (builder's call, from the owner's note that re-clicking Recent did nothing visible).
 - **The Backup tile's state.**
   - While changes wait or push, or the first upload runs, the Backup tile's upload arrow becomes the spinning icon. It no longer shows the grey dot (owner's decision, 2026-11-27).
-  - The clay dot (not connected) and the red dot (needs attention) stay as in v2.
+  - While GitHub isn't connected (or connecting), the tile shows no dot (owner's decision, 2026-12-01: the footer's Connect GitHub already says so). The red dot (needs attention) stays as in v2.
+  - **Empty while not connected** (owner's decision, 2026-12-01). While GitHub isn't connected, the Backup view shows nothing at all: no "Not backed up yet", no Connect GitHub and no locked specs. Connecting is offered once, in the footer. Locked specs are still shown under Folders (builder's call). Before the GitHub state is known, it is empty too.
   - When everything is backed up, the tile shows the arrow and no dot.
   - The button's accessible name still says the state in words.
 - **Status icons at the right edge** (owner's decision, 2026-11-27, replacing v2's "right after the name").
@@ -132,24 +133,36 @@ The how was proposed by the builder. The owner approves it with this document.
   - The trash icon on a Projects folder and the x on Deleted rows sit at the same right edge.
 - **No unread marks anywhere** (owner's decision, 2026-11-27). No spec name is bold, in the sidebar or on the search page, and screen readers no longer hear "changed since you last opened it". The search page is newest first, so recent changes are already at the top, and the bold read as noise. This retires v1's unread rules (reversed, owner's decision, 2026-11-27). The builder removes the code that tracks read state (builder's call).
 - **Spinning waiting icon** (owner's decision, 2026-11-27). The waiting icon is a clay arc that turns once about every 0.9 seconds, wherever it appears (sidebar, search page, Backup tile). When macOS's "Reduce motion" setting is on, it stays still (builder's call: Reduce motion is a choice the user made). The footer stays calm text ("Backing up…") as in v2.
-- **Lighter footer** (owner's decision, 2026-11-27, chosen from the mockup).
-  - A thin line separates the footer from the folder tree.
-  - While backing up, the footer's "Backing up" adds its dots one at a time (".", "..", "...", then starts over), each step about 0.4 seconds, as many apps show work in progress (owner's decision, 2026-11-27). The words "Backing up" are centered and the dots sit just to their right, outside the centering, the same way the check mark sits after "Backed up to GitHub". The words never move as dots come and go (owner's decision, 2026-11-27). Screen readers hear "Backing up…" once, not each dot. With "Reduce motion" on, it shows a still "Backing up…" (builder's call).
-  - The backup status is centered text with no box around it: "Backing up…", or "Backed up to GitHub" with the check mark and the last backup time below. **GitHub settings** is an underlined link under it.
-  - **Add folder** is a full-width outline button, not the solid clay pill: a 1 px dashed border in the app's clay (#b5562f, the color of its other outline buttons such as Connect GitHub; owner's decision, 2026-11-27), 8 px corners, no fill, a folder icon before the label, 12 px text.
-  - **Status colors** (owner's decision, 2026-11-27). "Backed up to GitHub" stays the normal text color, with its green check mark. The words are centered in the sidebar and the check mark sits just to their right, outside the centering, so the words line up with "Backing up…" and GitHub settings (owner's decision, 2026-11-27, as the app already does). so the steady state stays calm and doesn't pull the eye (owner's decision, 2026-11-27, chosen over green text). When backing up fails, the message is red (#a2321a, the ✗'s color). That covers "Can't reach GitHub. Retrying in <n>s.", "GitHub refused the push…", "Spec Vault couldn't check what needs backing up…", "Sync paused" and "Sign in to GitHub again". "Backing up…" stays the normal text color. The time under "Backed up to GitHub" stays muted.
-  - Failures use the same unboxed, centered layout as the other states, with their buttons (Sign in again, See details) under the message. This replaces the colored boxes (builder's call, so all footer states look alike). "Not backed up yet" with Connect GitHub isn't a failure and keeps the normal text color.
+- **Lighter, one-line footer** (owner's decisions, 2026-11-27 and 2026-12-01, chosen from the mockup).
+  - A thin line separates the footer from the folder tree. There are no boxes.
+  - **One line in every backup state** (owner's decision, 2026-12-01): the status on the left and its one action on the right, as a clay text link (#b5562f, semibold, underlined on hover). **Add folder** sits below, full width. The left text wraps onto more lines when the sidebar is narrow. The action never shrinks or overlaps it.
+
+    | State | Left | Right |
+    |---|---|---|
+    | Not connected | Not backed up yet | Connect GitHub |
+    | Connecting | Connecting to GitHub | Continue |
+    | Backing up (waiting, pushing, first upload) | Backing up, with animated dots | GitHub settings |
+    | Backed up | Backed up ✓ and the last backup time (for example "Just now"), muted | GitHub settings |
+    | Can't reach GitHub, push refused, can't check | the error message | GitHub settings |
+    | Sign in again | Sign in to GitHub again | Sign in again |
+    | Sync paused | Sync paused | See details |
+
+  - "Backed up to GitHub" is now "Backed up", because the link beside it already says GitHub (owner's decision, 2026-12-01). The repo name no longer shows under an error (it's in GitHub settings).
+  - **Dots.** While backing up, the dots after "Backing up" appear one at a time (".", "..", "...", then start over), about 0.4 seconds each, in a space kept for them so the words don't move (owner's decision, 2026-11-27). Screen readers hear "Backing up…" once. With "Reduce motion" on, it shows a still "Backing up…" (builder's call).
+  - **Colors.** Status text is the normal text color, the check mark green, the time muted. A failure's message is red (#a2321a): "Can't reach GitHub. Retrying in <n>s.", "GitHub refused the push…", "Spec Vault couldn't check what needs backing up…", "Sync paused" and "Sign in to GitHub again". "Not backed up yet" isn't a failure and stays muted.
+  - **Add folder** is a full-width outline button: a 1 px dashed border in clay (#b5562f, owner's decision, 2026-11-27), 8 px corners, no fill, a folder icon before the label, 12 px text, 34 px tall.
 - **Top edges line up** (owner's decision, 2026-11-27). The top of the sidebar's search box, the search page's heading, the viewer's toolbar and the "Version history" heading start at the same height (within 1 px), so the window reads as one grid.
 
 **Scenarios: sidebar**
 
 - **SB-27 Search box replaces Recent.** Given the sidebar, then it shows the search box above a Folders | Backup switch and no Recent tile. When Folders or Backup is clicked, then exactly that part is pressed and the scroll area swaps views. The view is back to Folders after a restart.
-- **SB-28 Tile icons and Backup state.** Given the switch, then Folders shows a folder icon and Backup an upload arrow. Given changes waiting or pushing, then the Backup tile shows the spinning icon and no dot. Given not connected, then a clay dot shows. Given an error or pause, then a red dot shows. Given everything backed up, then it shows no dot. In each case, its accessible name says the state in words ("Backup, backing up").
+- **SB-28 Tile icons and Backup state.** Given the switch, then Folders shows a folder icon and Backup an upload arrow. Given changes waiting or pushing, then the Backup tile shows the spinning icon and no dot. Given not connected or connecting, then it shows no dot. Given an error or pause, then a red dot shows. Given everything backed up, then it shows no dot. In each case, its accessible name says the state in words ("Backup, backing up", "Backup, not connected").
 - **SB-29 Icons at the right edge.** Given the sidebar in Folders and in Backup, then every spec row's status icon, every Projects folder's trash icon and every Deleted row's x end at the scroll area's right edge (within 4 px), and a long name ends in an ellipsis before them. This is checked in a real browser (`test/layout/`).
 - **SB-30 No unread marks.** Given a spec that changed since it was last opened, then its name is regular weight in the sidebar and on the search page, and nothing says "changed since you last opened it".
 - **SB-31 Logo beside the name.** Given the sidebar, then the app icon shows to the right of "Spec Vault", and no coral dot is shown.
-- **SB-33 Lighter footer.** Given everything backed up or backing up, then the footer's status is centered text with no box, and Add folder is a dashed outline button with a folder icon. Given everything backed up, then "Backed up to GitHub" is the normal text color with a green check mark. Given an error, a pause or sign in again, then the message is red, with no box. Given not connected, then "Not backed up yet" is the normal text color. How it looks is also checked by hand.
-- **ANIM-02 Backing up dots.** Given changes waiting or pushing, then the footer shows "Backing up" centered with dots added one at a time just to its right, the words don't move, and its accessible text is "Backing up…". Given "Reduce motion" is on, then it shows a still "Backing up…". How it moves is also checked by hand.
+- **SB-33 One-line footer.** Given each backup state in the table above, then the footer shows that state's text on the left and that action on the right as a link on the same row, with no box, and Add folder below as a dashed outline button with a folder icon. Given everything backed up, then the left reads "Backed up" with a green check and the time. Given an error, a pause or sign in again, then the message is red. Given a narrow sidebar, then the left text wraps and never overlaps the action (also checked in a real browser, `test/layout/`). How it looks is also checked by hand.
+- **ANIM-02 Backing up dots.** Given changes waiting or pushing, then the footer shows "Backing up" with dots added one at a time in a kept space, the words don't move, and its accessible text is "Backing up…". Given "Reduce motion" is on, then it shows a still "Backing up…". How it moves is also checked by hand.
+- **SB-35 Backup view while not connected.** Given GitHub isn't connected, or its state isn't known yet, then the Backup view is empty: no text, no Connect GitHub and no spec rows.
 - **SB-34 Projects icon.** Given an added project folder, then the Projects group row shows the grey code-brackets icon, not a folder, and each project inside it shows a folder icon.
 - **SB-32 Top edges line up.** Given the search page, then the top of the sidebar's search box and of the page heading are within 1 px. Given the viewer, then the search box, the viewer's toolbar and "Version history" are within 1 px. This is checked in a real browser (`test/layout/`).
 - **ANIM-01 Spinning waiting icon.** Given a waiting spec, then its status icon is the spinning clay arc. Given "Reduce motion" is on, then it doesn't turn. How it turns is also checked by hand.
@@ -339,6 +352,8 @@ These earlier scenarios describe behavior v4 changes. Their tests are rewritten 
 - SB-16, replaced by ONE-04
 - SB-17, replaced by LOCK-14
 - SB-18, replaced by ONE-01 and ONE-02
+- SB-19, replaced by SB-35
+- SB-21, replaced by SB-33
 - LOCK-03, replaced by LOCK-13
 - LOCK-06, replaced by LOCK-12
 - LOCK-09, replaced by SRCH-04
