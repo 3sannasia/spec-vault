@@ -194,6 +194,9 @@ button:focus-visible {
   align-items: center;
   gap: 8px;
   padding: 0 8px 12px;
+  /* A fixed height: the search box below it starts at 60 px, and the page's first row lines up with it. */
+  height: 38px;
+  box-sizing: border-box;
   font-family: var(--serif);
   font-weight: 500;
   font-size: 24px;
@@ -377,6 +380,11 @@ button:focus-visible {
   font-size: 11px;
   color: var(--accent-ink);
 }
+/* In the sidebar the icon ends within 4 px of the right edge: a 20 px box around the 14 px icon. */
+.spec-row .status-switch:not(.status-switch-tight),
+.spec-row .spec-delete {
+  width: 20px;
+}
 .status-switch-tight {
   width: 22px;
   margin-left: 3px;
@@ -494,14 +502,14 @@ button:focus-visible {
   position: relative;
 }
 .folder-row-wrap .folder-row.sub {
-  padding-right: 32px;
+  padding-right: 24px;
 }
 .folder-remove {
   position: absolute;
-  right: 2px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 28px;
+  width: 20px;
   height: 28px;
   display: inline-flex;
   align-items: center;
@@ -511,6 +519,7 @@ button:focus-visible {
   background: none;
   color: #5f5c54;
   cursor: pointer;
+  padding: 0;
   opacity: 0;
 }
 .folder-row-wrap:hover .folder-remove,
@@ -840,6 +849,10 @@ button:focus-visible {
   overflow: auto;
   padding: 24px 16px 48px;
 }
+/* The search page's heading starts level with the sidebar's search box (60 px). */
+.main > .page-wrap {
+  padding-top: 60px;
+}
 .page {
   background: var(--paper);
   width: min(816px, 100%);
@@ -944,6 +957,10 @@ button:focus-visible {
   display: flex;
 }
 /* The text keeps at least 320 px. Version history is always a column beside it and narrows first. */
+/* The toolbar starts at 60 px, level with the sidebar's search box: 24 px around the page plus 36 px inside. */
+.viewer .page {
+  padding-top: 36px;
+}
 .viewer > .page-wrap {
   flex: 1 1 0;
   min-width: 320px;
@@ -1104,6 +1121,7 @@ button:focus-visible {
 }
 .hist {
   position: relative;
+  padding-top: 60px;
   background: var(--paper);
   border-left: 1px solid var(--line);
   display: flex;
@@ -1117,8 +1135,11 @@ button:focus-visible {
 }
 .hist-head {
   white-space: nowrap;
-  margin: 0;
-  padding: 14px 16px 6px;
+  margin: 0 0 6px;
+  padding: 0 16px;
+  height: 32px;
+  display: flex;
+  align-items: center;
   font-family: var(--serif);
   font-weight: 500;
   font-size: 20px;
