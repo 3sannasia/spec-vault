@@ -57,7 +57,17 @@ button{font:inherit;color:inherit}
 .foot .fbtn.connect{border:1px solid #b5562f;color:#b5562f}
 .foot.offA{gap:8px}
 .foot .offline{color:var(--muted);font-size:12px}
-.foot.offB{gap:8px;align-items:stretch}
+.foot.one{gap:8px;align-items:stretch}
+.foot .offrow{gap:10px}
+.foot .offrow > span:first-child{min-width:0;line-height:1.35}
+.foot .slink{color:#b5562f;font-weight:600;text-decoration:none;white-space:nowrap}
+.foot .slink:hover{text-decoration:underline}
+.foot .clink{white-space:nowrap}
+.foot .bad2{color:#a2321a}
+.foot .ok2{display:inline-flex;align-items:center;gap:4px;color:var(--text);white-space:nowrap}
+.foot .ok2 .when{color:var(--muted);margin-left:4px}
+.dots2::after{content:'...';display:inline-block;width:1.1em;text-align:left;animation:dots 1.6s steps(1,end) infinite}
+@media (prefers-reduced-motion:reduce){.dots2::after{animation:none;content:'…'}}
 .foot .offrow{display:flex;justify-content:space-between;align-items:center;padding:0 2px}
 .foot .clink{color:#b5562f;font-weight:600;text-decoration:none}
 .foot .clink:hover{text-decoration:underline}
@@ -185,9 +195,6 @@ mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
     <button data-k="busy" data-v="0">Backed up</button>
     <button data-k="busy" data-v="err">Failed</button>
     <button data-k="busy" data-v="off">Not connected</button></div>
-  <div class="grp"><b>Not-connected footer</b>
-    <button data-k="foot" data-v="A">A: stacked</button>
-    <button data-k="foot" data-v="B">B: one line</button></div>
   <div class="grp"><b>Window</b>
     <button data-k="width" data-v="wide">Wide</button>
     <button data-k="width" data-v="narrow">Narrowest (760 px)</button></div>
@@ -349,21 +356,14 @@ function nav(){
     <div class="tiles">${foldersTile}${backupTile}</div></div>`;
 }
 function footer(){
-  let status;
-  if(S.busy==='1') status=`<div aria-label="Backing up…"><span class="hang">Backing up<span class="dots" aria-hidden="true"></span></span></div>`;
-  else if(S.busy==='err') status=`<div class="ftxt bad">Can’t reach GitHub. Retrying in 30s.</div>`;
-  else status=`<div class="ftxt good"><span class="hang">Backed up to GitHub<span class="hang-icon">${ico.check}</span></span></div><div style="color:var(--muted)">Just now</div>`;
-  if(S.busy==='off'){
-    const gh='<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
-    if(S.foot==='A') return `<div class="foot offA"><div class="offline">Not backed up yet</div>
-      <button class="fbtn connect">${gh} Connect GitHub</button>
-      <button class="fbtn add">${ico.folder(13)} Add folder</button></div>`;
-    return `<div class="foot offB"><div class="offrow"><span class="offline">Not backed up yet</span><a href="#" class="clink">Connect GitHub</a></div>
-      <button class="fbtn add">${ico.folder(13)} Add folder</button></div>`;
-  }
-  return `<div class="foot">${status}
-    <a href="#">GitHub settings</a>
-    <button class="add">${ico.folder(13)} Add folder</button></div>`;
+  // One-line footer in every backup state (owner's pick, 2026-12-01): status on the left, its one action on the right.
+  let left, right;
+  if(S.busy==='off'){ left='<span class="offline">Not backed up yet</span>'; right='<a href="#" class="clink">Connect GitHub</a>'; }
+  else if(S.busy==='1'){ left='<span class="offline" aria-label="Backing up…">Backing up<span class="dots2" aria-hidden="true"></span></span>'; right='<a href="#" class="slink">GitHub settings</a>'; }
+  else if(S.busy==='err'){ left='<span class="bad2">Can’t reach GitHub. Retrying in 30s.</span>'; right='<a href="#" class="slink">GitHub settings</a>'; }
+  else { left=`<span class="ok2">Backed up ${ico.check}<span class="when">Just now</span></span>`; right='<a href="#" class="slink">GitHub settings</a>'; }
+  return `<div class="foot one"><div class="offrow">${left}${right}</div>
+    <button class="fbtn add">${ico.folder(13)} Add folder</button></div>`;
 }
 function hitLine(s,q){
   const lines=s.text.split('\n'); const i=lines.findIndex(l=>l.toLowerCase().includes(q));
