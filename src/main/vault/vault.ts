@@ -454,6 +454,18 @@ export class Vault {
     });
   }
 
+  /** A version's main content and supporting files (a skill's other files; empty otherwise). */
+  readVersionFiles(
+    id: string,
+    oid: string,
+  ): Promise<{ content: string; files: Record<string, string> }> {
+    return this.enqueue(async () => {
+      const listed = await git.listFiles({ fs, dir: this.dir, ref: oid });
+      const { content, files } = await this.versionAt(oid, id, listed);
+      return { content, files };
+    });
+  }
+
   headOid(): Promise<string> {
     return this.enqueue(() =>
       git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }),

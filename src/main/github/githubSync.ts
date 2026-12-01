@@ -1,5 +1,7 @@
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import os from 'node:os';
+import git from 'isomorphic-git';
 import type {
   GithubState,
   SpecSyncStatus,
@@ -320,11 +322,29 @@ export class GithubSync extends EventEmitter {
     for (const v of out) v.pushed = sent.has(`${id}:${v.oid}`);
     const entry = entries.get(id);
     const copy = entry ? await libraryTextAt(dir, oid, entry) : null;
-    if (copy === null) return out;
+    if (!entry || copy === null) return out;
+    // A skill's supporting files are part of a version: the whole file set must match.
+    const base = entry.endsWith('/SKILL.md') ? entry.slice(0, -8) : null;
+    const held: Record<string, string> = {};
+    if (base !== null) {
+      for (const f of await git.listFiles({ fs, dir, ref: oid })) {
+        if (f.startsWith(base) && f !== entry)
+          held[f.slice(base.length)] = (await libraryTextAt(dir, oid, f)) ?? '';
+      }
+    }
+    const sameFiles = (a: Record<string, string>) => {
+      const k = Object.keys(a);
+      return (
+        k.length === Object.keys(held).length &&
+        k.every((n) => a[n] === held[n])
+      );
+    };
     for (const v of out) {
       if (v.pushed) break; // a newer version went up as its own commit
-      const text = await this.vault.readVersion(id, v.oid).catch(() => null);
-      if (text === copy) {
+      const got = await this.vault
+        .readVersionFiles(id, v.oid)
+        .catch(() => null);
+      if (got && got.content === copy && sameFiles(got.files)) {
         v.pushed = true;
         break;
       }

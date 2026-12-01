@@ -2070,6 +2070,51 @@ describe('GithubSync pushed versions', () => {
     ]);
   });
 
+  const SKILL = found('notes', {
+    sourcePath: `${USER}/.claude/skills/notes/SKILL.md`,
+    libraryRel: 'skills/notes/SKILL.md',
+    skill: true,
+  });
+  const saveSkill = async (
+    env: Env,
+    content: string,
+    files: Record<string, string>,
+    sec: number,
+  ) =>
+    env.vault.save({
+      spec: SKILL,
+      content,
+      files,
+      at: new Date(T0.getTime() - 50_000 + sec * 1000),
+    });
+  const skillMarks = async (env: Env) =>
+    (
+      await env.sync.markPushed(
+        SKILL.id,
+        await env.vault.listVersions(SKILL.id),
+      )
+    ).map((v) => v.pushed);
+
+  it('[VIEW-04] a skill edit to only a supporting file is not checked while waiting', async () => {
+    const env = await setup();
+    await saveSkill(env, 'same', { 'run.sh': 'v1' }, 1);
+    await env.connect();
+    expect(await skillMarks(env)).toEqual([true]);
+    await saveSkill(env, 'same', { 'run.sh': 'v2' }, 2);
+    expect(await skillMarks(env)).toEqual([false, true]);
+  });
+
+  it('[VIEW-04] a locked skill edited in only a supporting file is not checked', async () => {
+    const env = await setup();
+    await saveSkill(env, 'same', { 'run.sh': 'v1' }, 1);
+    await env.connect();
+    await env.sync.setLocked(SKILL.id, true);
+    await saveSkill(env, 'same', { 'run.sh': 'v2' }, 2);
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(await skillMarks(env)).toEqual([false, true]);
+  });
+
   it('[VIEW-04] nothing is checked while GitHub is not connected', async () => {
     const env = await setup();
     await env.save(A, 'a1');
