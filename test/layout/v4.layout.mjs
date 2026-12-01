@@ -75,6 +75,7 @@ export default [
             status: [...document.querySelectorAll('.spec-row .status-switch')].map(
               (sw) => sc.right - (sw.querySelector('svg') ?? sw).getBoundingClientRect().right,
             ),
+            hscroll: ['auto', 'scroll'].includes(getComputedStyle(document.querySelector('.side-scroll')).overflowX) && document.querySelector('.side-scroll').scrollWidth > document.querySelector('.side-scroll').clientWidth,
             remove: edge('.folder-remove'),
             del: edge('.spec-delete'),
             long: long
@@ -82,6 +83,7 @@ export default [
               : null,
           };
         })()`);
+        if (m.hscroll) failures.push(`${view}: the list scrolls sideways`);
         if (!m.status.length) failures.push(`${view}: no status icons found`);
         if (view === 'Folders' && !m.remove.length)
           failures.push(`${view}: no project folder icons found`);
