@@ -941,11 +941,91 @@ button:focus-visible {
 .viewer {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  display: flex;
 }
+/* The text keeps at least 320 px. Version history is always a column beside it and narrows first. */
 .viewer > .page-wrap {
+  flex: 1 1 0;
+  min-width: 320px;
+}
+.vbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 32px;
+  margin-bottom: 18px;
+}
+.crumbs {
+  flex: 1;
   min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumbs .sep {
+  margin: 0 6px;
+  color: #b5b0a3;
+}
+.crumbs .tag {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+.ibtns {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.ib {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #4a4740;
+}
+.ib:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ib:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.ib[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--accent-ink);
+}
+.vtitle {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.page-head {
+  width: min(816px, 100%);
+  margin: 0 auto 12px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 20px;
+}
+.row-hit {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.row-hit .hit-no {
+  color: #8a867b;
+}
+.row-hit mark {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-radius: 2px;
 }
 .btn {
   padding: 6px 14px;
@@ -989,27 +1069,6 @@ button:focus-visible {
   accent-color: var(--accent);
   margin: 0;
 }
-.titlerow {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-.titlerow .ttl {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.copy {
-  flex: none;
-  margin-top: 6px;
-  min-width: 76px;
-}
-.meta {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 0 0 24px;
-}
 .note {
   font-size: 13px;
   color: var(--muted);
@@ -1043,6 +1102,7 @@ button:focus-visible {
   background: var(--del);
 }
 .hist {
+  position: relative;
   background: var(--paper);
   border-left: 1px solid var(--line);
   display: flex;
@@ -1050,7 +1110,12 @@ button:focus-visible {
   min-width: 0;
   min-height: 0;
 }
+.resizer.hist-resizer {
+  right: auto;
+  left: -3px;
+}
 .hist-head {
+  white-space: nowrap;
   margin: 0;
   padding: 14px 16px 6px;
   font-family: var(--serif);

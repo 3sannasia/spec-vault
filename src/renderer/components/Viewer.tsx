@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   GithubState,
   SkippedFile,
@@ -7,14 +7,20 @@ import type {
 } from '../../shared/types';
 import { diffLines } from '../lib/diff';
 import { clockTime, monthDay } from '../lib/groupByDay';
-import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
-import { HistoryPanel } from './HistoryPanel';
+import { FALLBACK_MIN, HistoryPanel } from './HistoryPanel';
+import { HISTORY_DEFAULT_WIDTH, HISTORY_MAX_WIDTH } from './HistoryResizer';
 import { useLockConfirm } from './LockConfirm';
 import { TYPE_LABELS } from '../lib/typeLabels';
 
-const REMOVED_NOTE = 'The original file was removed. Its history is kept here.';
-const COPIED_MS = 1500;
+const GONE_NOTE: Record<'file' | 'project', string> = {
+  file: 'The original file was deleted. Every saved version is still here. Use Copy to get it back.',
+  project:
+    'You removed this project folder. Every saved version is still here. Use Copy to get it back.',
+};
+const COPIED_MS = 1200;
+/** The text column never gets narrower than this. */
+export const MIN_TEXT_WIDTH = 320;
 const SKIPPED_TEXT: Record<SkippedFile['reason'], string> = {
   binary: 'Not saved: binary file',
   'too-large': 'Not saved: over 1 MB',
@@ -22,12 +28,71 @@ const SKIPPED_TEXT: Record<SkippedFile['reason'], string> = {
   'too-many-files': 'Not saved: too many files in this skill',
 };
 
+export interface HistoryLayout {
+  /** The panel is on screen. */
+  shown: boolean;
+  /** Its measured minimum width (0 when not shown). */
+  min: number;
+}
+
 interface Props {
   spec: SpecSummary;
+  /** Told whenever the panel shows, hides or its minimum changes, so the window can keep room for it. */
+  onHistoryLayout?: (layout: HistoryLayout) => void;
+}
+
+const baseName = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
+
+const ICON = {
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  width: 16,
+  height: 16,
+  'aria-hidden': true,
+} as const;
+
+function CopyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" {...ICON}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+    </svg>
+  );
+}
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" {...ICON} stroke="#3f6b2a" strokeWidth={2.6}>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+function GithubIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
+    </svg>
+  );
+}
+function ClockIcon() {
+  return (
+    <svg viewBox="0 0 24 24" {...ICON} strokeWidth={2.1}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5M12 7v5l3 2" />
+    </svg>
+  );
 }
 
 /** Render with `key={spec.id}` so each spec starts with fresh selection and copy state. */
-export function Viewer({ spec }: Props) {
+export function Viewer({ spec, onHistoryLayout }: Props) {
   const now = useNow();
   const [versions, setVersions] = useState<VersionInfo[] | null>(null);
   const [texts, setTexts] = useState<Record<string, string>>({});
@@ -35,9 +100,32 @@ export function Viewer({ spec }: Props) {
   const [highlight, setHighlight] = useState(true);
   const [copied, setCopied] = useState(false);
   const [lastPushAt, setLastPushAt] = useState<string | null>(null);
+  // null until the saved panel state has been read, so a hidden panel never flashes.
+  const [panel, setPanel] = useState<{ open: boolean; width: number } | null>(
+    null,
+  );
+  const [histMin, setHistMin] = useState(FALLBACK_MIN);
+  const viewerEl = useRef<HTMLDivElement>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+
+  useEffect(() => {
+    let alive = true;
+    const fallback = { open: true, width: HISTORY_DEFAULT_WIDTH };
+    Promise.resolve()
+      .then(() => window.specVault.getHistoryPanel())
+      .then(
+        (p) => p ?? fallback,
+        () => fallback,
+      )
+      .then((p) => {
+        if (alive) setPanel(p);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // (Re)load the version list whenever the stored content changes.
   useEffect(() => {
@@ -132,6 +220,43 @@ export function Viewer({ spec }: Props) {
     setHighlight(true);
   };
 
+  const crumbs = [
+    spec.tool,
+    TYPE_LABELS[spec.type],
+    ...(spec.scope === 'project' ? [baseName(spec.rootPath)] : []),
+  ];
+  const showGithub =
+    !!spec.githubUrl && !locked && !spec.deleted && spec.syncStatus !== 'none';
+
+  const panelOpen = panel?.open ?? true;
+  const toggleHistory = () => {
+    const open = !panelOpen;
+    setPanel((p) => ({ width: HISTORY_DEFAULT_WIDTH, ...p, open }));
+    if (!open) backToCurrent();
+    window.specVault.setHistoryPanel({ open }).catch(() => undefined);
+  };
+  const showPanel = panel !== null && panel.open && !!versions?.length;
+  const maxHistory = () => {
+    const room = (viewerEl.current?.clientWidth ?? 0) - MIN_TEXT_WIDTH;
+    return room > 0 ? room : HISTORY_MAX_WIDTH;
+  };
+  const changeWidth = useCallback(
+    (width: number) => setPanel((p) => p && { ...p, width }),
+    [],
+  );
+  const commitWidth = useCallback(
+    (width: number) =>
+      void window.specVault.setHistoryPanel({ width }).catch(() => undefined),
+    [],
+  );
+  useEffect(() => {
+    onHistoryLayout?.({ shown: showPanel, min: showPanel ? histMin : 0 });
+  }, [onHistoryLayout, showPanel, histMin]);
+  useEffect(
+    () => () => onHistoryLayout?.({ shown: false, min: 0 }),
+    [onHistoryLayout],
+  );
+
   const shownVersion = versions?.find((v) => v.oid === shownOid);
   const lines =
     viewingOlder &&
@@ -142,10 +267,56 @@ export function Viewer({ spec }: Props) {
       : null;
 
   return (
-    <div className="viewer">
+    <div className="viewer" ref={viewerEl}>
       {confirmLock.dialog}
       <div className="page-wrap">
         <article className="page">
+          <div className="vbar">
+            <div className="crumbs">
+              {crumbs.map((c, i) => (
+                <span key={i}>
+                  {i > 0 && <span className="sep">{'\u203A'}</span>}
+                  {c}
+                </span>
+              ))}
+              {spec.deleted && <span className="tag del">Deleted</span>}
+            </div>
+            <div className="ibtns">
+              <button
+                type="button"
+                className="ib"
+                title={copied ? 'Copied' : 'Copy this version'}
+                aria-label={copied ? 'Copied' : 'Copy this version'}
+                onClick={copy}
+                disabled={shownText === undefined}
+              >
+                {copied ? <CheckIcon /> : <CopyIcon />}
+              </button>
+              {showGithub && (
+                <button
+                  type="button"
+                  className="ib"
+                  title="Open on GitHub"
+                  aria-label="Open on GitHub"
+                  onClick={openOnGitHub}
+                >
+                  <GithubIcon />
+                </button>
+              )}
+              <button
+                type="button"
+                className="ib"
+                aria-pressed={panelOpen}
+                aria-label="Version history"
+                title={
+                  panelOpen ? 'Hide version history' : 'Show version history'
+                }
+                onClick={toggleHistory}
+              >
+                <ClockIcon />
+              </button>
+            </div>
+          </div>
           {viewingOlder && shownVersion && (
             <div className="banner" role="status">
               <span>
@@ -167,59 +338,35 @@ export function Viewer({ spec }: Props) {
               </button>
             </div>
           )}
-          <div className="titlerow">
-            <h1 className="ttl">{spec.name}</h1>
-            <button
-              type="button"
-              className="btn copy"
-              onClick={copy}
-              disabled={shownText === undefined}
-            >
-              {copied ? 'Copied' : 'Copy'}
-            </button>
-          </div>
-          <p className="meta">
-            {TYPE_LABELS[spec.type]} · {spec.tool} · Updated{' '}
-            {relativeTime(spec.updatedAt, now)}
-          </p>
+          <h1 className="ttl vtitle">{spec.name}</h1>
           {spec.syncStatus === 'ok' && (
             <div className="sync-row">
               <span className="chip">On GitHub · up to date</span>
-              {spec.githubUrl && !locked && (
-                <button type="button" className="btn" onClick={openOnGitHub}>
-                  Open on GitHub
-                </button>
-              )}
             </div>
           )}
-          {spec.syncStatus !== 'ok' &&
-            spec.githubUrl &&
-            !locked &&
-            spec.syncStatus !== 'none' && (
-              <div className="sync-row">
-                <button type="button" className="btn" onClick={openOnGitHub}>
-                  Open on GitHub
-                </button>
-              </div>
-            )}
-          <div className="lock-row">
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={locked}
-                onChange={(e) =>
-                  confirmLock.request(spec, e.currentTarget.checked)
-                }
-              />
-              Always local
-            </label>
-            <p className="hint">
-              {locked
-                ? "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history."
-                : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
-            </p>
-          </div>
-          {spec.sourceRemoved && <p className="note">{REMOVED_NOTE}</p>}
+          {spec.deleted ? (
+            <p className="note">{GONE_NOTE[spec.deleted]}</p>
+          ) : (
+            <div className="lock-row">
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={locked}
+                  onChange={(e) =>
+                    confirmLock.request(spec, e.currentTarget.checked)
+                  }
+                />
+                Always local
+              </label>
+              <p className="hint">
+                {locked
+                  ? spec.onGithub
+                    ? 'New edits stay on this Mac. GitHub keeps the last backed-up copy.'
+                    : 'New edits stay on this Mac.'
+                  : 'Keep this spec on this Mac only. It will never be pushed to GitHub.'}
+              </p>
+            </div>
+          )}
           {versions !== null && versions.length === 0 ? (
             <p className="muted">No saved versions yet.</p>
           ) : lines ? (
@@ -262,12 +409,18 @@ export function Viewer({ spec }: Props) {
           )}
         </article>
       </div>
-      {versions && versions.length > 0 && (
+      {showPanel && panel && versions && (
         <HistoryPanel
           versions={versions}
           shownOid={shownOid}
           now={now}
           pushedUntil={spec.syncStatus === 'none' || locked ? null : lastPushAt}
+          width={panel.width}
+          min={histMin}
+          onMinChange={setHistMin}
+          getMax={maxHistory}
+          onWidthChange={changeWidth}
+          onWidthCommit={commitWidth}
           onSelect={(oid) => {
             if (oid === currentOid) backToCurrent();
             else setSelected(oid);

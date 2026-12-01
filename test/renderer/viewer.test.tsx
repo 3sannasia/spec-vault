@@ -17,7 +17,10 @@ import type {
 
 const CURRENT = 'line one\nline two changed\nline three';
 const OLDER = 'line one\nline two\nline three';
-const REMOVED = 'The original file was removed. Its history is kept here.';
+const GONE =
+  'The original file was deleted. Every saved version is still here. Use Copy to get it back.';
+const LOCKED_PUSHED =
+  'New edits stay on this Mac. GitHub keeps the last backed-up copy.';
 
 function spec(over: Partial<SpecSummary> = {}): SpecSummary {
   return {
@@ -48,8 +51,10 @@ function spec(over: Partial<SpecSummary> = {}): SpecSummary {
 let versions: VersionInfo[];
 let texts: Record<string, string>;
 let api: SpecVaultApi;
+let panel: { open: boolean; width: number };
 
 beforeEach(() => {
+  panel = { open: true, width: 200 };
   versions = [
     {
       oid: 'c2',
@@ -75,6 +80,8 @@ beforeEach(() => {
       lastPushAt: null,
     })),
     onGithubState: vi.fn(() => () => {}),
+    getHistoryPanel: vi.fn(async () => panel),
+    setHistoryPanel: vi.fn(async () => undefined),
   } as unknown as SpecVaultApi;
   window.specVault = api;
 });
@@ -85,8 +92,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function mount(s: SpecSummary = spec(), onOpened?: () => void) {
-  const r = render(<Viewer spec={s} {...({ onOpened } as object)} />);
+async function mount(s: SpecSummary = spec()) {
+  const r = render(<Viewer spec={s} />);
   await screen.findByText(/line two changed/);
   return r;
 }
@@ -94,48 +101,43 @@ async function mount(s: SpecSummary = spec(), onOpened?: () => void) {
 const content = () => document.querySelector('.content')?.textContent;
 
 describe('Viewer', () => {
-  it('marks the spec opened on mount and reports it', async () => {
-    const onOpened = vi.fn();
-    await mount(spec(), onOpened);
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledWith('abc123');
-    await waitFor(() => expect(onOpened).toHaveBeenCalled());
-  });
-
-  it('shows title, meta line, and current content as plain text', async () => {
+  it('shows the title on its own line and the current content as plain text', async () => {
     await mount();
     expect(screen.getByRole('heading', { name: 'Reviewer' })).toBeTruthy();
-    expect(
-      screen.getByText('Subagents · Claude Code · Updated 5 minutes ago'),
-    ).toBeTruthy();
+    expect(screen.queryByText(/Updated 5 minutes ago/)).toBeNull();
     expect(content()).toBe(CURRENT);
   });
 
   it('copies the current content', async () => {
     await mount();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy this version' }),
+      );
     });
     expect(api.copyText).toHaveBeenCalledWith(CURRENT);
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 
-  it('reverts the Copied label after 1.5 s', async () => {
+  it('reverts the Copied label after 1.2 s', async () => {
     await mount();
     vi.useFakeTimers();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy this version' }),
+      );
     });
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
     await act(async () => {
-      vi.advanceTimersByTime(1499);
+      vi.advanceTimersByTime(1199);
     });
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
     await act(async () => {
       vi.advanceTimersByTime(1);
     });
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Copy this version' }),
+    ).toBeTruthy();
   });
 
   it('selects an older version with changes highlighted, copies it, turns highlight off and goes back', async () => {
@@ -162,7 +164,9 @@ describe('Viewer', () => {
 
     // Copy copies the shown version, without highlight marks.
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy this version' }),
+      );
     });
     expect(api.copyText).toHaveBeenLastCalledWith(OLDER);
 
@@ -175,12 +179,46 @@ describe('Viewer', () => {
     expect(screen.queryByText(/^Viewing an earlier version/)).toBeNull();
   });
 
-  it('shows the source-removed note only when the source is removed', async () => {
+  it('[DEL-01] viewer says the file was deleted and has no Always local and no Open on GitHub', async () => {
+    const url = 'https://github.com/me/r/blob/main/x.md';
     const { unmount } = await mount();
-    expect(screen.queryByText(REMOVED)).toBeNull();
+    expect(screen.queryByText(GONE)).toBeNull();
     unmount();
-    await mount(spec({ sourceRemoved: true }));
-    expect(screen.getByText(REMOVED)).toBeTruthy();
+    await mount(
+      spec({
+        sourceRemoved: true,
+        deleted: 'file',
+        syncStatus: 'ok',
+        githubUrl: url,
+      }),
+    );
+    expect(screen.getByText(GONE)).toBeTruthy();
+    expect(screen.getByText('Deleted')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Always local' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open on GitHub' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Copy this version' }),
+    ).toBeTruthy();
+  });
+
+  it('[DEL-01] a removed project folder says so', async () => {
+    await mount(spec({ sourceRemoved: true, deleted: 'project' }));
+    expect(
+      screen.getByText(
+        'You removed this project folder. Every saved version is still here. Use Copy to get it back.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('[LOCK-14] viewer says what a lock keeps next to Always local', async () => {
+    const { unmount } = await mount(
+      spec({ syncStatus: 'local', onGithub: true }),
+    );
+    expect(screen.getByText(LOCKED_PUSHED)).toBeTruthy();
+    unmount();
+    await mount(spec({ syncStatus: 'local', onGithub: false }));
+    expect(screen.getByText('New edits stay on this Mac.')).toBeTruthy();
+    expect(screen.queryByText(LOCKED_PUSHED)).toBeNull();
   });
 
   it('has no Restore control and no "Lives at" line', async () => {
@@ -192,67 +230,6 @@ describe('Viewer', () => {
     });
     expect(screen.queryByText(/Restore/)).toBeNull();
     expect(screen.queryByText(/Lives at/)).toBeNull();
-  });
-
-  it('marks a new version opened while the window is focused', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-    const { rerender } = await mount();
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledTimes(1);
-    versions = [
-      {
-        oid: 'c3',
-        label: 'Updated in Claude Code',
-        at: new Date().toISOString(),
-      },
-      ...versions,
-    ];
-    texts.c3 = 'brand new';
-    rerender(
-      <Viewer
-        spec={spec({ contentHash: 'h2', updatedAt: new Date().toISOString() })}
-      />,
-    );
-    await screen.findByText('brand new');
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledTimes(2);
-  });
-
-  it('waits for focus before marking a new version opened', async () => {
-    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    const { rerender } = await mount();
-    versions = [
-      {
-        oid: 'c3',
-        label: 'Updated in Claude Code',
-        at: new Date().toISOString(),
-      },
-      ...versions,
-    ];
-    texts.c3 = 'brand new';
-    rerender(
-      <Viewer
-        spec={spec({ contentHash: 'h2', updatedAt: new Date().toISOString() })}
-      />,
-    );
-    await screen.findByText('brand new');
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledTimes(2);
-    await act(async () => {
-      window.dispatchEvent(new Event('focus'));
-    });
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledTimes(2);
   });
 
   it('[VIEW-01][VIEW-02] shows Open on GitHub only when pushed and not locked', async () => {
@@ -303,11 +280,7 @@ describe('Viewer', () => {
         }) as HTMLInputElement
       ).checked,
     ).toBe(true);
-    expect(
-      screen.getByText(
-        "New edits aren't pushed to GitHub. Versions pushed earlier stay in the repo's history.", // [LOCK-11]
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('New edits stay on this Mac.')).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Always local' }));
     });
@@ -413,5 +386,141 @@ describe('Viewer', () => {
     unmount();
     await mount(spec({ syncStatus: 'local' }));
     expect(screen.queryByLabelText('Pushed to GitHub')).toBeNull();
+  });
+
+  it('[VIEW-05] toolbar has crumbs and icon buttons above the title and Copy shows Copied', async () => {
+    await mount(
+      spec({
+        syncStatus: 'ok',
+        githubUrl: 'https://github.com/me/r/blob/main/x.md',
+      }),
+    );
+    const bar = document.querySelector('.vbar') as HTMLElement;
+    const title = screen.getByRole('heading', { name: 'Reviewer' });
+    expect(
+      bar.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(bar.contains(title)).toBe(false);
+    expect(bar.querySelector('.crumbs')?.textContent).toBe(
+      'Claude Code\u203ASubagents',
+    );
+    const names = [...bar.querySelectorAll('button')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
+    expect(names).toEqual([
+      'Copy this version',
+      'Open on GitHub',
+      'Version history',
+    ]);
+    expect(title.querySelector('button')).toBeNull();
+    expect(title.closest('.titlerow')).toBeNull();
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Copy this version' }),
+      );
+    });
+    expect(api.copyText).toHaveBeenCalledWith(CURRENT);
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
+    await act(async () => {
+      vi.advanceTimersByTime(1200);
+    });
+    expect(
+      screen.getByRole('button', { name: 'Copy this version' }),
+    ).toBeTruthy();
+  });
+
+  it('[VIEW-05] a project spec shows its project in the crumbs', async () => {
+    await mount(spec({ scope: 'project', rootPath: '/work/my-app' }));
+    expect(document.querySelector('.crumbs')?.textContent).toBe(
+      'Claude Code\u203ASubagents\u203Amy-app',
+    );
+  });
+
+  it('[VIEW-06] the clock hides and shows the panel and the choice is remembered', async () => {
+    await mount();
+    const clock = screen.getByRole('button', { name: 'Version history' });
+    expect(clock.getAttribute('aria-pressed')).toBe('true');
+    expect(clock.getAttribute('title')).toBe('Hide version history');
+    expect(document.querySelector('aside.hist')).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(clock);
+    });
+    expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ open: false });
+    expect(clock.getAttribute('aria-pressed')).toBe('false');
+    expect(clock.getAttribute('title')).toBe('Show version history');
+    expect(document.querySelector('aside.hist')).toBeNull();
+    await act(async () => {
+      fireEvent.click(clock);
+    });
+    expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ open: true });
+    expect(document.querySelector('aside.hist')).not.toBeNull();
+  });
+
+  it('[VIEW-06] starts hidden when it was left hidden', async () => {
+    panel = { open: false, width: 200 };
+    render(<Viewer spec={spec()} />);
+    await screen.findByText(/line two changed/);
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: 'Version history' })
+          .getAttribute('aria-pressed'),
+      ).toBe('false'),
+    );
+    expect(document.querySelector('aside.hist')).toBeNull();
+  });
+
+  it('[VIEW-07] hiding while an older version is open shows the current version', async () => {
+    await mount();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: /Added from Claude Code/ }),
+      );
+    });
+    expect(screen.getByText(/^Viewing an earlier version from /)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Version history' }));
+    });
+    expect(screen.queryByText(/^Viewing an earlier version/)).toBeNull();
+    expect(content()).toBe(CURRENT);
+  });
+
+  it('[VIEW-08] the panel is always a column beside the text, never over it', async () => {
+    await mount();
+    const viewer = document.querySelector('.viewer') as HTMLElement;
+    const aside = document.querySelector('aside.hist') as HTMLElement;
+    expect(aside.parentElement).toBe(viewer);
+    expect(viewer.querySelector('.page-wrap')?.parentElement).toBe(viewer);
+    expect(aside.style.flexBasis).toBe('200px');
+  });
+
+  it('[VIEW-10] the left edge resizes with the arrows, resets on double-click and saves', async () => {
+    await mount();
+    const sep = screen.getByRole('separator', {
+      name: 'Resize version history',
+    });
+    expect(sep.getAttribute('aria-valuenow')).toBe('200');
+    expect(sep.getAttribute('aria-valuemax')).toBe('420');
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ width: 216 });
+    expect(sep.getAttribute('aria-valuenow')).toBe('216');
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ width: 184 });
+    fireEvent.doubleClick(sep);
+    expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ width: 200 });
+    expect(sep.getAttribute('aria-valuenow')).toBe('200');
+  });
+
+  it('[VIEW-10] opens at the saved width and stops at 420', async () => {
+    panel = { open: true, width: 410 };
+    render(<Viewer spec={spec()} />);
+    const sep = await screen.findByRole('separator', {
+      name: 'Resize version history',
+    });
+    await waitFor(() => expect(sep.getAttribute('aria-valuenow')).toBe('410'));
+    fireEvent.keyDown(sep, { key: 'ArrowLeft' });
+    expect(api.setHistoryPanel).toHaveBeenLastCalledWith({ width: 420 });
   });
 });

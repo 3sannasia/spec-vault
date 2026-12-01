@@ -1,10 +1,12 @@
-import { useCallback } from 'react';
-import type { SpecSummary } from '../../shared/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MatchLine, SearchHit, SpecSummary } from '../../shared/types';
 import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
 import { TYPE_LABELS } from '../lib/typeLabels';
 import { useLockConfirm } from './LockConfirm';
 import { StatusSwitch } from './StatusSwitch';
+
+const SEARCH_DEBOUNCE_MS = 100;
 
 interface Props {
   /** The text typed in the sidebar's search box. */
@@ -13,12 +15,16 @@ interface Props {
   onOpen: (id: string) => void;
 }
 
-/** True when the spec's name, tool or type label contains the query, ignoring case. */
-function matches(spec: SpecSummary, query: string): boolean {
-  const q = query.toLowerCase();
-  const fields = [spec.name, spec.tool, TYPE_LABELS[spec.type]];
-  if (spec.syncStatus === 'local') fields.push('local', 'local only');
-  return fields.some((field) => field.toLowerCase().includes(q));
+function HitLine({ line }: { line: MatchLine }) {
+  return (
+    <span className="row-hit">
+      {line.file && <span className="hit-file">{line.file} </span>}
+      <span className="hit-no">{line.number}</span>{' '}
+      {line.text.slice(0, line.start)}
+      <mark>{line.text.slice(line.start, line.end)}</mark>
+      {line.text.slice(line.end)}
+    </span>
+  );
 }
 
 export function Home({ query, specs, onOpen }: Props) {
@@ -28,7 +34,29 @@ export function Home({ query, specs, onOpen }: Props) {
     (s: SpecSummary) => confirmLock.request(s),
     [confirmLock.request],
   );
-  if (specs.length === 0) {
+  const trimmed = query.trim();
+  // Main-process search, debounced. Only the newest answer is applied.
+  const [found, setFound] = useState<{ q: string; hits: SearchHit[] } | null>(
+    null,
+  );
+  const seq = useRef(0);
+  useEffect(() => {
+    if (!trimmed) return;
+    const mine = ++seq.current;
+    const timer = setTimeout(() => {
+      window.specVault.searchSpecs(trimmed).then(
+        (hits) => {
+          if (mine === seq.current) setFound({ q: trimmed, hits });
+        },
+        () => {
+          if (mine === seq.current) setFound({ q: trimmed, hits: [] });
+        },
+      );
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [trimmed]);
+
+  if (specs.length === 0 && !trimmed) {
     return (
       <p className="empty">
         No specs found yet. Spec Vault looks in ~/.claude, ~/.cursor, ~/.codex
@@ -36,19 +64,32 @@ export function Home({ query, specs, onOpen }: Props) {
       </p>
     );
   }
-  const trimmed = query.trim();
-  const shown = trimmed ? specs.filter((s) => matches(s, trimmed)) : specs;
-  const sorted = [...shown].sort(
-    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-  );
+  const byId = new Map(specs.map((s) => [s.id, s]));
+  const rowsToShow: { spec: SpecSummary; line: MatchLine | null }[] | null =
+    trimmed
+      ? found
+        ? found.hits.flatMap((h) => {
+            const spec = byId.get(h.id);
+            return spec ? [{ spec, line: h.line }] : [];
+          })
+        : null
+      : [...specs]
+          .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+          .map((spec) => ({ spec, line: null }));
+  const searched = found !== null && found.q === trimmed;
   return (
     <>
       {confirmLock.dialog}
-      {sorted.length === 0 ? (
-        <p className="empty">No specs match "{trimmed}".</p>
+      <h2 className="page-head">
+        {trimmed ? `Results for “${trimmed}”` : 'Recent'}
+      </h2>
+      {rowsToShow && rowsToShow.length === 0 ? (
+        searched || !trimmed ? (
+          <p className="empty">No specs match “{trimmed}”.</p>
+        ) : null
       ) : (
         <ul className="rows" aria-label="All specs">
-          {sorted.map((s) => (
+          {(rowsToShow ?? []).map(({ spec: s, line }) => (
             <li key={s.id} className="row-item">
               <button
                 type="button"
@@ -58,11 +99,9 @@ export function Home({ query, specs, onOpen }: Props) {
                 <span className="row-main">
                   <span className="row-title">
                     <span className="row-name">{s.name}</span>
-                    {s.sourceRemoved && (
-                      <span className="tag">source removed</span>
-                    )}
+                    {s.deleted && <span className="tag">Deleted</span>}
                     {s.syncStatus === 'local' && (
-                      <span className="tag">Local only</span>
+                      <span className="tag">Locked</span>
                     )}
                     {s.alsoUsedBy.map((t) => (
                       <span key={t} className="tag">
@@ -73,12 +112,15 @@ export function Home({ query, specs, onOpen }: Props) {
                   <span className="row-meta">
                     {TYPE_LABELS[s.type]} · {s.tool}
                   </span>
+                  {line && <HitLine line={line} />}
                 </span>
                 <span className="row-time">
                   {relativeTime(s.updatedAt, now)}
                 </span>
               </button>
-              <StatusSwitch spec={s} onToggle={toggleLock} size="lg" />
+              {!s.deleted && (
+                <StatusSwitch spec={s} onToggle={toggleLock} size="lg" />
+              )}
             </li>
           ))}
         </ul>

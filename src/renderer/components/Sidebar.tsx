@@ -64,6 +64,7 @@ interface Props {
   width: number;
   onWidthChange: (px: number) => void;
   onWidthCommit: (px: number) => void;
+  getMaxWidth?: () => number;
 }
 
 function TrashIcon({ size = 14 }: { size?: number }) {
@@ -101,6 +102,7 @@ export function Sidebar({
   width,
   onWidthChange,
   onWidthCommit,
+  getMaxWidth,
 }: Props) {
   const selectedId = route.page === 'spec' ? route.id : null;
   // Which view the scroll area shows lasts for the session only.
@@ -430,6 +432,7 @@ export function Sidebar({
       <SidebarResizer
         width={width}
         onChange={onWidthChange}
+        getMax={getMaxWidth}
         onCommit={onWidthCommit}
       />
     </div>

@@ -514,6 +514,24 @@ describe('SidebarResizer', () => {
     expect(onCommit).toHaveBeenCalledTimes(2);
   });
 
+  it('[VIEW-08] the sidebar stops where the text column would go under 320 px', () => {
+    const onChange = vi.fn();
+    render(
+      <SidebarResizer
+        width={300}
+        onChange={onChange}
+        getMax={() => 310}
+        onCommit={() => {}}
+      />,
+    );
+    const sep = screen.getByRole('separator');
+    fireEvent(sep, ptr('pointerdown', 100));
+    fireEvent(sep, ptr('pointermove', 400));
+    expect(onChange).toHaveBeenLastCalledWith(310);
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith(310);
+  });
+
   it('[SB-06] arrow keys stop at the limits', () => {
     const { sep, onChange } = setup(205);
     fireEvent.keyDown(sep, { key: 'ArrowLeft' });

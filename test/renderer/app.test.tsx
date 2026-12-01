@@ -78,6 +78,10 @@ beforeEach(() => {
     getClosedFolders: vi.fn(async () => []),
     setFolderOpen: vi.fn(async () => undefined),
     getSidebarWidth: vi.fn(async () => 260),
+    getHistoryPanel: vi.fn(async () => ({ open: true, width: 200 })),
+    setHistoryPanel: vi.fn(async () => undefined),
+    setMinWindowWidth: vi.fn(async () => undefined),
+    searchSpecs: vi.fn(async () => []),
     setSidebarWidth: vi.fn(async () => undefined),
     onSpecsChanged: vi.fn((cb: () => void) => {
       specsChanged = cb;
@@ -245,32 +249,47 @@ describe('App', () => {
     expect(unsubs[1]).toHaveBeenCalled();
   });
 
-  it('opens the viewer, re-fetches the list after markOpened, and falls back home when the spec goes away', async () => {
+  it('opens the viewer, re-fetches the list on specs-changed, and falls back home when the spec goes away', async () => {
     await boot();
     const homeRow = screen
       .getAllByText('Reviewer')
       .find((el) => el.closest('main'));
-    const before = (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls
-      .length;
     await act(async () => {
       fireEvent.click(homeRow!);
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(
-      (api as unknown as { markOpened: unknown }).markOpened,
-    ).toHaveBeenCalledWith('a');
-    expect(
-      (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length,
-    ).toBeGreaterThan(before);
     expect(screen.getByText('body text')).toBeTruthy();
 
+    const before = (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls
+      .length;
     list = [spec('b', 'Planner')];
     await act(async () => {
       specsChanged?.();
       await vi.advanceTimersByTimeAsync(0);
     });
+    expect(
+      (api.listSpecs as ReturnType<typeof vi.fn>).mock.calls.length,
+    ).toBeGreaterThan(before);
     expect(screen.queryByRole('heading', { name: 'Reviewer' })).toBeNull();
     expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
+  });
+
+  it('[VIEW-08] the window keeps room for the sidebar, 320 px of text and the history panel', async () => {
+    await boot();
+    const min = api.setMinWindowWidth as ReturnType<typeof vi.fn>;
+    expect(min).toHaveBeenLastCalledWith(260 + 320);
+    const homeRow = screen
+      .getAllByText('Reviewer')
+      .find((el) => el.closest('main'));
+    await act(async () => {
+      fireEvent.click(homeRow!);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const last = min.mock.calls.at(-1)![0] as number;
+    expect(last).toBeGreaterThan(260 + 320);
+    expect(last).toBeLessThanOrEqual(260 + 320 + 420);
+    fireEvent.click(screen.getByRole('button', { name: 'Version history' }));
+    expect(min).toHaveBeenLastCalledWith(260 + 320);
   });
 
   it('[SB-06] the sidebar opens at the saved width and saves a new width', async () => {
@@ -295,6 +314,10 @@ describe('App', () => {
     expect(document.querySelector('.viewer, .toolbar')).not.toBeNull();
     fireEvent.change(box, { target: { value: 'plan' } });
     expect((box as HTMLInputElement).value).toBe('plan');
+    api.searchSpecs = vi.fn(async () => [{ id: 'b', line: null }]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
     expect(screen.getByRole('list', { name: 'All specs' })).toBeTruthy();
     expect(document.querySelectorAll('.rows .row-name').length).toBe(1);
     fireEvent.keyDown(box, { key: 'Escape' });

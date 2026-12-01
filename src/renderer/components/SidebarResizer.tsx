@@ -5,17 +5,19 @@ export const MAX_WIDTH = 420;
 export const DEFAULT_WIDTH = 260;
 const STEP = 16;
 
-export const clampWidth = (w: number) =>
-  Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(w)));
+export const clampWidth = (w: number, max = MAX_WIDTH) =>
+  Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, max, Math.round(w)));
 
 interface Props {
   width: number;
   onChange: (px: number) => void;
+  /** The widest it may be now: the text column keeps at least 320 px. */
+  getMax?: () => number;
   /** Called once when a drag ends, and after each key press or reset. */
   onCommit: (px: number) => void;
 }
 
-export function SidebarResizer({ width, onChange, onCommit }: Props) {
+export function SidebarResizer({ width, onChange, getMax, onCommit }: Props) {
   const drag = useRef<{ x: number; w: number; last: number } | null>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -46,20 +48,22 @@ export function SidebarResizer({ width, onChange, onCommit }: Props) {
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d) return;
-        d.last = clampWidth(d.w + e.clientX - d.x);
+        d.last = clampWidth(d.w + e.clientX - d.x, getMax?.());
         onChange(d.last);
       }}
       onPointerUp={end}
       onPointerCancel={end}
       onDoubleClick={() => {
-        onChange(DEFAULT_WIDTH);
-        onCommit(DEFAULT_WIDTH);
+        const next = clampWidth(DEFAULT_WIDTH, getMax?.());
+        onChange(next);
+        onCommit(next);
       }}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
         const next = clampWidth(
           width + (e.key === 'ArrowRight' ? STEP : -STEP),
+          getMax?.(),
         );
         onChange(next);
         onCommit(next);
