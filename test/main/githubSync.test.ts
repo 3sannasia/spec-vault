@@ -1904,7 +1904,7 @@ describe('GithubSync one spec and delete', () => {
     );
   });
 
-  it("[LIB-02] a spec deleted with the x whose original comes back gets a suffixed path and the old file stays as it was", async () => {
+  it('[LIB-02] a spec deleted with the x whose original comes back gets a suffixed path and the old file stays as it was', async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.connect();
@@ -2011,7 +2011,10 @@ describe('GithubSync pushed versions', () => {
     const versions = await env.vault.listVersions(s.id);
     const out = await env.sync.markPushed(s.id, versions);
     return Promise.all(
-      out.map(async (v) => [await env.vault.readVersion(s.id, v.oid), v.pushed]),
+      out.map(async (v) => [
+        await env.vault.readVersion(s.id, v.oid),
+        v.pushed,
+      ]),
     );
   };
 

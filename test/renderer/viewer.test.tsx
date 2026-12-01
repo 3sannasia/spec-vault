@@ -388,7 +388,11 @@ describe('Viewer', () => {
     // A push lands: the list is read again and the newer version gets its check.
     versions = versions.map((v) => ({ ...v, pushed: true }));
     act(() =>
-      emit({ kind: 'idle', repo: 'me/r', lastPushAt: new Date().toISOString() }),
+      emit({
+        kind: 'idle',
+        repo: 'me/r',
+        lastPushAt: new Date().toISOString(),
+      }),
     );
     await waitFor(() =>
       expect(screen.getAllByLabelText('Pushed to GitHub')).toHaveLength(2),

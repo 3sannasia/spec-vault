@@ -299,7 +299,10 @@ export class GithubSync extends EventEmitter {
    * recorded while the spec was locked, or still waiting, never have either. All false while
    * GitHub isn't connected.
    */
-  async markPushed(id: string, versions: VersionInfo[]): Promise<VersionInfo[]> {
+  async markPushed(
+    id: string,
+    versions: VersionInfo[],
+  ): Promise<VersionInfo[]> {
     const out = versions.map((v) => ({ ...v, pushed: false }));
     const oid = this.connected()
       ? (this.settings.github?.lastPushedRemoteOid ?? null)
