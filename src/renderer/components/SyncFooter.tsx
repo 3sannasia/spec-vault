@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { GithubState } from '../../shared/types';
+import { isGithubConnected } from '../../shared/githubConnected';
 import { relativeTime } from '../lib/relativeTime';
 
 interface Props {
@@ -11,7 +12,7 @@ interface Props {
   onSettings?: () => void;
 }
 
-type Tone = 'ok' | 'wait' | 'error' | 'idle';
+type Tone = 'error' | 'idle';
 
 const SVG = {
   'aria-hidden': true,
@@ -24,26 +25,13 @@ const SVG = {
   strokeLinecap: 'round',
 } as const;
 
-function ToneIcon({ tone }: { tone: Tone }) {
-  if (tone === 'ok')
-    return (
-      <svg {...SVG} strokeLinejoin="round">
-        <path d="M5 12.5l4.5 4.5L19 7.5" />
-      </svg>
-    );
-  if (tone === 'wait')
-    return (
-      <svg {...SVG}>
-        <path d="M12 3a9 9 0 1 1-9 9" />
-      </svg>
-    );
-  if (tone === 'error')
-    return (
-      <svg {...SVG}>
-        <path d="M6 6l12 12M18 6L6 18" />
-      </svg>
-    );
-  return null;
+/** Only the green check after "Backed up to GitHub" has a mark; everything else is plain text. */
+function CheckIcon() {
+  return (
+    <svg {...SVG} strokeLinejoin="round">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
 }
 
 const seconds = (iso: string, now: number) =>
@@ -61,15 +49,6 @@ function liveMessage(
     `Retrying in ${seconds(retryAt, now)}s.`,
   );
 }
-
-const CONNECTED = new Set<GithubState['kind']>([
-  'uploading',
-  'idle',
-  'waiting',
-  'pushing',
-  'error',
-  'paused',
-]);
 
 export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   const ticking = state?.kind === 'error' && state.retryAt !== null;
@@ -90,7 +69,7 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
       <div className="sync-footer tone-ok centered">
         <span className="sync-line backed-up">
           <strong>Backed up to GitHub</strong>
-          <ToneIcon tone="ok" />
+          <CheckIcon />
         </span>
         {state.lastPushAt && (
           <span className="sync-sub">
@@ -121,7 +100,11 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
     return (
       <div className="sync-footer centered">
         <span className="sync-line">
-          <strong>Backing up…</strong>
+          <strong className="hang">
+            Backing up
+            <span className="dots" aria-hidden="true" />
+          </strong>
+          <span className="sr-only">…</span>
         </span>
         {onSettings && (
           <span className="footer-actions">
@@ -182,11 +165,8 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
   }
 
   return (
-    <div
-      className={`sync-footer tone-${tone}${state.kind === 'disconnected' ? ' centered' : ''}`}
-    >
+    <div className={`sync-footer tone-${tone} centered`}>
       <span className="sync-line">
-        <ToneIcon tone={tone} />
         <span>
           <strong>{title}</strong>
           {sub && (
@@ -197,10 +177,10 @@ export function SyncFooter({ state, onConnect, onDetails, onSettings }: Props) {
           )}
         </span>
       </span>
-      {(button || (onSettings && CONNECTED.has(state.kind))) && (
+      {(button || (onSettings && isGithubConnected(state.kind))) && (
         <span className="footer-actions">
           {button}
-          {onSettings && CONNECTED.has(state.kind) && (
+          {onSettings && isGithubConnected(state.kind) && (
             <button
               type="button"
               className="footer-link footer-settings"

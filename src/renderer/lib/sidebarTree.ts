@@ -131,7 +131,7 @@ const GROUPS: {
 }[] = [
   {
     key: 'locked',
-    label: 'Locked to this Mac',
+    label: 'Locked',
     test: (s) => s.syncStatus === 'local',
   },
   {
@@ -144,10 +144,12 @@ const GROUPS: {
 
 /** The Backup view: Locked, Needs backing up, Backed up (empty ones left out), each split into tool folders then Projects. */
 export function buildBackupGroups(specs: SpecSummary[]): BackupGroup[] {
-  const live = specs.filter((s) => !s.sourceRemoved);
+  // A deleted spec shows only in Needs backing up, and only while versions of it are waiting.
   const out: BackupGroup[] = [];
   for (const g of GROUPS) {
-    const members = live.filter(g.test);
+    const members = specs.filter(
+      (s) => (g.key === 'needs' || !s.sourceRemoved) && g.test(s),
+    );
     if (members.length === 0) continue;
     const tools: BackupToolNode[] = [];
     for (const tool of TOOL_ORDER) {

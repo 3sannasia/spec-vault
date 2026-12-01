@@ -102,7 +102,7 @@ describe('buildTree', () => {
 });
 
 describe('buildBackupGroups', () => {
-  it('[SB-16] orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
+  it('[ONE-04] orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
     const groups = buildBackupGroups([
       spec('ok1', { syncStatus: 'ok' }),
       spec('p', { syncStatus: 'pending' }),
@@ -110,6 +110,11 @@ describe('buildBackupGroups', () => {
       spec('l', { syncStatus: 'local' }),
       spec('n', { syncStatus: 'none' }),
       spec('gone', { syncStatus: 'ok', sourceRemoved: true }),
+    ]);
+    expect(groups.map((g) => g.label)).toEqual([
+      'Locked',
+      'Needs backing up',
+      'Backed up',
     ]);
     expect(groups.map((g) => g.key)).toEqual(['locked', 'needs', 'backed']);
     expect(groups[1].tools[0].specs.map((s) => s.id)).toEqual(['e', 'p']);
@@ -119,7 +124,23 @@ describe('buildBackupGroups', () => {
     expect(buildBackupGroups([])).toEqual([]);
   });
 
-  it('[SB-16] splits each group into tool folders in tool order, then Projects', () => {
+  it('[ONE-04] a deleted spec shows only in Needs backing up, and only while it waits', () => {
+    const del = (id: string, st: SpecSummary['syncStatus']) =>
+      spec(id, { sourceRemoved: true, deleted: 'file', syncStatus: st });
+    const groups = buildBackupGroups([
+      del('waits', 'pending'),
+      del('fails', 'error'),
+      del('done', 'ok'),
+      del('lk', 'local'),
+    ]);
+    expect(groups.map((g) => g.key)).toEqual(['needs']);
+    expect(groups[0].tools[0].specs.map((s) => s.id)).toEqual([
+      'fails',
+      'waits',
+    ]);
+  });
+
+  it('[ONE-04] splits each group into tool folders in tool order, then Projects', () => {
     const groups = buildBackupGroups([
       spec('proj', { syncStatus: 'ok', scope: 'project', rootPath: '/w/p' }),
       spec('dev', { syncStatus: 'ok', tool: 'Devin' }),

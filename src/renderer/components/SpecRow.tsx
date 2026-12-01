@@ -19,7 +19,7 @@ export function SpecRow({
   selected: boolean;
   onOpen: (id: string) => void;
   onToggleLock: (spec: SpecSummary) => void;
-  onBackUp?: () => void;
+  onBackUp?: (id: string) => void;
   /** Under Deleted: an x at the right edge (shown on hover and focus) replaces the status switch. */
   onDelete?: (spec: SpecSummary) => void;
   note?: string;
@@ -68,10 +68,10 @@ export function SpecRow({
         {onBackUp && (
           <button
             type="button"
-            className="spec-push" // One backup sends everything waiting (single-spec backup is v3); the name says so and tells rows apart.
-            aria-label={`Back up now: everything waiting, including ${spec.name}`}
-            title="Back up now"
-            onClick={onBackUp}
+            className="spec-push"
+            aria-label={`Back up ${spec.name} now`}
+            title="Back up this spec now"
+            onClick={() => onBackUp(spec.id)}
           >
             <UploadIcon size={14} strokeWidth={2.4} />
           </button>

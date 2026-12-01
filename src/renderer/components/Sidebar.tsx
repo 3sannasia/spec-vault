@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type RefObject } from 'react';
 import type { GithubState, SpecSummary, SyncStatus } from '../../shared/types';
 import type { Route } from '../App';
+import { isGithubConnected } from '../../shared/githubConnected';
 import { buildTree, type FolderNode } from '../lib/sidebarTree';
 import { TYPE_LABELS } from '../lib/typeLabels';
 import { BackupView } from './BackupView';
@@ -24,16 +25,6 @@ import { TOOL_BRANDS, ToolBadge } from './ToolBadge';
 export { TYPE_LABELS };
 
 const NEUTRAL = { color: '#7a776d', line: '#cfcabd', tint: '#ebe9e2' };
-
-/** Connected, or at least connecting is over: the Backup view has no "Connect GitHub" line. */
-const CONNECTED = new Set<GithubState['kind']>([
-  'uploading',
-  'idle',
-  'waiting',
-  'pushing',
-  'error',
-  'paused',
-]);
 
 /** The Backup tile's dot and the status words in its accessible name. */
 function backupStatus(kind: GithubState['kind'] | undefined): {
@@ -399,7 +390,7 @@ export function Sidebar({
             <BackupView
               specs={specs}
               // Until the GitHub state arrives, don't flash "Not backed up yet".
-              connected={github === null || CONNECTED.has(github.kind)}
+              connected={github === null || isGithubConnected(github.kind)}
               selectedId={selectedId}
               isClosed={(key) => backupClosed.has(key)}
               onToggle={toggleBackupGroup}
@@ -419,6 +410,7 @@ export function Sidebar({
             onSettings={onSettings}
           />
           <button type="button" className="add-folder" onClick={onAddFolder}>
+            <FolderIcon size={14} stroke="currentColor" />
             Add folder
           </button>
         </div>

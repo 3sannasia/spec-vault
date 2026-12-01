@@ -634,22 +634,74 @@ button:focus-visible {
   border: 0;
 }
 .sync-footer {
-  margin-top: 10px;
-  border-radius: 8px;
-  padding: 10px 12px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #ddd9cc;
   font-size: 12px;
   line-height: 1.4;
-  border: 1px solid #ddd9cc;
-  background: var(--paper);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .sync-footer.centered {
   align-items: center;
   text-align: center;
 }
 .sync-footer.centered .sync-line {
+  justify-content: center;
+}
+.sync-footer.centered .footer-actions {
+  justify-content: center;
+}
+/* Only the words are centered; the check mark hangs off their right edge. */
+.sync-line.backed-up,
+.hang {
+  position: relative;
+  display: inline-block;
+}
+.sync-line.backed-up svg {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-left: 6px;
+  transform: translateY(-50%);
+}
+.sync-line.backed-up strong {
+  color: var(--text);
+}
+/* "Backing up" adds its dots one at a time, just right of the words, so the words never move. */
+.dots {
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.dots::after {
+  content: '...';
+  animation: dots 1.6s steps(1, end) infinite;
+}
+@keyframes dots {
+  0% {
+    content: '';
+  }
+  25% {
+    content: '.';
+  }
+  50% {
+    content: '..';
+  }
+  75% {
+    content: '...';
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots::after {
+    animation: none;
+    content: '…';
+  }
+}
+.sync-line {
   justify-content: center;
 }
 .sync-footer.centered .footer-actions {
@@ -670,21 +722,6 @@ button:focus-visible {
 .sync-line.backed-up strong {
   color: var(--text);
 }
-.sync-footer.tone-ok {
-  border-color: #cfdcc0;
-  background: #eef4e6;
-  color: #3f6b2a;
-}
-.sync-footer.tone-wait {
-  border-color: #ecc9b8;
-  background: #fbeee7;
-  color: #b5562f;
-}
-.sync-footer.tone-error {
-  border-color: #e7b4a6;
-  background: #f8e3dc;
-  color: #a2321a;
-}
 .sync-line {
   display: flex;
   align-items: center;
@@ -697,10 +734,7 @@ button:focus-visible {
 .tone-ok .sync-line svg {
   color: #3f6b2a;
 }
-.tone-wait .sync-line svg {
-  color: #b5562f;
-}
-.tone-error .sync-line svg {
+.tone-error .sync-line {
   color: #a2321a;
 }
 .sync-line strong {
@@ -729,19 +763,21 @@ button:focus-visible {
   font-size: inherit;
 }
 .add-folder {
-  margin-top: 10px;
-  padding: 11px 16px;
-  min-height: 44px;
-  border: 0;
-  background: #b5562f;
-  color: #fff;
-  border-radius: 22px;
+  margin-top: 4px;
+  padding: 7px;
+  border: 1px dashed #b5562f;
+  border-radius: 8px;
+  background: none;
+  color: #5f5c54;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  font-size: 12px;
 }
 .add-folder:hover {
-  background: #9c4726;
+  background: var(--hover);
 }
 
 .main {

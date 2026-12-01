@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SyncFooter } from '../../src/renderer/components/SyncFooter';
@@ -95,36 +96,140 @@ describe('SyncFooter error messages', () => {
 });
 
 describe('SyncFooter layout', () => {
-  it('centers the disconnected, backed-up and backing-up states only', () => {
-    const { container, rerender } = renderFooter({
+  const css = readFileSync('src/renderer/styles.css', 'utf8');
+  const rule = (sel: string) =>
+    css.match(
+      new RegExp(`(?:^|\\n)${sel.replace(/[.]/g, '\\.')} \\{([^}]*)\\}`),
+    )?.[1] ?? '';
+
+  it('[SB-33] every state is centered text with no box', () => {
+    const states: GithubState[] = [
+      { kind: 'disconnected', deviceSignIn: false },
+      { kind: 'idle', repo: 'me/lib', lastPushAt: null },
+      { kind: 'pushing', repo: 'me/lib', lastPushAt: null },
+      error('x', null),
+      error('x', null, true),
+      {
+        kind: 'paused',
+        repo: 'me/lib',
+        reason: 'public',
+        message: 'm',
+        conflict: null,
+        lastPushAt: null,
+      },
+    ];
+    for (const st of states) {
+      const { container, unmount } = renderFooter(st);
+      expect(
+        container.querySelector('.sync-footer')!.classList.contains('centered'),
+      ).toBe(true);
+      unmount();
+    }
+    const box = rule('.sync-footer');
+    expect(box).toContain('border-top: 1px solid #ddd9cc');
+    expect(box).not.toMatch(/background|border-radius/);
+    expect(css).not.toMatch(/\.sync-footer\.tone-(ok|wait|error) \{/);
+  });
+
+  it('[SB-33] "Backed up to GitHub" is the normal text color with a green check', () => {
+    const { container } = renderFooter({
+      kind: 'idle',
+      repo: 'me/lib',
+      lastPushAt: null,
+    });
+    expect(container.querySelector('.sync-footer')!.className).not.toContain(
+      'tone-error',
+    );
+    expect(rule('.sync-line.backed-up strong')).toContain('var(--text)');
+    expect(rule('.tone-ok .sync-line svg')).toContain('#3f6b2a');
+    expect(container.querySelector('svg')).not.toBeNull();
+  });
+
+  it('[SB-33] failures are red text without a box, a mark or a colored fill, buttons below', () => {
+    const { container } = renderFooter(error('Boom.', null, true));
+    const footer = container.querySelector('.sync-footer')!;
+    expect(footer.classList.contains('tone-error')).toBe(true);
+    expect(footer.querySelector('svg')).toBeNull();
+    expect(rule('.tone-error .sync-line')).toContain('#a2321a');
+    const text = screen.getByText('Sign in to GitHub again');
+    const btn = screen.getByRole('button', { name: 'Sign in again' });
+    expect(
+      text.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('[SB-33] a pause is red text with See details under it', () => {
+    const { container } = renderFooter({
+      kind: 'paused',
+      repo: 'me/lib',
+      reason: 'public',
+      message: 'm',
+      conflict: null,
+      lastPushAt: null,
+    });
+    expect(
+      container.querySelector('.sync-footer')!.classList.contains('tone-error'),
+    ).toBe(true);
+    expect(screen.getByText('Sync paused')).toBeTruthy();
+    expect(screen.getByText('See details')).toBeTruthy();
+  });
+
+  it('[SB-33] "Not backed up yet" keeps the normal text color, with Connect GitHub', () => {
+    const { container } = renderFooter({
       kind: 'disconnected',
       deviceSignIn: false,
     });
-    expect(
-      container.querySelector('.sync-footer')!.classList.contains('centered'),
-    ).toBe(true);
-    rerender(
-      <SyncFooter
-        state={{ kind: 'idle', repo: 'me/lib', lastPushAt: null }}
-        onConnect={() => {}}
-      />,
+    expect(container.querySelector('.sync-footer')!.className).not.toMatch(
+      /tone-(error|wait|ok)/,
     );
-    expect(
-      container.querySelector('.sync-footer')!.classList.contains('centered'),
-    ).toBe(true);
-    rerender(
-      <SyncFooter
-        state={{ kind: 'pushing', repo: 'me/lib', lastPushAt: null }}
-        onConnect={() => {}}
-      />,
+    expect(screen.getByText('Not backed up yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Connect GitHub' })).toBeTruthy();
+  });
+
+  it('[SB-33] the footer has a thin line above and Add folder is a dashed outline button', () => {
+    const add = rule('.add-folder');
+    expect(add).toContain('1px dashed #b5562f');
+    expect(add).toContain('border-radius: 8px');
+    expect(add).toContain('background: none');
+    expect(add).toContain('font-size: 12px');
+  });
+});
+
+describe('SyncFooter backing up', () => {
+  const css = readFileSync('src/renderer/styles.css', 'utf8');
+
+  it('[ANIM-02] centers "Backing up" with the dots hanging after it, read as "Backing up…"', () => {
+    const { container } = renderFooter({
+      kind: 'pushing',
+      repo: 'me/lib',
+      lastPushAt: null,
+    });
+    const hang = container.querySelector('.sync-footer .hang')!;
+    const dots = hang.querySelector('.dots')!;
+    expect(dots.getAttribute('aria-hidden')).toBe('true');
+    expect(dots.textContent).toBe('');
+    expect(hang.firstChild!.textContent).toBe('Backing up');
+    expect(container.querySelector('.sync-footer')!.textContent).toBe(
+      'Backing up…',
     );
-    expect(
-      container.querySelector('.sync-footer')!.classList.contains('centered'),
-    ).toBe(true);
-    rerender(<SyncFooter state={error('x', null)} onConnect={() => {}} />);
-    expect(
-      container.querySelector('.sync-footer')!.classList.contains('centered'),
-    ).toBe(false);
+    expect(screen.getByText('…').className).toContain('sr-only');
+    expect(css).toMatch(/\.dots \{[^}]*position: absolute;[^}]*left: 100%/);
+  });
+
+  it('[ANIM-02] adds the dots one per 0.4 s and stays still with Reduce motion', () => {
+    expect(css).toMatch(
+      /\.dots::after \{[^}]*animation: dots 1\.6s steps\(1,\s*end\) infinite/,
+    );
+    const frames = css.match(/@keyframes dots \{([\s\S]*?)\n\}/)![1];
+    expect(frames).toMatch(/0%[^}]*content: ''/);
+    expect(frames).toMatch(/25%[^}]*content: '\.'/);
+    expect(frames).toMatch(/50%[^}]*content: '\.\.'/);
+    expect(frames).toMatch(/75%[^}]*content: '\.\.\.'/);
+    const reduced = css.match(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.dots::after \{([^}]*)\}/,
+    )![1];
+    expect(reduced).toContain('animation: none');
+    expect(reduced).toContain("content: '…'");
   });
 });
 
