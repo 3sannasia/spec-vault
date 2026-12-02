@@ -773,21 +773,23 @@ describe('choose folder files IPC', () => {
     ]);
   });
 
-  it("[PICK-14] an older folder macOS hasn't let us read gets no choice", async () => {
-    if (process.getuid?.() === 0) return;
-    const locked = await codeProject();
-    const settings = await Settings.load(
-      path.join(await makeTmpDir(), 'settings.json'),
-    );
-    await settings.addFolder(locked);
-    await chmod(locked, 0o000);
-    try {
-      await giveOlderFoldersAChoice(settings);
-    } finally {
-      await chmod(locked, 0o755);
-    }
-    expect(settings.folderChoices[locked]).toBeUndefined();
-  });
+  it.skipIf(process.getuid?.() === 0)(
+    "[PICK-14] an older folder macOS hasn't let us read gets no choice",
+    async () => {
+      const locked = await codeProject();
+      const settings = await Settings.load(
+        path.join(await makeTmpDir(), 'settings.json'),
+      );
+      await settings.addFolder(locked);
+      await chmod(locked, 0o000);
+      try {
+        await giveOlderFoldersAChoice(settings);
+      } finally {
+        await chmod(locked, 0o755);
+      }
+      expect(settings.folderChoices[locked]).toBeUndefined();
+    },
+  );
 
   it('a failed add leaves no orphan choice behind', async () => {
     const f = await plainFolder();
