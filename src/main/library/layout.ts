@@ -15,6 +15,7 @@ const SLUGS: Record<ToolName, string> = {
   Codex: 'codex',
   Cursor: 'cursor',
   Devin: 'devin',
+  Markdown: 'markdown',
 };
 
 export function toolSlug(tool: ToolName): string {

@@ -95,6 +95,7 @@ export class SyncEngine extends EventEmitter {
       unreachable: [...this.unreachable].sort(),
       addedFolders: this.roots.filter((r) => r.userAdded).map((r) => r.path),
       lastSavedAt: this.lastSavedAt,
+      newFiles: [],
     };
   }
 

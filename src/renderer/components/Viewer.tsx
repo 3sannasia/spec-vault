@@ -13,10 +13,12 @@ import { HISTORY_DEFAULT_WIDTH, HISTORY_MAX_WIDTH } from './HistoryResizer';
 import { useLockConfirm } from './LockConfirm';
 import { TYPE_LABELS } from '../lib/typeLabels';
 
-const GONE_NOTE: Record<'file' | 'project', string> = {
+const GONE_NOTE: Record<'file' | 'project' | 'unchosen', string> = {
   file: 'The original file was deleted. Every saved version is still here. Use Copy to get it back.',
   project:
     'You removed this project folder. Every saved version is still here. Use Copy to get it back.',
+  unchosen:
+    'You took this file out of Spec Vault. Every saved version is still here. Use Copy to get it back.',
 };
 const COPIED_MS = 1200;
 /** The text column never gets narrower than this. */

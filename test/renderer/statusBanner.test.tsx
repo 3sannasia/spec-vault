@@ -16,6 +16,7 @@ const status = (
   unreachable,
   addedFolders: [],
   lastSavedAt: null,
+  newFiles: [],
 });
 
 afterEach(cleanup);

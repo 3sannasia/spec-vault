@@ -84,6 +84,7 @@ const statusWith = (addedFolders: string[]): SyncStatus => ({
   unreachable: [],
   addedFolders,
   lastSavedAt: null,
+  newFiles: [],
 });
 
 let onQuery = vi.fn();

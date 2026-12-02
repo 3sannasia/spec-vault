@@ -67,6 +67,7 @@ window.specVault = {
     unreachable: [],
     addedFolders: [folder],
     lastSavedAt: null,
+    newFiles: [],
   }),
   getOpenAtLogin: async () => false,
   setOpenAtLogin: empty,

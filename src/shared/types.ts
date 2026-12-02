@@ -1,4 +1,9 @@
-export type ToolName = 'Claude Code' | 'Codex' | 'Cursor' | 'Devin';
+export type ToolName =
+  | 'Claude Code'
+  | 'Codex'
+  | 'Cursor'
+  | 'Devin'
+  | 'Markdown';
 export type SpecType = 'workflow' | 'instruction' | 'subagent' | 'hooks';
 export type SpecFormat = 'markdown' | 'toml' | 'json';
 
@@ -8,10 +13,17 @@ export interface SkippedFile {
   reason: 'binary' | 'too-large' | 'ignored-folder' | 'too-many-files';
 }
 
+/** Which Markdown files of an added folder the user chose; POSIX paths relative to the folder. */
+export interface FolderChoice {
+  included: string[];
+  skipped: string[];
+}
+
 export interface Root {
   path: string;
   scope: 'user' | 'project';
   userAdded: boolean;
+  choice?: FolderChoice;
 }
 
 export interface FoundSpec {
@@ -76,6 +88,8 @@ export interface SyncStatus {
   /** paths of the folders the user added, in order; only these can be removed */
   addedFolders: string[];
   lastSavedAt: string | null;
+  /** new Markdown files found in added folders, in the order the banner shows them */
+  newFiles: { folder: string; files: string[] }[];
 }
 
 // --- Renderer API (the only surface the renderer may use) -------------------------------
@@ -88,7 +102,7 @@ export interface SpecSummary extends StoredSpec {
   scope: 'user' | 'project';
   syncStatus: SpecSyncStatus;
   /** null when not deleted; 'project' when sourceRemoved and the spec's project folder isn't an added folder. */
-  deleted: 'file' | 'project' | null;
+  deleted: 'file' | 'project' | 'unchosen' | null;
   /** A copy of it is in the last pushed library. */
   onGithub: boolean;
   /** The spec's file on GitHub once pushed; null when not connected, locked or not yet pushed. */
@@ -168,6 +182,13 @@ export type GithubState =
 export type AddFolderResult =
   | { added: true; path: string; found: number }
   | { added: false }
+  | {
+      added: false;
+      choose: true;
+      path: string;
+      files: string[];
+      truncated: boolean;
+    }
   | { added: false; path: string; error: string };
 
 export type UpdateInfo =

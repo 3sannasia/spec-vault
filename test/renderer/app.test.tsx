@@ -62,6 +62,7 @@ beforeEach(() => {
           unreachable: [],
           addedFolders: [],
           lastSavedAt: null,
+          newFiles: [],
         }) as SyncStatus,
     ),
     addFolder: vi.fn(async () => ({ added: false }) as const),
@@ -157,6 +158,7 @@ describe('App', () => {
         unreachable: [],
         addedFolders: [],
         lastSavedAt: null,
+        newFiles: [],
       });
     });
     const banner = screen.getByRole('alert');
@@ -185,6 +187,7 @@ describe('App', () => {
         unreachable: [],
         addedFolders: [root],
         lastSavedAt: null,
+        newFiles: [],
       });
     });
     await act(async () => {
@@ -224,6 +227,7 @@ describe('App', () => {
         unreachable: ['/Users/me/Gone Project'],
         addedFolders: [],
         lastSavedAt: null,
+        newFiles: [],
       });
     });
     const banner = screen.getByRole('alert');

@@ -313,6 +313,7 @@ export function registerIpc(deps: IpcDeps): void {
       unreachable: [],
       addedFolders: [],
       lastSavedAt: null,
+      newFiles: [],
     };
   });
 

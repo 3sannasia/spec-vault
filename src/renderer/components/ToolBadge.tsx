@@ -35,6 +35,13 @@ export const TOOL_BRANDS: Record<
     line: '#aec4ef',
     tint: '#e2eafa',
   },
+  Markdown: {
+    slug: 'markdown',
+    mark: 'MD',
+    color: '#8a867b',
+    line: '#cfcbbf',
+    tint: '#ebe9e2',
+  },
 };
 
 const logos = import.meta.glob('../assets/logos/*.svg', {

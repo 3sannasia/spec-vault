@@ -76,6 +76,7 @@ beforeEach(() => {
           unreachable: [],
           addedFolders: [],
           lastSavedAt: null,
+          newFiles: [],
         }) as SyncStatus,
     ),
     getGithubState: vi.fn(async () => ({
