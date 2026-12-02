@@ -1,6 +1,6 @@
 # Choose folder files mockup
 
-The UI mockup for choosing which Markdown files an added folder brings in. The design is described in [the folder files spec](../../superpowers/specs/2026-12-01-spec-vault-folder-files-design.md). It is drawn on top of the v4 mockup, so everything else on screen is v4 as approved.
+The agreed UI mockup, approved by the owner on 2026-12-01, for choosing which Markdown files an added folder brings in. The design is described in [the folder files spec](../../superpowers/specs/2026-12-01-spec-vault-folder-files-design.md). It is drawn on top of the v4 mockup, so everything else on screen is v4 as approved.
 
 ## Rules for anyone building from this file
 

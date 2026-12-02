@@ -1,6 +1,6 @@
 # Spec Vault: choose which files an added folder brings in
 
-Status: draft, waiting for the owner's review. Date: 2026-12-01. Builds on the v1 to v4 designs: what they established still holds unless this document changes it.
+Status: approved by the owner, 2026-12-01, with the mockup in docs/design/folder-files/. Date: 2026-12-01. Builds on the v1 to v4 designs: what they established still holds unless this document changes it.
 
 ## Intent and why
 
