@@ -1,4 +1,4 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import {
   app,
@@ -10,9 +10,13 @@ import {
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
+import { automaticNote, isMarkdownName } from '../shared/folderFiles';
 import { isGithubConnected } from '../shared/githubConnected';
 import type {
   AddFolderResult,
+  FolderChoice,
+  FolderFileList,
+  Root,
   GithubState,
   SearchHit,
   SpecSummary,
@@ -24,6 +28,7 @@ import { installUrl } from './github/config';
 import type { GithubSync } from './github/githubSync';
 import type { Settings } from './settings';
 import { searchSpecs, type SearchItem } from './search';
+import { listMarkdown, toolSpecsIn } from './sources/folderFiles';
 import { toSummaries } from './summaries';
 import type { SyncEngine } from './sync/syncEngine';
 import { checkForUpdate, isReleaseUrl } from './update';
@@ -73,6 +78,37 @@ function assertBool(v: unknown): asserts v is boolean {
   if (typeof v !== 'boolean') throw new Error('Invalid value');
 }
 
+/**
+ * File paths sent from the window for a folder: relative POSIX Markdown paths with no `..`,
+ * each one in `listed`. Throws before anything is saved.
+ */
+function assertChosenPaths(
+  v: unknown,
+  listed: ReadonlySet<string>,
+): asserts v is string[] {
+  if (!Array.isArray(v) || v.length > 10_000) throw new Error('Invalid files');
+  for (const p of v) {
+    if (
+      typeof p !== 'string' ||
+      p.length === 0 ||
+      p.startsWith('/') ||
+      p.includes('\\') ||
+      p.includes('\0') ||
+      path.isAbsolute(p) ||
+      p.split('/').some((seg) => seg === '..' || seg === '.' || seg === '') ||
+      !isMarkdownName(p) ||
+      !listed.has(p)
+    )
+      throw new Error('Not a file in this folder');
+  }
+}
+
+const addedRoot = (p: string): Root => ({
+  path: p,
+  scope: 'project',
+  userAdded: true,
+});
+
 function broadcast(channel: string, ...args: unknown[]): void {
   for (const w of BrowserWindow.getAllWindows()) {
     if (!w.isDestroyed()) w.webContents.send(channel, ...args);
@@ -114,6 +150,7 @@ export function registerIpc(deps: IpcDeps): void {
           onGithub: () => false,
         },
         settings.addedFolders,
+        settings.folderChoices,
       );
     }
     return toSummaries(
@@ -124,6 +161,7 @@ export function registerIpc(deps: IpcDeps): void {
         onGithub: (id) => githubSync.onGithub(id),
       },
       settings.addedFolders,
+      settings.folderChoices,
     );
   };
   handle('listSpecs', summarize);
@@ -220,6 +258,42 @@ export function registerIpc(deps: IpcDeps): void {
     clipboard.writeText(text);
   });
 
+  /**
+   * Adds a folder to settings and the engine, first saving `choice` when `saveChoice` is set.
+   * A failure comes back as a plain message.
+   */
+  const addPicked = async (
+    eng: SyncEngine,
+    folder: string,
+    choice?: FolderChoice,
+    saveChoice = false,
+  ): Promise<AddFolderResult> => {
+    try {
+      if (choice && saveChoice) await settings.setFolderChoice(folder, choice);
+      const wasAdded = settings.addedFolders.includes(folder);
+      await settings.addFolder(folder);
+      const root = choice
+        ? { ...addedRoot(folder), choice }
+        : addedRoot(folder);
+      // Already watched (picked again): give the engine the new choice first.
+      if (wasAdded && choice) await eng.setRootChoice(folder, choice);
+      const found = await eng.addRoot(root);
+      return { added: true, path: folder, found };
+    } catch (e) {
+      return {
+        added: false,
+        path: folder,
+        error: e instanceof Error ? e.message : String(e),
+      };
+    }
+  };
+
+  const otherAdded = (folder: string) =>
+    settings.addedFolders.filter((p) => p !== folder);
+
+  /** The plain folder picked with Add folder, waiting for its files to be chosen. */
+  let pendingPick: { path: string; files: Set<string> } | null = null;
+
   handle('addFolder', async (): Promise<AddFolderResult> => {
     if (!engine) return { added: false };
     const win = BrowserWindow.getFocusedWindow();
@@ -229,24 +303,46 @@ export function registerIpc(deps: IpcDeps): void {
       : await dialog.showOpenDialog(opts);
     const folder = res.filePaths[0];
     if (res.canceled || !folder) return { added: false };
+    pendingPick = null;
     // Read it once now, so any macOS folder-access prompt appears while the user is here.
     // A failure is not fatal: the engine reports an unreachable folder in its status.
     await readdir(folder).catch(() => undefined);
-    try {
-      await settings.addFolder(folder);
-      const found = await engine.addRoot({
-        path: folder,
-        scope: 'project',
-        userAdded: true,
-      });
-      return { added: true, path: folder, found };
-    } catch (e) {
-      return {
-        added: false,
-        path: folder,
-        error: e instanceof Error ? e.message : String(e),
-      };
-    }
+    const root = addedRoot(folder);
+    // Code projects are added as before, with no list.
+    if ((await toolSpecsIn(root)).count > 0) return addPicked(engine, folder);
+    const { files, truncated } = await listMarkdown(root, otherAdded(folder));
+    // Nothing to list: added with an empty choice, so later Markdown files are asked about.
+    if (files.length === 0)
+      return addPicked(engine, folder, { included: [], skipped: [] }, true);
+    pendingPick = { path: folder, files: new Set(files) };
+    return { added: false, choose: true, path: folder, files, truncated };
+  });
+
+  handle(
+    'confirmAddFolder',
+    async (folder, ticked, unticked): Promise<AddFolderResult> => {
+      const pick = pendingPick;
+      if (!engine || !pick || folder !== pick.path)
+        throw new Error('No folder is waiting to be added');
+      assertChosenPaths(ticked, pick.files);
+      assertChosenPaths(unticked, pick.files);
+      pendingPick = null;
+      let choice: FolderChoice;
+      try {
+        choice = await settings.chooseFiles(pick.path, ticked, unticked);
+      } catch (e) {
+        return {
+          added: false,
+          path: pick.path,
+          error: e instanceof Error ? e.message : String(e),
+        };
+      }
+      return addPicked(engine, pick.path, choice);
+    },
+  );
+
+  handle('cancelAddFolder', (): void => {
+    pendingPick = null;
   });
 
   function assertAddedFolder(v: unknown): asserts v is string {
@@ -291,10 +387,66 @@ export function registerIpc(deps: IpcDeps): void {
     return confirmRemoveFolder(folder);
   });
 
+  /** Listable Markdown files plus included files that still exist, sorted, with their state. */
+  const folderFiles = async (folder: string): Promise<FolderFileList> => {
+    const root = addedRoot(folder);
+    const choice = settings.folderChoices[folder];
+    const { files, truncated } = await listMarkdown(root, otherAdded(folder));
+    const all = new Set(files);
+    for (const p of choice?.included ?? []) {
+      if (all.has(p)) continue;
+      const exists = await stat(path.join(folder, p)).then(
+        (st) => st.isFile(),
+        () => false,
+      );
+      if (exists) all.add(p);
+    }
+    const included = new Set(choice?.included);
+    const skipped = new Set(choice?.skipped);
+    const { count, tools } = await toolSpecsIn(root);
+    return {
+      files: [...all]
+        .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+        .map((p) => ({
+          path: p,
+          state: included.has(p) ? 'in' : skipped.has(p) ? 'skip' : 'new',
+        })),
+      hasChoice: choice !== undefined,
+      automatic: count > 0 ? automaticNote(count, tools) : null,
+      truncated,
+    };
+  };
+
+  handle('listFolderFiles', async (folder): Promise<FolderFileList> => {
+    assertAddedFolder(folder);
+    return folderFiles(folder);
+  });
+
+  handle('chooseFiles', async (folder, ticked, unticked): Promise<void> => {
+    assertAddedFolder(folder);
+    if (!engine) throw new Error('Spec Vault is not watching folders');
+    const listed = new Set(
+      (await folderFiles(folder)).files.map((f) => f.path),
+    );
+    assertChosenPaths(ticked, listed);
+    assertChosenPaths(unticked, listed);
+    const choice = await settings.chooseFiles(folder, ticked, unticked);
+    await engine.setRootChoice(folder, choice);
+    broadcast('spec-vault:specs-changed');
+  });
+
   handle('showFolderMenu', (folder): void => {
     assertAddedFolder(folder);
     const win = BrowserWindow.getFocusedWindow();
     const menu = Menu.buildFromTemplate([
+      {
+        label: 'Choose Files…',
+        click: () => {
+          if (win && !win.isDestroyed())
+            win.webContents.send('spec-vault:choose-files', folder);
+          else broadcast('spec-vault:choose-files', folder);
+        },
+      },
       {
         label: 'Remove Folder…',
         click: () => void confirmRemoveFolder(folder).catch(() => undefined),

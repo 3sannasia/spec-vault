@@ -9,6 +9,7 @@ import {
   type MessageBoxOptions,
 } from 'electron';
 import type { Root } from '../shared/types';
+import { giveOlderFoldersAChoice } from './folderChoices';
 import { GithubSync } from './github/githubSync';
 import { TokenStore } from './github/tokenStore';
 import { OPEN_AT_LOGIN_MENU_ID, openReleasePage, registerIpc } from './ipc';
@@ -204,10 +205,16 @@ async function boot(): Promise<void> {
 
   let ready: Promise<{ vaultError: string | null }>;
   if (vault) {
+    // Before the engine starts, so older plain folders ask about their files right away.
+    await giveOlderFoldersAChoice(settings);
+    const choices = settings.folderChoices;
     const roots: Root[] = [
       userRoot(),
       ...settings.addedFolders.map(
-        (p): Root => ({ path: p, scope: 'project', userAdded: true }),
+        (p): Root =>
+          choices[p]
+            ? { path: p, scope: 'project', userAdded: true, choice: choices[p] }
+            : { path: p, scope: 'project', userAdded: true },
       ),
     ];
     // Exactly one engine per opened vault.

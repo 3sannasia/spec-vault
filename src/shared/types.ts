@@ -101,7 +101,10 @@ export interface SpecSummary extends StoredSpec {
   /** user: found under the user's home; project: under a folder the user added. */
   scope: 'user' | 'project';
   syncStatus: SpecSyncStatus;
-  /** null when not deleted; 'project' when sourceRemoved and the spec's project folder isn't an added folder. */
+  /**
+   * null when not deleted; 'project' when sourceRemoved and the spec's project folder isn't an added folder;
+   * 'unchosen' when the user unticked its Markdown file in Choose Files….
+   */
   deleted: 'file' | 'project' | 'unchosen' | null;
   /** A copy of it is in the last pushed library. */
   onGithub: boolean;
@@ -191,6 +194,16 @@ export type AddFolderResult =
     }
   | { added: false; path: string; error: string };
 
+/** An added folder's Markdown files for Choose Files…, with each one's state in its file choice. */
+export interface FolderFileList {
+  /** Sorted by path; every file is 'new' while the folder has no file choice. */
+  files: { path: string; state: 'in' | 'skip' | 'new' }[];
+  hasChoice: boolean;
+  /** "<N> specs from <tools> are added automatically." when a known tool finds specs, else null. */
+  automatic: string | null;
+  truncated: boolean;
+}
+
 export type UpdateInfo =
   | { state: 'current' }
   | { state: 'available'; version: string; url: string }
@@ -209,7 +222,26 @@ export interface SpecVaultApi {
   setHistoryPanel(p: { open?: boolean; width?: number }): Promise<void>;
   setMinWindowWidth(px: number): Promise<void>;
   copyText(text: string): Promise<void>;
+  /** Picks a folder. A plain folder with Markdown files comes back with `choose: true` and is not added yet. */
   addFolder(): Promise<AddFolderResult>;
+  /** Adds the folder from the last addFolder that asked to choose; every path must be from its list. */
+  confirmAddFolder(
+    path: string,
+    ticked: string[],
+    unticked: string[],
+  ): Promise<AddFolderResult>;
+  /** Forgets the folder waiting to be chosen. */
+  cancelAddFolder(): Promise<void>;
+  /** Added folders only. */
+  listFolderFiles(folder: string): Promise<FolderFileList>;
+  /** Added folders only; every path must be from listFolderFiles. Ticked become specs, unticked are skipped. */
+  chooseFiles(
+    folder: string,
+    ticked: string[],
+    unticked: string[],
+  ): Promise<void>;
+  /** Choose Files… was picked in an added folder's menu. */
+  onChooseFiles(cb: (folder: string) => void): () => void;
   /** Asks first (native dialog). Only a folder the user added can be removed. */
   removeFolder(path: string): Promise<{ removed: boolean }>;
   /** Pops up the native right-click menu for an added folder. */

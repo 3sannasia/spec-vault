@@ -172,6 +172,7 @@ describe('toSummaries deleted and onGithub', () => {
         onGithub: (id) => id === 'live',
       },
       ['/added'],
+      {},
     );
     const by = Object.fromEntries(out.map((s) => [s.id, s]));
     expect(by.live).toMatchObject({ deleted: null, onGithub: true });

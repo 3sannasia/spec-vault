@@ -30,6 +30,14 @@ const api: SpecVaultApi = {
   setMinWindowWidth: (px) => invoke('setMinWindowWidth', px),
   copyText: (text) => invoke('copyText', text),
   addFolder: () => invoke('addFolder'),
+  confirmAddFolder: (path, ticked, unticked) =>
+    invoke('confirmAddFolder', path, ticked, unticked),
+  cancelAddFolder: () => invoke('cancelAddFolder'),
+  listFolderFiles: (folder) => invoke('listFolderFiles', folder),
+  chooseFiles: (folder, ticked, unticked) =>
+    invoke('chooseFiles', folder, ticked, unticked),
+  onChooseFiles: (cb) =>
+    subscribe<[string]>('spec-vault:choose-files', (f) => cb(f)),
   removeFolder: (path) => invoke('removeFolder', path),
   showFolderMenu: (path) => invoke('showFolderMenu', path),
   getStatus: () => invoke('getStatus'),
