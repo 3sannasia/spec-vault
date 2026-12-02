@@ -681,6 +681,45 @@ describe('choose folder files IPC', () => {
     expect(settings.folderChoices[f]).toEqual({ included: [], skipped: [] });
   });
 
+  it('Add folder on an added code project keeps its file choice', async () => {
+    const f = await codeProject();
+    const { settings, vault } = await setupReal([f]);
+    await call('chooseFiles', f, ['docs/plan.md'], []);
+    const choice = settings.folderChoices[f];
+    pick(f);
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 3 });
+    expect(settings.folderChoices[f]).toEqual(choice);
+    const plan = (await vault.listSpecs()).find((s) => s.name === 'docs/plan');
+    expect(plan?.sourceRemoved).toBe(false);
+  });
+
+  it('Add folder on an added folder with nothing to list keeps its file choice', async () => {
+    const f = path.join(await makeTmpDir(), 'empty');
+    await writeAt(f, 'notes.txt', 'x');
+    const { settings, engine } = await setupReal([f]);
+    const choice = { included: [], skipped: ['old.md'] };
+    await settings.setFolderChoice(f, choice);
+    await engine.setRootChoice(f, choice);
+    pick(f);
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 0 });
+    expect(settings.folderChoices[f]).toEqual(choice);
+  });
+
+  it('Add folder on an added plain folder keeps its file choice and opens no list', async () => {
+    const f = await plainFolder();
+    const { settings, vault } = await setupReal();
+    pick(f);
+    await call('addFolder');
+    await call('confirmAddFolder', f, ['README.md'], ['daily/news-digest.md']);
+    const choice = settings.folderChoices[f];
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 1 });
+    expect(settings.folderChoices[f]).toEqual(choice);
+    expect((await vault.listSpecs()).map((s) => s.name)).toEqual(['README']);
+    await expect(
+      call('confirmAddFolder', f, ['daily/news-digest.md'], []),
+    ).rejects.toThrow();
+  });
+
   it('[PICK-13] listFolderFiles on a code project lists docs unticked with the automatic note', async () => {
     const f = await codeProject();
     const { settings, vault } = await setupReal([f]);

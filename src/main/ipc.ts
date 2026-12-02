@@ -309,6 +309,9 @@ export function registerIpc(deps: IpcDeps): void {
     // Read it once now, so any macOS folder-access prompt appears while the user is here.
     // A failure is not fatal: the engine reports an unreachable folder in its status.
     await readdir(folder).catch(() => undefined);
+    // Picked again: keep its saved file choice (if any) untouched and open no list.
+    if (settings.addedFolders.includes(folder))
+      return addPicked(engine, folder, settings.folderChoices[folder]);
     const root = addedRoot(folder);
     // Code projects are added as before, with no list.
     if ((await toolSpecsIn(root)).count > 0) return addPicked(engine, folder);
