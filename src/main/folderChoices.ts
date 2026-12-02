@@ -1,4 +1,4 @@
-import { stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import type { Root } from '../shared/types';
 import type { Settings } from './settings';
 import { toolSpecsIn } from './sources/folderFiles';
@@ -22,6 +22,8 @@ export async function giveOlderFoldersAChoice(
     if (choices[p]) continue;
     try {
       if (!(await stat(p)).isDirectory()) continue;
+      // toolSpecsIn swallows access errors, so check the folder can be read at all.
+      await readdir(p);
       if ((await toolSpecsIn(addedRoot(p))).count > 0) continue;
       await settings.setFolderChoice(p, { included: [], skipped: [] });
     } catch {

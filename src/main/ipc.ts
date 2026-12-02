@@ -268,9 +268,9 @@ export function registerIpc(deps: IpcDeps): void {
     choice?: FolderChoice,
     saveChoice = false,
   ): Promise<AddFolderResult> => {
+    const wasAdded = settings.addedFolders.includes(folder);
     try {
       if (choice && saveChoice) await settings.setFolderChoice(folder, choice);
-      const wasAdded = settings.addedFolders.includes(folder);
       await settings.addFolder(folder);
       const root = choice
         ? { ...addedRoot(folder), choice }
@@ -280,6 +280,8 @@ export function registerIpc(deps: IpcDeps): void {
       const found = await eng.addRoot(root);
       return { added: true, path: folder, found };
     } catch (e) {
+      // A folder that was not added before leaves no choice (or half-added state) behind.
+      if (!wasAdded) await settings.removeFolder(folder).catch(() => undefined);
       return {
         added: false,
         path: folder,

@@ -55,6 +55,7 @@ vi.mock('electron', () => ({
       handlers.set(ch, fn),
   },
 }));
+import { chmod } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach } from 'vitest';
 import { giveOlderFoldersAChoice } from '../../src/main/folderChoices';
@@ -731,6 +732,36 @@ describe('choose folder files IPC', () => {
     expect(engine.status().newFiles).toEqual([
       { folder: plain, files: ['routine.md'] },
     ]);
+  });
+
+  it("[PICK-14] an older folder macOS hasn't let us read gets no choice", async () => {
+    if (process.getuid?.() === 0) return;
+    const locked = await codeProject();
+    const settings = await Settings.load(
+      path.join(await makeTmpDir(), 'settings.json'),
+    );
+    await settings.addFolder(locked);
+    await chmod(locked, 0o000);
+    try {
+      await giveOlderFoldersAChoice(settings);
+    } finally {
+      await chmod(locked, 0o755);
+    }
+    expect(settings.folderChoices[locked]).toBeUndefined();
+  });
+
+  it('a failed add leaves no orphan choice behind', async () => {
+    const f = await plainFolder();
+    const { settings, engine } = await setupReal();
+    vi.spyOn(engine, 'addRoot').mockRejectedValueOnce(new Error('boom'));
+    pick(f);
+    await call('addFolder');
+    expect(await call('confirmAddFolder', f, ['README.md'], [])).toMatchObject({
+      added: false,
+      error: 'boom',
+    });
+    expect(settings.folderChoices[f]).toBeUndefined();
+    expect(settings.addedFolders).not.toContain(f);
   });
 
   it('[PICK-19] removing and re-adding opens the list with default ticks', async () => {
