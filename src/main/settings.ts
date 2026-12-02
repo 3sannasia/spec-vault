@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { FolderChoice } from '../shared/types';
 
 export interface GithubSettings {
   repo: string;
@@ -25,6 +26,8 @@ interface SettingsData {
   sidebarWidth: number;
   historyOpen: boolean;
   historyWidth: number;
+  /** folder → which of its Markdown files are specs (included) and which were turned down (skipped). */
+  folderFiles: Record<string, FolderChoice>;
 }
 
 const DEFAULT_WIDTH = 260;
@@ -48,6 +51,28 @@ function stringMap(v: unknown): Record<string, string> {
 
 function nullableString(v: unknown): string | null {
   return typeof v === 'string' ? v : null;
+}
+
+/** Sorted, without duplicates. */
+function sortedUnique(paths: Iterable<string>): string[] {
+  return [...new Set(paths)].sort();
+}
+
+/** Drops entries that are not objects with a string `included` list. Non-string items are filtered out. */
+function folderChoices(v: unknown): Record<string, FolderChoice> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+  const out: Record<string, FolderChoice> = {};
+  for (const [folder, x] of Object.entries(v)) {
+    if (typeof x !== 'object' || x === null || Array.isArray(x)) continue;
+    const c = x as Record<string, unknown>;
+    const included = strings(c.included);
+    if (included === null) continue;
+    out[folder] = {
+      included: sortedUnique(included),
+      skipped: sortedUnique(strings(c.skipped) ?? []),
+    };
+  }
+  return out;
 }
 
 function parseGithub(v: unknown): GithubSettings | null {
@@ -91,6 +116,7 @@ function defaults(): SettingsData {
     sidebarWidth: DEFAULT_WIDTH,
     historyOpen: true,
     historyWidth: DEFAULT_HISTORY_WIDTH,
+    folderFiles: {},
   };
 }
 
@@ -120,6 +146,7 @@ function parse(raw: string): SettingsData {
         typeof hw === 'number' && Number.isFinite(hw)
           ? clampHistoryWidth(hw)
           : DEFAULT_HISTORY_WIDTH,
+      folderFiles: folderChoices(d.folderFiles),
     };
   } catch {
     return base;
@@ -204,6 +231,16 @@ export class Settings {
     return this.data.historyWidth;
   }
 
+  /** Each folder's file choice, as a copy. */
+  get folderChoices(): Record<string, FolderChoice> {
+    return Object.fromEntries(
+      Object.entries(this.data.folderFiles).map(([folder, c]) => [
+        folder,
+        { included: [...c.included], skipped: [...c.skipped] },
+      ]),
+    );
+  }
+
   /** Adds a folder (once) and saves. The folder is kept only once the file is written. */
   addFolder(folder: string): Promise<void> {
     return this.change((d) =>
@@ -213,13 +250,64 @@ export class Settings {
     );
   }
 
-  /** Forgets an added folder and saves. Does nothing when it was not added. */
+  /** Forgets an added folder and its file choice, and saves. Does nothing when neither was set. */
   removeFolder(folder: string): Promise<void> {
-    return this.change((d) =>
-      d.addedFolders.includes(folder)
-        ? { ...d, addedFolders: d.addedFolders.filter((f) => f !== folder) }
-        : null,
-    );
+    return this.change((d) => {
+      const added = d.addedFolders.includes(folder);
+      const hasChoice = folder in d.folderFiles;
+      if (!added && !hasChoice) return null;
+      const folderFiles = { ...d.folderFiles };
+      delete folderFiles[folder];
+      return {
+        ...d,
+        addedFolders: d.addedFolders.filter((f) => f !== folder),
+        folderFiles,
+      };
+    });
+  }
+
+  /** Saves a folder's file choice, replacing any earlier one. */
+  setFolderChoice(folder: string, choice: FolderChoice): Promise<void> {
+    return this.change((d) => ({
+      ...d,
+      folderFiles: {
+        ...d.folderFiles,
+        [folder]: {
+          included: sortedUnique(choice.included),
+          skipped: sortedUnique(choice.skipped),
+        },
+      },
+    }));
+  }
+
+  /**
+   * Ticked paths move to `included` and unticked ones to `skipped`, creating the choice when there
+   * is none. Saves and returns the result.
+   */
+  async chooseFiles(
+    folder: string,
+    ticked: string[],
+    unticked: string[],
+  ): Promise<FolderChoice> {
+    const out: { choice?: FolderChoice } = {};
+    await this.change((d) => {
+      const prev = d.folderFiles[folder] ?? { included: [], skipped: [] };
+      const tickSet = new Set(ticked);
+      const untickSet = new Set(unticked.filter((p) => !tickSet.has(p)));
+      const choice: FolderChoice = {
+        included: sortedUnique([
+          ...prev.included.filter((p) => !tickSet.has(p) && !untickSet.has(p)),
+          ...tickSet,
+        ]),
+        skipped: sortedUnique([
+          ...prev.skipped.filter((p) => !tickSet.has(p) && !untickSet.has(p)),
+          ...untickSet,
+        ]),
+      };
+      out.choice = choice;
+      return { ...d, folderFiles: { ...d.folderFiles, [folder]: choice } };
+    });
+    return { ...out.choice! };
   }
 
   /** Locks or unlocks; an unlock is remembered in unlockedSpecs (until clearUnlocked), a lock forgets it. */
