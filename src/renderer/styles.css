@@ -1565,3 +1565,16 @@ button:focus-visible {
   color: var(--muted);
   margin-right: auto;
 }
+
+.banner-btn.quiet {
+  background: none;
+  border-color: transparent;
+}
+.banner-btn.quiet:hover {
+  background: rgba(143, 63, 34, 0.1);
+}
+.row-meta .md-icon,
+.crumbs .md-icon {
+  vertical-align: -2px;
+  margin-right: 5px;
+}

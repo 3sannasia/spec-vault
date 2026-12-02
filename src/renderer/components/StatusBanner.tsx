@@ -7,12 +7,18 @@ interface Props {
   /** Plain sentences about actions that failed; each can be dismissed. */
   notices: string[];
   onDismissNotice: (text: string) => void;
+  /** Opens the dialog for the new files found in an added folder. */
+  onReview: (folder: string) => void;
+  /** Leaves the new files out of Spec Vault without asking again. */
+  onSkip: (folder: string) => void;
 }
 
 interface Message {
   text: string;
   /** set for an added folder that can't be reached; offers Remove */
   folder?: string;
+  /** set for new files waiting for a choice; offers Review and Skip, and can't be dismissed */
+  newIn?: string;
   /** an action's failure, owned by the app: dismissing tells it */
   notice?: boolean;
 }
@@ -58,12 +64,23 @@ export function StatusBanner({
   vaultError,
   notices,
   onDismissNotice,
+  onReview,
+  onSkip,
 }: Props) {
+  const firstNew = status?.newFiles[0];
   const messages: Message[] = [
     ...(status?.unreachable ?? []).map((folder) => ({
       text: `Can't reach ${folder}. Versions saved so far are kept.`,
       folder,
     })),
+    ...(firstNew
+      ? [
+          {
+            text: `${firstNew.files.length} new ${firstNew.files.length === 1 ? 'file' : 'files'} in ${folderName(firstNew.folder)}.`,
+            newIn: firstNew.folder,
+          },
+        ]
+      : []),
     ...(vaultError ? [{ text: vaultError }] : []),
     ...(status?.problems ?? []).map((text) => ({ text })),
     ...notices.map((text) => ({ text, notice: true })),
@@ -91,16 +108,36 @@ export function StatusBanner({
     <div className="status-banner" role="alert">
       {shown.map((m) => (
         <div key={m.text} className="banner-row">
-          <button
-            type="button"
-            className="banner-close"
-            aria-label={`Dismiss: ${m.text}`}
-            title="Dismiss"
-            onClick={() => dismiss(m)}
-          >
-            <CloseIcon />
-          </button>
+          {!m.newIn && (
+            <button
+              type="button"
+              className="banner-close"
+              aria-label={`Dismiss: ${m.text}`}
+              title="Dismiss"
+              onClick={() => dismiss(m)}
+            >
+              <CloseIcon />
+            </button>
+          )}
           <span>{m.text}</span>
+          {m.newIn && (
+            <>
+              <button
+                type="button"
+                className="banner-btn"
+                onClick={() => onReview(m.newIn!)}
+              >
+                Review
+              </button>
+              <button
+                type="button"
+                className="banner-btn quiet"
+                onClick={() => onSkip(m.newIn!)}
+              >
+                Skip
+              </button>
+            </>
+          )}
           {m.folder && (
             <button
               type="button"

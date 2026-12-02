@@ -4,9 +4,11 @@ import { relativeTime } from '../lib/relativeTime';
 import { useNow } from '../lib/useNow';
 import { TYPE_LABELS } from '../lib/typeLabels';
 import { useLockConfirm } from './LockConfirm';
+import { MarkdownIcon } from './SidebarIcons';
 import { StatusSwitch } from './StatusSwitch';
 
 const SEARCH_DEBOUNCE_MS = 100;
+const baseName = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
 
 interface Props {
   /** The text typed in the sidebar's search box. */
@@ -110,7 +112,16 @@ export function Home({ query, specs, onOpen }: Props) {
                     ))}
                   </span>
                   <span className="row-meta">
-                    {TYPE_LABELS[s.type]} · {s.tool}
+                    {s.tool === 'Markdown' ? (
+                      <>
+                        <MarkdownIcon size={12} />
+                        Markdown · {baseName(s.rootPath)}
+                      </>
+                    ) : (
+                      <>
+                        {TYPE_LABELS[s.type]} · {s.tool}
+                      </>
+                    )}
                   </span>
                   {line && <HitLine line={line} />}
                 </span>

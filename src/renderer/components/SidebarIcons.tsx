@@ -184,3 +184,24 @@ export function XIcon({ size = 12 }: { size?: number }) {
     </svg>
   );
 }
+
+/** The grey document glyph that stands for Markdown files the user chose. */
+export function MarkdownIcon({ size }: { size: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="md-icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="#8a867b"
+      strokeWidth={2.1}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 3h8l4 4v14H6z" />
+      <path d="M14 3v4h4M9 12h6M9 16h4" />
+    </svg>
+  );
+}

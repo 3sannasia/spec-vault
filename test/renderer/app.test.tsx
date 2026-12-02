@@ -41,6 +41,7 @@ function spec(id: string, name: string): SpecSummary {
 }
 
 let specsChanged: (() => void) | null;
+let chooseFilesCb: ((folder: string) => void) | null;
 let statusCb: ((s: SyncStatus) => void) | null;
 let unsubs: ReturnType<typeof vi.fn>[];
 let api: SpecVaultApi;
@@ -50,6 +51,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   specsChanged = null;
   statusCb = null;
+  chooseFilesCb = null;
   unsubs = [vi.fn(), vi.fn()];
   list = [spec('a', 'Reviewer')];
   api = {
@@ -78,6 +80,11 @@ beforeEach(() => {
     readVersion: vi.fn(async () => 'body text'),
     copyText: vi.fn(async () => undefined),
     onRemoveFailed: vi.fn(() => () => {}),
+    onChooseFiles: vi.fn((cb: (folder: string) => void) => {
+      chooseFilesCb = cb;
+      return () => {};
+    }),
+    chooseFiles: vi.fn(async () => undefined),
     getGithubState: vi.fn(
       async () => ({ kind: 'disconnected', deviceSignIn: true }) as const,
     ),
@@ -461,6 +468,126 @@ describe('App', () => {
     expect(api.confirmAddFolder).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  const GROK = '/fake/grok-routines';
+  const withNew = (files: string[]): SyncStatus => ({
+    state: 'watching',
+    problems: [],
+    unreachable: [],
+    addedFolders: [GROK],
+    lastSavedAt: null,
+    newFiles: [{ folder: GROK, files }],
+  });
+  const click = async (el: HTMLElement) => {
+    await act(async () => {
+      fireEvent.click(el);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  };
+
+  it('[PICK-09] Review opens New files in “grok-routines” and Add files sends the ticks', async () => {
+    api.getStatus = vi.fn(async () => withNew(['new-routine.md']));
+    await boot();
+    expect(screen.getByRole('alert').textContent).toContain(
+      '1 new file in grok-routines.',
+    );
+    await click(screen.getByRole('button', { name: 'Review' }));
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', {
+        name: 'New files in “grok-routines”',
+      }),
+    ).toBeTruthy();
+    await click(within(dialog).getByRole('button', { name: 'Add files' }));
+    expect(api.chooseFiles).toHaveBeenCalledWith(GROK, ['new-routine.md'], []);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // Unticked is sent as skipped.
+    await click(screen.getByRole('button', { name: 'Review' }));
+    await click(screen.getByRole('checkbox', { name: /new-routine\.md/ }));
+    await click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Add files',
+      }),
+    );
+    expect(api.chooseFiles).toHaveBeenLastCalledWith(
+      GROK,
+      [],
+      ['new-routine.md'],
+    );
+  });
+
+  it('[PICK-10] Skip sends every new file as unticked with no dialog', async () => {
+    api.getStatus = vi.fn(async () => withNew(['a.md', 'b.md']));
+    await boot();
+    await click(screen.getByRole('button', { name: 'Skip' }));
+    expect(api.chooseFiles).toHaveBeenCalledWith(GROK, [], ['a.md', 'b.md']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('[PICK-12] Choose Files… opens the dialog with included ticked and skipped unticked, and Save sends the change', async () => {
+    api.listFolderFiles = vi.fn(async () => ({
+      files: [
+        { path: 'a.md', state: 'in' as const },
+        { path: 'b.md', state: 'skip' as const },
+      ],
+      hasChoice: true,
+      automatic: null,
+      truncated: false,
+    }));
+    await boot();
+    await act(async () => {
+      chooseFilesCb!(GROK);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.listFolderFiles).toHaveBeenCalledWith(GROK);
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog)
+        .getByRole('checkbox', { name: /a\.md/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(
+      within(dialog)
+        .getByRole('checkbox', { name: /b\.md/ })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    await click(within(dialog).getByRole('checkbox', { name: /a\.md/ }));
+    await click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(api.chooseFiles).toHaveBeenCalledWith(GROK, [], ['a.md', 'b.md']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('[PICK-13] in a code project the dialog shows the automatic note and starts unticked', async () => {
+    api.listFolderFiles = vi.fn(async () => ({
+      files: [{ path: 'docs/plan.md', state: 'new' as const }],
+      hasChoice: false,
+      automatic: '2 specs from Claude Code are added automatically.',
+      truncated: false,
+    }));
+    await boot();
+    await act(async () => {
+      chooseFilesCb!('/fake/code/proj');
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        '2 specs from Claude Code are added automatically.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('checkbox', { name: /plan\.md/ })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+    await click(within(dialog).getByRole('checkbox', { name: /plan\.md/ }));
+    await click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(api.chooseFiles).toHaveBeenCalledWith(
+      '/fake/code/proj',
+      ['docs/plan.md'],
+      [],
+    );
   });
 
   it('a cancelled folder choice shows nothing', async () => {

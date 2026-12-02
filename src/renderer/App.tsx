@@ -98,6 +98,29 @@ export function App() {
     const offSpecs = api.onSpecsChanged(() => void refresh());
     const offStatus = api.onStatus((s) => setStatus(s));
     const offRemoveFailed = api.onRemoveFailed(addRemoveFailed);
+    const offChooseFiles = api.onChooseFiles((folder) => {
+      void api.listFolderFiles(folder).then(
+        (list) => {
+          if (!alive.current) return;
+          const states = list.hasChoice
+            ? Object.fromEntries(list.files.map((f) => [f.path, f.state]))
+            : undefined;
+          const files = list.files.map((f) => f.path);
+          setPick({
+            mode: 'later',
+            path: folder,
+            files,
+            initial: initialTicks('later', files, states),
+            automatic: list.automatic,
+            truncated: list.truncated,
+          });
+        },
+        (e: unknown) => {
+          if (alive.current)
+            setNotice(`Couldn't list the files: ${errorText(e)}`);
+        },
+      );
+    });
     const offGithub = api.onGithubState((g) => setGithub(g));
     // A state pushed while getGithubState() is in flight is newer; keep it.
     api.getGithubState().then(
@@ -137,6 +160,7 @@ export function App() {
       offSpecs();
       offStatus();
       offRemoveFailed();
+      offChooseFiles();
       offGithub();
     };
   }, [refresh, addRemoveFailed]);
@@ -199,23 +223,59 @@ export function App() {
       },
     );
   }, []);
+  const saveChoice = useCallback(
+    (folder: string, ticked: string[], unticked: string[]) => {
+      void window.specVault
+        .chooseFiles(folder, ticked, unticked)
+        .catch((e: unknown) => {
+          if (alive.current)
+            setNotice(`Couldn't save the file choice: ${errorText(e)}`);
+        });
+    },
+    [],
+  );
+  const reviewNew = useCallback(
+    (folder: string) => {
+      const files = status?.newFiles.find((n) => n.folder === folder)?.files;
+      if (!files) return;
+      setPick({
+        mode: 'review',
+        path: folder,
+        files,
+        initial: initialTicks('review', files),
+        automatic: null,
+        truncated: false,
+      });
+    },
+    [status],
+  );
+  const skipNew = useCallback(
+    (folder: string) => {
+      const files = status?.newFiles.find((n) => n.folder === folder)?.files;
+      if (files) saveChoice(folder, [], files);
+    },
+    [status, saveChoice],
+  );
   const submitPick = useCallback(
     (ticked: string[], unticked: string[]) => {
       if (!pick) return;
       const { mode, path } = pick;
       setPick(null);
-      if (mode !== 'add') return;
-      void window.specVault.confirmAddFolder(path, ticked, unticked).then(
-        (r) => {
-          if (alive.current) setNotice(addFolderMessage(r));
-        },
-        (e: unknown) => {
-          if (alive.current)
-            setNotice(`Couldn't add the folder: ${errorText(e)}`);
-        },
-      );
+      if (mode === 'add') {
+        void window.specVault.confirmAddFolder(path, ticked, unticked).then(
+          (r) => {
+            if (alive.current) setNotice(addFolderMessage(r));
+          },
+          (e: unknown) => {
+            if (alive.current)
+              setNotice(`Couldn't add the folder: ${errorText(e)}`);
+          },
+        );
+        return;
+      }
+      saveChoice(path, ticked, unticked);
     },
-    [pick],
+    [pick, saveChoice],
   );
   const cancelPick = useCallback(() => {
     if (pick?.mode === 'add')
@@ -301,6 +361,8 @@ export function App() {
             onDismissNotice={(text) =>
               setNotices((prev) => prev.filter((t) => t !== text))
             }
+            onReview={reviewNew}
+            onSkip={skipNew}
           />
           {notice && (
             <div className="notice" role="status">

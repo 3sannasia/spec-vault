@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import type { ToolName } from '../../shared/types';
+import { MarkdownIcon } from './SidebarIcons';
 
 /** Placeholder brand values; real logos go in assets/logos/<slug>.svg and replace the monogram automatically. */
 export const TOOL_BRANDS: Record<
@@ -51,6 +52,7 @@ const logos = import.meta.glob('../assets/logos/*.svg', {
 }) as Record<string, string>;
 
 export function ToolBadge({ tool }: { tool: ToolName }) {
+  if (tool === 'Markdown') return <MarkdownIcon size={20} />;
   const brand = TOOL_BRANDS[tool];
   const url = logos[`../assets/logos/${brand.slug}.svg`];
   if (url)

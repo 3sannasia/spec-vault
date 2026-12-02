@@ -182,6 +182,33 @@ describe('Viewer', () => {
     expect(screen.queryByText(/^Viewing an earlier version/)).toBeNull();
   });
 
+  it('[PICK-15] viewer crumbs show Markdown with the document icon and the project', async () => {
+    await mount(
+      spec({
+        tool: 'Markdown',
+        type: 'instruction',
+        scope: 'project',
+        rootPath: '/work/grok-routines',
+        name: 'daily/news-digest',
+      }),
+    );
+    const crumbs = document.querySelector('.crumbs')!;
+    expect(crumbs.textContent).toBe('Markdown\u203Agrok-routines');
+    expect(crumbs.querySelector('svg.md-icon')).not.toBeNull();
+  });
+
+  it("[PICK-12] an unchosen spec's viewer shows the took-out note", async () => {
+    await mount(
+      spec({ sourceRemoved: false, deleted: 'unchosen', tool: 'Markdown' }),
+    );
+    expect(
+      screen.getByText(
+        'You took this file out of Spec Vault. Every saved version is still here. Use Copy to get it back.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Deleted')).toBeTruthy();
+  });
+
   it('[DEL-01] viewer says the file was deleted and has no Always local and no Open on GitHub', async () => {
     const url = 'https://github.com/me/r/blob/main/x.md';
     const { unmount } = await mount();
