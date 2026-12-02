@@ -428,4 +428,59 @@ describe('Devin discovery scenarios', () => {
     });
     expect(specs.some((s) => s.tool === 'Devin')).toBe(false);
   });
+
+  describe('chosen folder files', () => {
+    const projectRoot = (p: string, choice?: Root['choice']): Root => ({
+      path: p,
+      scope: 'project',
+      userAdded: true,
+      ...(choice ? { choice } : {}),
+    });
+    const setup = async () => {
+      const dir = await makeTmpDir();
+      await writeAt(dir, 'daily/news-digest.md', '# digest');
+      await writeAt(dir, 'README.md', '# readme');
+      return dir;
+    };
+    const choice = {
+      included: ['daily/news-digest.md'],
+      skipped: ['README.md'],
+    };
+
+    it('[PICK-04] discover finds only included files of a root with a choice', async () => {
+      const dir = await setup();
+      const { specs } = await discover([projectRoot(dir, choice)]);
+      expect(specs).toHaveLength(1);
+      expect(specs[0].tool).toBe('Markdown');
+      expect(specs[0].name).toBe('daily/news-digest');
+      expect(specs[0].libraryRel).toBe('daily/news-digest.md');
+      const roots = [projectRoot(dir, choice)];
+      expect(
+        (await matchSpec(roots, path.join(dir, 'daily/news-digest.md')))?.tool,
+      ).toBe('Markdown');
+      expect(await matchSpec(roots, path.join(dir, 'README.md'))).toBeNull();
+    });
+
+    it('[PICK-06] a root without a choice finds no plain Markdown', async () => {
+      const dir = await setup();
+      const { specs } = await discover([projectRoot(dir)]);
+      expect(specs).toHaveLength(0);
+    });
+
+    it('isRelevantPath with a choice sees new folders and Markdown files', async () => {
+      const dir = await setup();
+      const withChoice = projectRoot(dir, choice);
+      expect(isRelevantPath(withChoice, path.join(dir, 'daily'))).toBe(true);
+      expect(isRelevantPath(withChoice, path.join(dir, 'new.md'))).toBe(true);
+      expect(isRelevantPath(withChoice, path.join(dir, '.git/x.md'))).toBe(
+        false,
+      );
+      expect(
+        isRelevantPath(withChoice, path.join(dir, 'node_modules/a.md')),
+      ).toBe(false);
+      expect(isRelevantPath(projectRoot(dir), path.join(dir, 'new.md'))).toBe(
+        false,
+      );
+    });
+  });
 });

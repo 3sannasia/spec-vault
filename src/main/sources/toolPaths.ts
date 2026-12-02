@@ -7,6 +7,7 @@ import type {
   StoredSpec,
   ToolName,
 } from '../../shared/types';
+import { isMarkdownName, markdownSpecName } from '../../shared/folderFiles';
 
 export interface SourceRule {
   tool: ToolName;
@@ -320,6 +321,7 @@ function relSegments(root: Root, absPath: string): string[] | null {
 export function isRelevantPath(root: Root, absPath: string): boolean {
   const segs = relSegments(root, absPath);
   if (!segs) return false;
+  if (root.choice && segs.length > 0 && inChoiceArea(segs)) return true;
   return rulesFor(root).some((rule) => {
     const pat = rule.pattern.split('/');
     if (rule.skill && segs.length >= pat.length) {
@@ -330,6 +332,11 @@ export function isRelevantPath(root: Root, absPath: string): boolean {
       segs.every((s, i) => segmentMatches(pat[i], s))
     );
   });
+}
+
+/** A folder or Markdown file below a root with a choice: no dot or node_modules segment. A last segment that is not a Markdown name counts as a folder. */
+function inChoiceArea(segs: string[]): boolean {
+  return segs.every((s) => !s.startsWith('.') && s !== 'node_modules');
 }
 
 /** For a path strictly inside a skill folder (not its SKILL.md): the absolute path of that skill's SKILL.md. */
@@ -362,6 +369,18 @@ export function ruleFor(root: Root, absPath: string): SourceRule | null {
     )
       return rule;
   }
+  if (root.choice && isMarkdownName(segs[segs.length - 1])) {
+    const rel = segs.join('/');
+    if (root.choice.included.includes(rel))
+      return {
+        tool: 'Markdown',
+        type: 'instruction',
+        format: 'markdown',
+        pattern: rel,
+        scope: 'project',
+        library: rel,
+      };
+  }
   return null;
 }
 
@@ -370,6 +389,11 @@ export function specName(
   absPath: string,
   root: Root,
 ): string {
+  if (rule.tool === 'Markdown') {
+    return markdownSpecName(
+      path.relative(root.path, absPath).split(path.sep).join('/'),
+    );
+  }
   const where = root.scope === 'user' ? '~' : path.basename(root.path);
   if (rule.hooksOnly) return `Hooks (${where})`;
   const base = path.basename(absPath);
