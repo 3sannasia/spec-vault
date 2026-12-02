@@ -39,7 +39,7 @@ You can also add project folders with the **Add folder** button. To stop watchin
 
 ### Adding a folder of plain Markdown
 
-If the folder you add has no tool folders in it (for example a folder of routines you keep as `.md` files), Spec Vault shows its Markdown files and asks which ones to bring in. README, CHANGELOG, LICENSE and similar files start unticked. Ticked files are saved and backed up, and each one shows as Markdown in the library. When new files appear later, a banner offers to review them or skip them. You can change the choice any time by right-clicking the folder and choosing **Choose Files…**. A file you untick moves to Deleted with its versions kept. Spec Vault reads up to 500 files per folder and skips files over 1 MB.
+If the folder you add has no specs a known tool reads (no `CLAUDE.md`, `AGENTS.md`, `.claude/` and the like), for example a folder of routines you keep as `.md` files, Spec Vault shows its Markdown files and asks which ones to bring in. README, CHANGELOG, LICENSE and similar files start unticked. Ticked files are saved and backed up, and each one shows as Markdown in the library. When new files appear later, a banner offers to review them or skip them. You can change the choice any time by right-clicking the folder and choosing **Choose Files…**. A file you untick moves to Deleted with its versions kept. Spec Vault reads up to 500 files per folder and skips files over 1 MB.
 
 Notes:
 
