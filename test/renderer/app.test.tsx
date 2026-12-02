@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/App';
@@ -401,6 +402,65 @@ describe('App', () => {
     expect(screen.getByRole('status').textContent).toContain(
       "Couldn't add the folder: IPC failed",
     );
+  });
+
+  const CHOOSE = {
+    added: false,
+    choose: true,
+    path: '/fake/grok-routines',
+    files: ['README.md', 'daily/news-digest.md', 'weekly/recap.mdc'],
+    truncated: false,
+  } as const;
+
+  it('[PICK-04] Add folder in the window confirms the ticked files and shows the notice', async () => {
+    api.addFolder = vi.fn(async () => CHOOSE);
+    api.confirmAddFolder = vi.fn(
+      async () =>
+        ({ added: true, path: '/fake/grok-routines', found: 2 }) as const,
+    );
+    await boot();
+    await clickAddFolder();
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByRole('heading', {
+        name: 'Choose files from “grok-routines”',
+      }),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Add folder' }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.confirmAddFolder).toHaveBeenCalledWith(
+      '/fake/grok-routines',
+      ['daily/news-digest.md', 'weekly/recap.mdc'],
+      ['README.md'],
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Added grok-routines: found 2 specs.',
+    );
+  });
+
+  it('[PICK-05] Cancel calls cancelAddFolder and shows no notice', async () => {
+    api.addFolder = vi.fn(async () => CHOOSE);
+    api.cancelAddFolder = vi.fn(async () => undefined);
+    api.confirmAddFolder = vi.fn();
+    await boot();
+    await clickAddFolder();
+    await act(async () => {
+      fireEvent.click(
+        within(screen.getByRole('dialog')).getByRole('button', {
+          name: 'Cancel',
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(api.cancelAddFolder).toHaveBeenCalledTimes(1);
+    expect(api.confirmAddFolder).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('a cancelled folder choice shows nothing', async () => {

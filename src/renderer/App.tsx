@@ -5,6 +5,11 @@ import type {
   SpecSummary,
   SyncStatus,
 } from '../shared/types';
+import {
+  ChooseFilesDialog,
+  initialTicks,
+} from './components/ChooseFilesDialog';
+import type { ChooseMode } from './components/ChooseFilesDialog';
 import { ConnectDialog } from './components/ConnectDialog';
 import { GithubSettingsDialog } from './components/GithubSettingsDialog';
 import { ContinueDialog } from './components/ContinueDialog';
@@ -17,6 +22,16 @@ import { removeFailedText, StatusBanner } from './components/StatusBanner';
 import { SyncPausedPanel } from './components/SyncPausedPanel';
 import { MIN_TEXT_WIDTH, Viewer } from './components/Viewer';
 import type { HistoryLayout } from './components/Viewer';
+
+/** The Choose files dialog while it is open. `path` is the folder's full path. */
+interface PickState {
+  mode: ChooseMode;
+  path: string;
+  files: string[];
+  initial: Record<string, boolean>;
+  automatic: string | null;
+  truncated: boolean;
+}
 
 export type Route = { page: 'home' } | { page: 'spec'; id: string };
 
@@ -49,6 +64,7 @@ export function App() {
   const [connectOpen, setConnectOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pick, setPick] = useState<PickState | null>(null);
   const [route, setRoute] = useState<Route>({ page: 'home' });
   const [history, setHistory] = useState<HistoryLayout>({
     shown: false,
@@ -163,7 +179,19 @@ export function App() {
     setNotice(null);
     void window.specVault.addFolder().then(
       (r) => {
-        if (alive.current) setNotice(addFolderMessage(r));
+        if (!alive.current) return;
+        if ('choose' in r && r.choose) {
+          setPick({
+            mode: 'add',
+            path: r.path,
+            files: r.files,
+            initial: initialTicks('add', r.files),
+            automatic: null,
+            truncated: r.truncated,
+          });
+          return;
+        }
+        setNotice(addFolderMessage(r));
       },
       (e: unknown) => {
         if (alive.current)
@@ -171,6 +199,29 @@ export function App() {
       },
     );
   }, []);
+  const submitPick = useCallback(
+    (ticked: string[], unticked: string[]) => {
+      if (!pick) return;
+      const { mode, path } = pick;
+      setPick(null);
+      if (mode !== 'add') return;
+      void window.specVault.confirmAddFolder(path, ticked, unticked).then(
+        (r) => {
+          if (alive.current) setNotice(addFolderMessage(r));
+        },
+        (e: unknown) => {
+          if (alive.current)
+            setNotice(`Couldn't add the folder: ${errorText(e)}`);
+        },
+      );
+    },
+    [pick],
+  );
+  const cancelPick = useCallback(() => {
+    if (pick?.mode === 'add')
+      void window.specVault.cancelAddFolder().catch(() => undefined);
+    setPick(null);
+  }, [pick]);
   const commitWidth = useCallback(
     (px: number) => void window.specVault.setSidebarWidth(px),
     [],
@@ -294,6 +345,18 @@ export function App() {
             )}
           </ErrorBoundary>
         </main>
+        {pick && (
+          <ChooseFilesDialog
+            mode={pick.mode}
+            folder={folderName(pick.path)}
+            files={pick.files}
+            initial={pick.initial}
+            automatic={pick.automatic}
+            truncated={pick.truncated}
+            onSubmit={submitPick}
+            onCancel={cancelPick}
+          />
+        )}
         {settingsOpen &&
           !connectOpen &&
           github &&
