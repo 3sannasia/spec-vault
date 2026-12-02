@@ -1000,6 +1000,24 @@ describe('SyncEngine', () => {
       ]);
     });
 
+    it('[PICK-12] the follow-up rescan uses the choice made after it was scheduled', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const engine = await startEngine(ctx, 50, 300);
+      const { id } = (await byName(ctx.vault, 'a'))!;
+      const scan = vi.spyOn(
+        engine as unknown as { scan: (r: Root[]) => Promise<number> },
+        'scan',
+      );
+
+      await engine.setRootChoice(folder, { included: [], skipped: ['a.md'] });
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(true);
+      await waitFor(() => scan.mock.calls.length >= 2); // the follow-up rescan ran
+      await sleep(100);
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(true);
+      expect(await versionCount(ctx.vault, id)).toBe(1);
+    });
+
     it('[PICK-21] a rename sends the old name to Deleted and asks about the new one', async () => {
       const ctx = await setup();
       const folder = await chosenFolder(ctx);

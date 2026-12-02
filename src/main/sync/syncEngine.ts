@@ -340,9 +340,9 @@ export class SyncEngine extends EventEmitter {
       this.rescans.delete(t);
       if (this.stopped) return;
       void this.enqueue(async () => {
-        // A folder removed since this was scheduled is no longer watched: don't scan it.
-        const current = roots.filter((r) =>
-          this.roots.some((c) => c.path === r.path),
+        // Today's roots by path: a folder removed since is skipped, and a changed choice is used.
+        const current = this.roots.filter((c) =>
+          roots.some((r) => r.path === c.path),
         );
         if (current.length > 0) await this.scan(current);
       });
