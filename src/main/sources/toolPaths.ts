@@ -334,9 +334,15 @@ export function isRelevantPath(root: Root, absPath: string): boolean {
   });
 }
 
-/** A folder or Markdown file below a root with a choice: no dot or node_modules segment. A last segment that is not a Markdown name counts as a folder. */
+/**
+ * A folder or Markdown file below a root with a choice: no dot or node_modules segment, and
+ * a last segment that is a Markdown name or has no extension (a folder, or a file being made).
+ */
 function inChoiceArea(segs: string[]): boolean {
-  return segs.every((s) => !s.startsWith('.') && s !== 'node_modules');
+  if (!segs.every((s) => !s.startsWith('.') && s !== 'node_modules'))
+    return false;
+  const last = segs[segs.length - 1];
+  return !last.includes('.', 1) || isMarkdownName(last);
 }
 
 /** For a path strictly inside a skill folder (not its SKILL.md): the absolute path of that skill's SKILL.md. */

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeTmpDir, writeAt } from '../helpers/tmp';
 import { discover, matchSpec } from '../../src/main/sources/discover';
-import { isRelevantPath } from '../../src/main/sources/toolPaths';
+import { isRelevantPath, ruleFor } from '../../src/main/sources/toolPaths';
 import { extract } from '../../src/main/sources/extract';
 import type { Root } from '../../src/shared/types';
 
@@ -481,6 +481,37 @@ describe('Devin discovery scenarios', () => {
       expect(isRelevantPath(projectRoot(dir), path.join(dir, 'new.md'))).toBe(
         false,
       );
+    });
+
+    it('isRelevantPath with a choice skips files with another extension', async () => {
+      const dir = await setup();
+      const withChoice = projectRoot(dir, choice);
+      expect(isRelevantPath(withChoice, path.join(dir, 'a.png'))).toBe(false);
+      expect(
+        isRelevantPath(withChoice, path.join(dir, 'daily/notes.txt')),
+      ).toBe(false);
+      expect(isRelevantPath(withChoice, path.join(dir, 'daily'))).toBe(true);
+      expect(isRelevantPath(withChoice, path.join(dir, 'new.MD'))).toBe(true);
+      expect(isRelevantPath(withChoice, path.join(dir, 'x.mdc'))).toBe(true);
+    });
+
+    it('a tool rule wins over a chosen file', async () => {
+      const dir = await setup();
+      const root = projectRoot(dir, { included: ['CLAUDE.md'], skipped: [] });
+      expect(ruleFor(root, path.join(dir, 'CLAUDE.md'))?.tool).toBe(
+        'Claude Code',
+      );
+    });
+
+    it('ruleFor finds chosen .mdc and upper-case .MD files', async () => {
+      const dir = await setup();
+      const root = projectRoot(dir, {
+        included: ['x.mdc', 'Y.MD'],
+        skipped: [],
+      });
+      expect(ruleFor(root, path.join(dir, 'x.mdc'))?.tool).toBe('Markdown');
+      expect(ruleFor(root, path.join(dir, 'Y.MD'))?.tool).toBe('Markdown');
+      expect(ruleFor(root, path.join(dir, 'z.md'))).toBeNull();
     });
   });
 });
