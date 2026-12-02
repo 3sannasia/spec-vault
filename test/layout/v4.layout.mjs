@@ -291,4 +291,49 @@ export default [
       return f;
     },
   },
+  {
+    name: '[PICK-02] the dialog list scrolls inside the dialog and the buttons stay visible',
+    specCount: 2,
+    windows: [
+      {
+        width: 760,
+        height: 440,
+        sidebarWidth: 260,
+        query: { choose: '1' },
+      },
+    ],
+    async check(exec) {
+      await until(
+        exec,
+        `!![...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add folder')`,
+      );
+      await exec(
+        `[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add folder')?.click()`,
+      );
+      if (!(await until(exec, `!!document.querySelector('.pick-dialog')`)))
+        return ['the Choose files dialog did not open'];
+      await sleep(200);
+      const m = await exec(`(() => {
+        const d = document.querySelector('.pick-dialog').getBoundingClientRect();
+        const l = document.querySelector('.pick-list');
+        const add = [...document.querySelectorAll('.pick-dialog button')].find((b) => b.textContent.trim() === 'Add folder')?.getBoundingClientRect();
+        return { bottom: d.bottom, vh: window.innerHeight, addTop: add?.top, addBottom: add?.bottom, scroll: l.scrollHeight, client: l.clientHeight };
+      })()`);
+      const f = [];
+      if (m.bottom > m.vh + 0.5)
+        f.push(
+          `dialog ends at ${m.bottom.toFixed(1)}, below the window (${m.vh})`,
+        );
+      if (typeof m.addTop !== 'number') f.push('Add folder button not found');
+      else if (m.addTop < 0 || m.addBottom > m.vh + 0.5)
+        f.push(
+          `Add folder button is outside the window (${m.addTop}-${m.addBottom})`,
+        );
+      if (!(m.scroll > m.client))
+        f.push(
+          `list does not scroll (scrollHeight ${m.scroll}, clientHeight ${m.client})`,
+        );
+      return f;
+    },
+  },
 ];

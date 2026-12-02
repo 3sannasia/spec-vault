@@ -8,6 +8,8 @@ const longName = params.get('longName') === '1';
 const deletedCount = Number(params.get('deleted') ?? 0);
 // ?connected=1 shows GitHub as connected, with specs in each backup state.
 const connected = params.get('connected') === '1';
+// ?choose=1 makes Add folder open the Choose files dialog with 40 files.
+const choose = params.get('choose') === '1';
 const historyWidth = Number(params.get('history') ?? 200);
 const folder = '/layout-check/project';
 const none = () => () => {};
@@ -58,7 +60,29 @@ window.specVault = {
   searchSpecs: async () =>
     specs.slice(0, 3).map((s) => ({ id: s.id, line: null })),
   copyText: empty,
-  addFolder: async () => ({ added: false }),
+  addFolder: async () =>
+    choose
+      ? {
+          added: false,
+          choose: true,
+          path: '/layout-check/grok-routines',
+          files: Array.from(
+            { length: 40 },
+            (_, i) => `daily/routine-${String(i).padStart(2, '0')}.md`,
+          ),
+          truncated: false,
+        }
+      : { added: false },
+  confirmAddFolder: async () => ({ added: false }),
+  cancelAddFolder: empty,
+  listFolderFiles: async () => ({
+    files: [],
+    hasChoice: false,
+    automatic: null,
+    truncated: false,
+  }),
+  chooseFiles: empty,
+  onChooseFiles: none,
   removeFolder: async () => ({ removed: false }),
   showFolderMenu: empty,
   getStatus: async () => ({
