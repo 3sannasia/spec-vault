@@ -203,6 +203,12 @@ export class SyncEngine extends EventEmitter {
     if (i < 0) return;
     this.roots[i] = { ...this.roots[i], choice };
     const root = this.roots[i];
+    // chokidar doesn't recheck folders it skipped (a code project's docs/, say) when the
+    // ignore rule changes, so watch the folder afresh under the new choice.
+    if (this.watcher && (await isDir(rootPath))) {
+      await this.watcher.unwatch(rootPath);
+      this.watcher.add(rootPath);
+    }
     await this.enqueue(async () => {
       await this.scan([root]);
     });

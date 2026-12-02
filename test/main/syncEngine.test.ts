@@ -952,6 +952,31 @@ describe('SyncEngine', () => {
       expect(engine.status().newFiles).toEqual([]);
     });
 
+    it('[PICK-13] after Choose Files… in a code project, new Markdown files are reported live', async () => {
+      const ctx = await setup();
+      const proj = path.join(await makeTmpDir(), 'proj');
+      await writeAt(proj, 'CLAUDE.md', '# project\n');
+      await writeAt(proj, 'docs/plan.md', '# plan\n');
+      ctx.roots = [
+        ...ctx.roots,
+        { path: proj, scope: 'project', userAdded: true },
+      ];
+      // The start-up follow-up rescan runs early, so only the watcher can see the new file.
+      const engine = await startEngine(ctx, 50, 50);
+      await sleep(250);
+
+      await engine.setRootChoice(proj, {
+        included: ['docs/plan.md'],
+        skipped: [],
+      });
+      expect((await byName(ctx.vault, 'docs/plan'))?.tool).toBe('Markdown');
+      await writeAt(proj, 'docs/next.md', '# next\n');
+      await waitFor(() => engine.status().newFiles.length > 0);
+      expect(engine.status().newFiles).toEqual([
+        { folder: proj, files: ['docs/next.md'] },
+      ]);
+    });
+
     it('[PICK-11] new files are reported again after a restart', async () => {
       const ctx = await setup();
       const folder = await chosenFolder(ctx);
