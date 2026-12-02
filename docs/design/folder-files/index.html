@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choose Folder Files</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet">
+<style>
+/* Mockup only. Colors and sizes follow src/renderer/styles.css. Sample data is made up. */
+:root{
+  --bg:#f0eee6;--paper:#fdfcf8;--line:#ddd9cc;--text:#2b2a27;--muted:#7a776d;
+  --accent:#d97757;--accent-dark:#c0613f;--accent-soft:#f6e2d8;--accent-ink:#8f3f22;
+  --add:#dce8c8;--del:#f5d6cc;--hover:#e7e4d9;--hover-soft:#f6f4ec;
+  --serif:'Newsreader',Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --top:20px;          /* every column's first row starts here (item 6) */
+}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d5ca;color:var(--text);font:14px/1.5 var(--sans)}
+button{font:inherit;color:inherit}
+/* --- mockup controls (not part of the app) --- */
+.ctl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:10px 16px;background:#2b2a27;color:#f0eee6;font-size:13px}
+.ctl b{font-weight:600;margin-right:4px}
+.ctl .grp{display:flex;gap:4px;align-items:center}
+.ctl button{background:#4a4740;border:0;border-radius:6px;padding:4px 10px;color:#f0eee6;cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--accent);color:#fff}
+.ctl .hint{opacity:.7}
+.frame{margin:16px auto;max-width:1240px;height:760px;border-radius:12px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.25);display:grid;grid-template-columns:var(--lw,260px) minmax(0,1fr);background:var(--bg);position:relative}
+.rz{position:absolute;top:0;bottom:0;width:7px;cursor:col-resize;z-index:4;touch-action:none}
+.rz::after{content:'';position:absolute;left:2px;top:0;bottom:0;width:3px;background:transparent;transition:background .12s}
+.rz:hover::after,.rz.drag::after{background:#b5562f}
+.rz.left{left:calc(var(--lw,260px) - 4px)}
+.rz.right{right:calc(var(--rw,200px) - 4px)}
+/* --- sidebar --- */
+.side{border-right:1px solid var(--line);padding:var(--top) 10px 14px;display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 12px;font-family:var(--serif);font-weight:500;font-size:24px;line-height:1}
+.brand svg{flex:none}
+.nav{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.tiles{display:flex;gap:2px;padding:2px;background:var(--hover);border-radius:8px}
+.tiles button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:5px 4px;border:0;border-radius:6px;background:none;color:#5f5c54;font-size:12px;cursor:pointer;transition:transform .12s, background .15s}
+.tiles button:active{transform:scale(.95)}
+.tiles button[aria-pressed=true]{background:var(--paper);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(43,42,39,.12)}
+.tiles button.page-on{color:var(--accent-ink);font-weight:600}
+.tiles button.page-on svg{color:var(--accent)}
+.sbox{display:flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--muted);font-size:13px;cursor:text;transition:box-shadow .15s}
+.sbox.on{box-shadow:0 0 0 2px var(--accent) inset;color:var(--text)}
+.sbox input{border:0;outline:0;background:none;font:inherit;color:var(--text);flex:1;min-width:0}
+.sbox kbd{font:11px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.scroll{flex:1;min-height:0;overflow:auto;padding-right:2px}
+.foot{border-top:1px solid var(--line);padding-top:10px;margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#5f5c54}
+.foot .add{align-self:stretch;margin-top:4px;padding:7px;border:1px dashed #b5562f;border-radius:8px;background:none;cursor:pointer;display:flex;gap:6px;justify-content:center;align-items:center;font-size:12px}
+.foot a{color:#5f5c54}
+/* Not-connected footer options (v4 follow-up, owner to pick) */
+.foot .fbtn{align-self:stretch;height:34px;margin:0;padding:0 10px;border-radius:8px;background:none;cursor:pointer;display:flex;gap:7px;justify-content:center;align-items:center;font:600 12px var(--sans);color:#5f5c54}
+.foot .fbtn.add{border:1px dashed #b5562f;font-weight:400}
+.foot .fbtn.connect{border:1px solid #b5562f;color:#b5562f}
+.foot.offA{gap:8px}
+.foot .offline{color:var(--muted);font-size:12px}
+.foot.one{gap:8px;align-items:stretch}
+.foot .offrow{gap:10px}
+.foot .offrow > span:first-child{flex:1 1 auto;min-width:0;line-height:1.35}
+.foot .offrow > a{flex:none}
+.foot .slink{color:#b5562f;font-weight:600;text-decoration:none;white-space:nowrap}
+.foot .slink:hover{text-decoration:underline}
+.foot .clink{white-space:nowrap}
+.foot .bad2{color:#a2321a}
+.foot .ok2{color:var(--text)}
+.foot .ok2 svg{vertical-align:-2px;margin-left:2px}
+.foot .ok2 .when{color:var(--muted);margin-left:6px;white-space:nowrap}
+.dots2::after{content:'...';display:inline-block;width:1.1em;text-align:left;animation:dots 1.6s steps(1,end) infinite}
+@media (prefers-reduced-motion:reduce){.dots2::after{animation:none;content:'…'}}
+.foot .offrow{display:flex;justify-content:space-between;align-items:center;padding:0 2px}
+.foot .clink{color:#b5562f;font-weight:600;text-decoration:none}
+.foot .clink:hover{text-decoration:underline}
+/* folder tree */
+.fold{list-style:none;margin:0;padding:0}
+.frow{display:flex;align-items:center;gap:6px;min-height:28px;padding:3px 4px;border-radius:6px;cursor:pointer;user-select:none}
+.frow:hover{background:var(--hover)}
+.frow.top{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#3d3b35}
+.frow.sub{font-size:13px;color:#3d3b35}
+.frow .x{margin-left:auto}
+.x{opacity:0;border:0;background:none;cursor:pointer;color:#7a776d;width:22px;height:22px;border-radius:5px;display:grid;place-items:center}
+.frow:hover .x,.srow:hover .x,.x:focus-visible{opacity:1}
+.srow .x{width:26px;height:26px}
+.frow .x:hover,.srow .x:hover{background:#ddd9cc;color:#a2321a}
+.chev{transition:transform .15s;flex:none}
+.kids{margin-left:11px;padding-left:9px;border-left:2px solid var(--line)}
+.badge{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff;flex:none}
+.srow{display:flex;align-items:center;min-height:28px;border-radius:6px;padding:0 0 0 8px;cursor:pointer;font-size:13px}
+.srow:hover{background:var(--hover)}
+.srow.sel{background:var(--accent-soft);color:var(--accent-ink)}
+.srow .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 0}
+.srow .acts{display:flex;align-items:center;gap:2px;margin-left:8px;flex:none}
+.stat{width:26px;height:26px;border:0;border-radius:6px;background:none;display:grid;place-items:center;cursor:pointer;flex:none}
+.stat:hover{background:#ddd9cc}
+.up{width:22px;height:22px;border:0;border-radius:5px;background:none;display:grid;place-items:center;cursor:pointer;color:#b5562f}
+.up:hover{background:#ecc9b8}
+.spin{animation:spin .9s linear infinite;transform-origin:50% 50%}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.dots{position:absolute;left:100%;bottom:0;text-align:left;white-space:nowrap}
+.dots::after{content:'...';animation:dots 1.6s steps(1,end) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+@media (prefers-reduced-motion:reduce){.dots::after{animation:none;content:'…'}}
+.ftxt.good{color:var(--text);text-align:center}
+/* Only the words are centered. The check mark hangs off their right edge. */
+.hang{position:relative;display:inline-block}
+.hang-icon{position:absolute;left:100%;top:50%;margin-left:6px;transform:translateY(-50%);display:flex}
+.ftxt.bad{color:#a2321a;font-weight:600;text-align:center}
+.pick{max-width:1240px;margin:16px auto 0;display:flex;flex-wrap:wrap;gap:10px;padding:0 4px}
+.pick button{display:flex;flex-direction:column;align-items:stretch;gap:6px;border:2px solid transparent;border-radius:10px;background:var(--bg);padding:8px 10px 10px;cursor:pointer;min-width:150px}
+.pick button[aria-pressed=true]{border-color:var(--accent)}
+.pick .lab{font-size:11px;color:var(--muted);text-align:left}
+.pick .row{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#3d3b35}
+.gnote{font-size:11.5px;color:var(--muted);padding:0 8px 6px 8px;line-height:1.35}
+/* backup view */
+.bhead{display:flex;align-items:center;gap:7px;min-height:30px;padding:4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#3d3b35;cursor:pointer;border-radius:6px}
+.bhead:hover{background:var(--hover)}
+.gicon{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;flex:none}
+.bhead .up{margin-left:auto}
+/* --- main --- */
+.main{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.page{flex:1;min-height:0;overflow:auto;padding:var(--top) 32px 32px}
+.h1{font-family:var(--serif);font-weight:500;font-size:28px;line-height:1;margin:0 0 14px}
+.search-in{width:100%;max-width:816px;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--paper);border:1px solid var(--line);border-radius:8px}
+.search-in input{border:0;outline:0;background:none;font:inherit;flex:1}
+.res{list-style:none;margin:14px 0 0;padding:0;max-width:816px;border-top:1px solid var(--line)}
+.res li{display:flex;align-items:flex-start;gap:12px;padding:12px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+.res li:hover{background:var(--hover-soft)}
+.res .t{font-family:var(--serif);font-size:19px;font-weight:500}
+.res .m{font-size:12px;color:var(--muted)}
+.res .hit{margin-top:6px;font:12.5px/1.45 var(--mono);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:#4a4740;white-space:pre-wrap}
+.res .hit .ln{color:#a8a395;margin-right:8px}
+mark{background:#f6d3a8;color:inherit;border-radius:2px;padding:0 1px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--hover);color:#5f5c54;margin-left:8px;vertical-align:3px}
+.tag.del{background:var(--del);color:var(--accent-ink)}
+.time{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;padding-top:4px}
+.empty{color:var(--muted);font-size:13px;margin-top:16px}
+.viewer{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--rw,200px);position:relative}
+.vbar{display:flex;align-items:center;gap:12px;height:32px;margin-bottom:18px}
+.crumbs{flex:1;min-width:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs .sep{margin:0 6px;color:#b5b0a3}
+.ibtns{display:flex;gap:2px;flex:none}
+.ib{width:32px;height:32px;border:0;border-radius:8px;background:none;display:grid;place-items:center;cursor:pointer;color:#4a4740}
+.ib:hover{background:var(--hover)}
+.ib[aria-pressed=true]{background:var(--hover);color:var(--accent-ink)}
+.vtitle{margin:0 0 12px;overflow-wrap:anywhere}
+.hhead{display:flex;align-items:center;gap:8px}
+.hhead h2{flex:1;min-width:0}
+.frame.narrow{max-width:760px}
+.hist h2{height:32px;line-height:32px;white-space:nowrap}
+.ver small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.viewer.nohist{grid-template-columns:minmax(0,1fr)}
+.histbtn{display:inline-flex;align-items:center;gap:6px}
+.histbtn[aria-pressed=true]{background:var(--hover);border-color:#c9c4b5}
+.vpage{overflow:auto;padding:var(--top) 32px 32px}
+.titlerow{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.titlerow .h1{flex:1 1 220px;margin-bottom:6px}
+.btn{padding:6px 14px;border:1px solid var(--line);background:var(--paper);border-radius:18px;cursor:pointer;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--hover-soft)}
+.meta{font-size:13px;color:var(--muted);margin:0 0 14px}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;font-size:13px}
+.bar label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.bar input{accent-color:var(--accent)}
+.note{font-size:13px;color:#5f5c54;background:var(--hover-soft);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:16px}
+.note.warn{background:var(--accent-soft);border-color:#ecc3b1;color:var(--accent-ink)}
+.doc{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:22px 26px;font:13px/1.65 var(--mono);white-space:pre-wrap}
+.hist{border-left:1px solid var(--line);padding:var(--top) 14px 14px;overflow:auto}
+.hist h2{font-family:var(--serif);font-weight:500;font-size:20px;line-height:1;margin:0 0 14px}
+.ver{padding:8px 10px;border-radius:8px;font-size:13px;cursor:pointer}
+.ver:hover{background:var(--hover)}
+.ver.on{background:var(--paper);box-shadow:0 1px 2px rgba(43,42,39,.12)}
+.ver small{display:block;color:var(--muted);font-size:12px}
+.guide{position:absolute;left:0;right:0;height:0;border-top:1px dashed #d97757;pointer-events:none;opacity:.8}
+.guide span{position:absolute;right:6px;top:-16px;font-size:10px;color:#d97757;background:var(--bg);padding:0 4px}
+/* dialog */
+.scrim{position:absolute;inset:0;background:rgba(43,42,39,.35);display:grid;place-items:center;z-index:5}
+.dlg{width:520px;background:var(--paper);border-radius:16px;padding:28px 32px 24px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dlg h3{font-family:var(--serif);font-weight:500;font-size:26px;margin:0 0 6px}
+.dlg .sub{font-size:13px;color:var(--muted);margin:0 0 14px}
+.dlg p{margin:0 0 10px}
+.dlg .btns{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.dlg .pri{background:#b5664a;color:#fff;border:0;font-weight:600;padding:8px 18px;border-radius:20px;cursor:pointer}
+.dlg .pri.danger{background:#a2321a}
+.dlg .sec{background:none;border:1px solid var(--line);padding:8px 18px;border-radius:20px;cursor:pointer}
+/* --- folder files (new in this mockup) --- */
+.dlg.pickdlg{width:540px;display:flex;flex-direction:column;max-height:640px}
+.pickdlg .auto{font-size:13px;color:var(--muted);margin:0 0 12px}
+.plist{border:1px solid var(--line);border-radius:10px;background:#fff;overflow:auto;min-height:0;flex:1 1 auto;max-height:300px}
+.prow{display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:13px;cursor:pointer;border-top:1px solid #efece3}
+.prow:first-child{border-top:0}
+.prow:hover{background:var(--hover-soft)}
+.prow.all{position:sticky;top:0;background:var(--paper);font-weight:600;border-bottom:1px solid var(--line);z-index:1}
+.prow .path{font-family:var(--mono);font-size:12.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prow .path .dir{color:var(--muted)}
+.prow .why{font-size:11.5px;color:var(--muted);flex:none}
+.cb{width:16px;height:16px;border-radius:4px;border:1.5px solid #a8a395;background:#fff;display:grid;place-items:center;flex:none}
+.cb.on,.cb.some{background:#b5664a;border-color:#b5664a}
+.pickdlg .count{font-size:12.5px;color:var(--muted);margin-right:auto;align-self:center}
+.pickdlg .btns{align-items:center}
+.status-banner{background:var(--accent-soft);border-bottom:1px solid #ecc3b1;color:var(--accent-ink);padding:10px 16px;font-size:13px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.status-banner > span{flex:1 1 240px;min-width:0}
+.banner-btn{display:inline-flex;align-items:center;gap:6px;flex:none;font-weight:600;color:var(--accent-ink);background:var(--paper);border:1px solid #ecc3b1;border-radius:14px;padding:4px 12px;min-height:28px;cursor:pointer}
+.banner-btn:hover{background:#fff}
+.banner-btn.quiet{background:none;border-color:transparent}
+.banner-btn.quiet:hover{background:rgba(143,63,34,.1)}
+.cmenu{position:fixed;z-index:9;background:rgba(246,245,242,.97);border:1px solid #cfcbbf;border-radius:7px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;font-size:13px;min-width:170px}
+.cmenu div{padding:3px 12px;border-radius:4px;cursor:default}
+.cmenu div:hover{background:#3b82f6;color:#fff}
+.mdicon{display:inline-flex;vertical-align:-2px;margin-right:4px}
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:#f0eee6;font-size:13px;padding:8px 14px;border-radius:8px;z-index:6}
+/* notes panel */
+.notes{max-width:1240px;margin:0 auto 40px;padding:0 4px;font-size:13px;color:#3d3b35;columns:2;column-gap:32px}
+.notes h3{font-family:var(--serif);font-size:18px;margin:0 0 6px;break-after:avoid}
+.notes li{margin-bottom:4px;break-inside:avoid}
+</style>
+</head>
+<body>
+<div class="ctl" role="toolbar" aria-label="Mockup controls">
+  <div class="grp"><b>Try</b>
+    <button data-act="add">1. Add folder grok-routines</button>
+    <button data-act="newfile">2. A new routine appears</button>
+    <button data-act="reset">Start over</button></div>
+  <span class="hint">Then right-click grok-routines under Projects for Choose Files…</span>
+</div>
+
+<div class="frame" id="app"></div>
+
+<div class="notes">
+  <h3>What this mockup shows (choose folder files)</h3>
+  <ol>
+    <li><b>Add folder</b> (the dashed button, or Try → 1) on a folder of plain Markdown routines opens <b>Choose files</b>. Every <code>.md</code> and <code>.mdc</code> file in it and its subfolders is listed and ticked, except README, CHANGELOG, LICENSE, CONTRIBUTING and CODE_OF_CONDUCT, which start unticked.</li>
+    <li><b>Select all</b> shows a dash while some files are ticked. Click it to tick everything, and click again to untick everything.</li>
+    <li>Ticked files appear under Projects › grok-routines. They show <b>Markdown</b> with a grey document icon where other specs show their tool.</li>
+    <li>Try → 2 adds a new routine to the folder. The banner asks about it. <b>Review</b> opens the same list with only the new file, and <b>Skip</b> leaves it out without asking again. Until then it isn't saved.</li>
+    <li>Right-click grok-routines under Projects for <b>Choose Files…</b>. Unticking a saved routine moves it to Deleted with its history kept. Ticking the README adds it.</li>
+    <li>Specs a known tool finds in a project (like <code>CLAUDE.md</code>) stay automatic and aren't listed. The dialog says how many there are.</li>
+  </ol>
+</div>
+
+<script>
+const S = { nav:'B', logo:'right', busy:'1', guides:'0', projIcon:'code', foot:'A', hist:true, lw:260, rw:200, width:'wide', histOver:false, copied:false,
+  sideView:'folders', page:'search', sel:null, q:'', dialog:null,
+  closed:new Set(), deleted:new Set(), searchFocus:false };
+
+const TOOLS = {
+  'Claude Code':{b:'CC',c:'#d97757',line:'#f0cbbb'},
+  'Codex':{b:'Cx',c:'#3f7d62',line:'#c6ddd1'},
+  'Cursor':{b:'Cu',c:'#3d3b35',line:'#cfcbbf'},
+};
+// status: ok | wait | local | err
+const SPECS = [
+  {id:'claude-md',name:'CLAUDE.md',tool:'Claude Code',type:'Memory',st:'ok',t:'2 min ago',unread:true,
+   text:'# Working rules\n\nRun npm test before every commit.\nKeep pull requests small.\nNever push to main directly.'},
+  {id:'pdf',name:'pdf-tools',tool:'Claude Code',type:'Skills',st:'wait',t:'Just now',unread:true,
+   text:'---\nname: pdf-tools\ndescription: Read, merge and split PDFs\n---\n\nUse pypdf for merging. Check page counts after.'},
+  {id:'commit',name:'commit-helper',tool:'Claude Code',type:'Skills',st:'ok',t:'Yesterday',
+   text:'Write the commit subject in the imperative.\nMention the tests you ran in the body.'},
+  {id:'review',name:'review',tool:'Claude Code',type:'Commands',st:'wait',t:'1 min ago',
+   text:'Review the diff for correctness first.\nThen check that new code has tests.\nFlag anything that changes behavior without a spec update.'},
+  {id:'deploy',name:'deploy',tool:'Claude Code',type:'Commands',st:'err',t:'3 days ago',
+   text:'Build, then deploy to staging.\nRun the smoke tests before promoting.'},
+  {id:'agents',name:'AGENTS.md',tool:'Codex',type:'Memory',st:'ok',t:'Last week',
+   text:'Prefer small functions.\nAlways add tests for bug fixes.'},
+  {id:'react',name:'react-style',tool:'Cursor',type:'Rules',st:'local',t:'4 days ago',
+   text:'Use function components and hooks.\nCo-locate tests next to components.'},
+  {id:'proj-claude',name:'CLAUDE.md (spec-vault)',tool:'Claude Code',type:'Memory',project:'spec-vault',st:'local',t:'Today',
+   text:'# Spec Vault\n\nCustomer experience and adoption drive decisions.\nnpm test runs all tests.'},
+  {id:'old-proj',name:'CLAUDE.md (Spec Vault Test)',tool:'Claude Code',type:'Memory',gone:'project',project:'Spec Vault Test',st:'ok',t:'2 days ago',
+   text:'# Test project\n\nScratch rules for trying the app.'},
+  {id:'rn',name:'release-notes',tool:'Claude Code',type:'Skills',gone:'file',st:'ok',t:'5 days ago',
+   text:'---\nname: release-notes\n---\n\nSummarize merged PRs since the last tag.\nGroup by feature, fix and docs.'},
+];
+
+const ico = {
+  search:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  folder:(s=13,c='currentColor',f='none')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="${f}" stroke="${c}" stroke-width="2" stroke-linejoin="round" style="flex:none"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`,
+  upload:(s=13,w=2.4)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 19h14"/></svg>`,
+  chev:(o)=>`<svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${o?90:0}deg)"><path d="M9 6l6 6-6 6"/></svg>`,
+  check:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  lock:(c='#4a4740',s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+  err:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a2321a" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  spin:(s=15,c='#b5562f')=>`<svg class="spin" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5" stroke="${c}" opacity=".22"/><path d="M12 3.5a8.5 8.5 0 0 1 8.5 8.5" stroke="${c}"/></svg>`,
+  x:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  trash:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  logo:(s=24)=>`<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><path d="M19 31Q19 27 23 27H39L45 33H77Q81 33 81 37V75Q81 79 77 79H23Q19 79 19 75Z" fill="#eab49d"/><g transform="rotate(-7 51 42)"><rect x="35" y="17" width="32" height="42" rx="3" fill="#fffdf8" stroke="#d26b47" stroke-width="3.5"/><path d="M41 27H61M41 34H55" stroke="#d26b47" stroke-width="3.5" stroke-linecap="round"/></g><path d="M17 47Q17 44 20 44H80Q83 44 83 47L80 76Q79.5 79 76 79H24Q20.5 79 20 76Z" fill="#d26b47"/></svg>`,
+};
+const PROJ_ICONS = {
+  code:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>',
+  briefcase:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linejoin="round" style="flex:none"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg>',
+  branch:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 7.2v9.6M18 10.2c0 4-5 3.5-10.5 7"/></svg>',
+  terminal:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M13 15h4"/></svg>',
+  repo:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7h6"/></svg>',
+  box:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>',
+  stack:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>',
+};
+const statIcon = (st)=> st==='ok'?ico.check : st==='wait'?ico.spin() : st==='local'?ico.lock() : ico.err;
+const statLabel = (st)=> st==='ok'?'Backed up. Click to lock it to this Mac' : st==='wait'?'Waiting to back up. Click to lock it to this Mac' : st==='local'?'Locked to this Mac. Click to back it up again':'Couldn’t back up. Click to lock it to this Mac';
+const esc = s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const live = ()=>SPECS.filter(s=>!S.deleted.has(s.id));
+const spec = id=>SPECS.find(s=>s.id===id);
+
+function specRow(s,{upload=false,del=false}={}){
+  return `<div class="srow ${S.sel===s.id&&S.page==='viewer'?'sel':''}" data-open="${s.id}">
+    <span class="nm">${esc(s.name)}</span>
+    <span class="acts">
+      ${upload?`<button class="up" title="Back up this spec now" aria-label="Back up ${esc(s.name)} now" data-up="${s.id}">${ico.upload(13,2.6)}</button>`:''}
+      ${del?`<button class="x" title="Delete from Spec Vault" aria-label="Delete ${esc(s.name)} from Spec Vault" data-del="${s.id}">${ico.x}</button>`
+           :`<button class="stat" title="${statLabel(s.st)}" aria-label="${statLabel(s.st)}" data-lock="${s.id}">${statIcon(s.st)}</button>`}
+    </span></div>`;
+}
+function folder(key,label,headHtml,kidsHtml,{top=false,line='var(--line)',extra=''}={}){
+  const open=!S.closed.has(key);
+  return `<li><div class="frow ${top?'top':'sub'}" data-tog="${key}">${ico.chev(open)}${headHtml}<span>${label}</span>${extra}</div>
+    ${open?`<div class="kids" style="border-color:${line}">${kidsHtml}</div>`:''}</li>`;
+}
+function foldersView(){
+  const L=live(); let h='<ul class="fold">';
+  for(const [tool,t] of Object.entries(TOOLS)){
+    const mine=L.filter(s=>s.tool===tool&&!s.project&&!s.gone); if(!mine.length) continue;
+    const types=[...new Set(mine.map(s=>s.type))];
+    const kids='<ul class="fold">'+types.map(ty=>folder(tool+ty,ty,ico.folder(13,t.c),mine.filter(s=>s.type===ty).map(s=>specRow(s)).join(''),{line:t.line})).join('')+'</ul>';
+    h+=folder(tool,tool,`<span class="badge" style="background:${t.c}">${t.b}</span>`,kids,{top:true,line:t.line});
+  }
+  const projs=L.filter(s=>s.project&&!s.gone);
+  if(projs.length){
+    const kids='<ul class="fold">'+[...new Set(projs.map(s=>s.project))].map(p=>folder('p-'+p,p,ico.folder(13,'#8a867b'),projs.filter(s=>s.project===p).map(s=>specRow(s)).join(''),
+      {extra:`<button class="x" title="Remove folder" aria-label="Remove ${p} from Spec Vault" data-rmproj="${p}">${ico.trash}</button>`})).join('')+'</ul>';
+    h+=folder('projects','Projects',PROJ_ICONS[S.projIcon],kids,{top:true});
+  }
+  const gone=L.filter(s=>s.gone);
+  if(gone.length){
+    const gp=[...new Set(gone.filter(s=>s.gone==='project').map(s=>s.project))];
+    let kids='<div class="gnote">Previous saved versions still exist</div><ul class="fold">';
+    kids+=gp.map(p=>folder('g-'+p,p,ico.folder(13,'#8a867b'),gone.filter(s=>s.project===p).map(s=>specRow(s,{del:true})).join(''),
+      {extra:`<button class="x" title="Delete from Spec Vault" aria-label="Delete ${p} from Spec Vault" data-delproj="${p}">${ico.x}</button>`})).join('');
+    kids+='</ul>'+gone.filter(s=>s.gone!=='project').map(s=>specRow(s,{del:true})).join('');
+    h+=folder('deleted','Deleted',ico.trash,kids,{top:true});
+  }
+  return h+'</ul>';
+}
+function backupView(){
+  if(S.busy==='off') return '';
+  const L=live().filter(s=>!s.gone);
+  const groups=[
+    ['locked','Locked','#4a4740','#c9c4b5',ico.lock('#fff',11),L.filter(s=>s.st==='local')],
+    ['needs','Needs backing up','#b5562f','#ecc9b8',ico.upload(11,2.8),L.filter(s=>s.st==='wait'||s.st==='err')],
+    ['backed','Backed up','#3f6b2a','#cfdcc0','<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',L.filter(s=>s.st==='ok')],
+  ];
+  return groups.filter(g=>g[5].length).map(([k,label,c,line,gi,list])=>{
+    const open=!S.closed.has('b-'+k);
+    return `<div><div class="bhead" data-tog="b-${k}">${ico.chev(open)}<span class="gicon" style="background:${c}">${gi}</span><span>${label}</span>
+      ${k==='needs'?`<button class="up" title="Back up all now" aria-label="Back up all now" data-upall="1">${ico.upload(13,2.6)}</button>`:''}</div>
+      ${open?`<div class="kids" style="border-color:${line}">${list.map(s=>specRow(s,{upload:k==='needs'})).join('')}
+      ${k==='locked'?'<div class="gnote">New edits stay on this Mac. GitHub keeps the last backed-up copy.</div>':''}</div>`:''}</div>`;
+  }).join('');
+}
+function nav(){
+  const busy=S.busy==='1';
+  const backupTile=`<button aria-pressed="${S.sideView==='backup'}" data-side="backup">${busy?ico.spin(12,'currentColor'):ico.upload(12,2.4)}<span>Backup</span></button>`;
+  const foldersTile=`<button aria-pressed="${S.sideView==='folders'}" data-side="folders">${ico.folder(12)}<span>Folders</span></button>`;
+  if(S.nav==='A'){
+    return `<div class="nav"><div class="tiles">
+      <button class="${S.page==='search'?'page-on':''}" data-page="search" aria-current="${S.page==='search'?'page':'false'}">${ico.search}<span>Search</span></button>
+      ${foldersTile}${backupTile}</div></div>`;
+  }
+  return `<div class="nav">
+    <label class="sbox ${S.page==='search'?'on':''}" data-page="search">${ico.search}<input id="sideq" placeholder="Search specs" value="${esc(S.q)}" aria-label="Search specs"><kbd>⌘K</kbd></label>
+    <div class="tiles">${foldersTile}${backupTile}</div></div>`;
+}
+function footer(){
+  // One-line footer in every backup state (owner's pick, 2026-12-01): status on the left, its one action on the right.
+  let left, right;
+  if(S.busy==='off'){ left='<span class="offline">Not backed up yet</span>'; right='<a href="#" class="clink">Connect GitHub</a>'; }
+  else if(S.busy==='1'){ left='<span class="offline" aria-label="Backing up…">Backing up<span class="dots2" aria-hidden="true"></span></span>'; right='<a href="#" class="slink">GitHub settings</a>'; }
+  else if(S.busy==='err'){ left='<span class="bad2">Can’t reach GitHub. Retrying in 30s.</span>'; right='<a href="#" class="slink">GitHub settings</a>'; }
+  else { left=`<span class="ok2">Backed up ${ico.check}<span class="when">Just now</span></span>`; right='<a href="#" class="slink">GitHub settings</a>'; }
+  return `<div class="foot one"><div class="offrow">${left}${right}</div>
+    <button class="fbtn add" data-addfolder="1">${ico.folder(13)} Add folder</button></div>`;
+}
+function hitLine(s,q){
+  const lines=s.text.split('\n'); const i=lines.findIndex(l=>l.toLowerCase().includes(q));
+  if(i<0) return '';
+  const l=lines[i]; const j=l.toLowerCase().indexOf(q);
+  return `<div class="hit"><span class="ln">${i+1}</span>${esc(l.slice(0,j))}<mark>${esc(l.slice(j,j+q.length))}</mark>${esc(l.slice(j+q.length))}</div>`;
+}
+function searchPage(){
+  const q=S.q.trim().toLowerCase();
+  const L=live();
+  const list=q?L.filter(s=>(s.name+' '+s.tool+' '+s.type).toLowerCase().includes(q)||s.text.toLowerCase().includes(q)):L;
+  const box = S.nav==='A'
+    ? `<label class="search-in">${ico.search}<input id="mainq" placeholder="Search names and text inside specs" value="${esc(S.q)}" aria-label="Search specs"></label>`
+    : '';
+  return `<div class="page"><h1 class="h1">${q?`Results for “${esc(S.q.trim())}”`:'Recent'}</h1>${box}
+    ${list.length?`<ul class="res">${list.map(s=>`<li data-open="${s.id}"><div style="flex:1;min-width:0">
+      <div class="t">${esc(s.name)}${s.gone?'<span class="tag del">Deleted</span>':''}${s.st==='local'?'<span class="tag">Locked</span>':''}</div>
+      <div class="m">${metaFor(s)}</div>${q?hitLine(s,q):''}</div>
+      <span class="time">${s.t}</span><button class="stat" data-lock="${s.id}" title="${statLabel(s.st)}">${s.gone?'':statIcon(s.st)}</button></li>`).join('')}</ul>`
+      :`<p class="empty">No specs match “${esc(S.q.trim())}”.</p>`}</div>`;
+}
+// History opens over the text when a column would leave the text thinner than 420 px.
+// Version history is always a right sidebar. When the window is short of room it narrows toward its minimum first,
+// and the window can't get narrower than the sidebar + 320 px of text + the panel's minimum.
+function histWidth(){const fw=document.getElementById('app').clientWidth||1240;return Math.max(LIM.right[0], Math.min(S.rw, fw - S.lw - 320));}
+function viewer(){
+  const s=spec(S.sel);
+  const gone=s.gone, locked=s.st==='local';
+  const narrow=false;
+  const showHist = S.hist;
+  const I = {
+    copy:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>',
+    copied:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3f6b2a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    gh:'<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>',
+    hist:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
+  };
+  const crumbs=s.tool==='Markdown' ? `<span class="mdicon">${mdIcon(13)}</span>Markdown<span class="sep">›</span>${esc(s.project)}` : [s.tool, s.type].concat(s.project?[s.project]:[]).map(esc).join('<span class="sep">›</span>');
+  const tools=`<div class="vbar"><div class="crumbs">${crumbs}${gone?'<span class="tag del">Deleted</span>':''}</div>
+    <div class="ibtns">
+      <button class="ib" title="${S.copied?'Copied':'Copy this version'}" aria-label="Copy this version" data-copy="1">${S.copied?I.copied:I.copy}</button>
+      ${!locked&&!gone?`<button class="ib" title="Open on GitHub" aria-label="Open on GitHub">${I.gh}</button>`:''}
+      <button class="ib" aria-pressed="${!!showHist}" title="${showHist?'Hide':'Show'} version history" aria-label="Version history" data-hist="1">${I.hist}</button>
+    </div></div>`;
+  const panel=`<aside class="hist ${narrow?'over':''}"><div class="hhead"><h2>Version history</h2>${false?'<button class="ib hclose" title="Close version history" aria-label="Close version history" data-hist="1">'+ico.x+'</button>':''}</div>
+      <div class="ver on">Current<small>${s.t}</small></div>
+      <div class="ver">Earlier version<small>Nov 24, 3:12 PM</small></div>
+      <div class="ver">First saved<small>Nov 20, 9:40 AM</small></div></aside>`;
+  return `<div class="viewer ${showHist&&!narrow?'':'nohist'}"><div class="vpage">${tools}
+    <h1 class="h1 vtitle">${esc(s.name)}</h1>
+    ${gone?`<div class="note warn">${gone==='file'?'The original file was deleted.':gone==='picked'?'You took this file out of Spec Vault.':'You removed this project folder.'} Every saved version is still here. Use Copy to get it back.</div>`:''}
+    ${!gone?`<div class="bar"><label><input type="checkbox" ${locked?'checked':''} data-lock="${s.id}"> Always local</label>
+      ${locked?'<span style="color:var(--muted)">New edits stay on this Mac. GitHub keeps the last backed-up copy.</span>':''}</div>`:''}
+    <div class="doc">${esc(s.text)}</div></div>
+    ${showHist?panel:''}${showHist&&!narrow?'<div class="rz right" data-rz="right" title="Drag to resize. Double-click to reset."></div>':''}</div>`;
+}
+function dialog(){
+  const d=S.dialog; if(!d) return ''; if(d.kind==='pick') return pickDialog(d);
+  let h='',sub='',body='',btn='',danger=false;
+  if(d.kind==='lock'){const s=spec(d.id);
+    if(s.st==='local'){h='Back up again?';body='<p>Your latest version goes up in the next backup.</p>';btn='Back up again';}
+    else{h='Lock to this Mac?';body='<p>New edits stay on this Mac and aren’t backed up.</p><p>The copy already on GitHub stays as it is.</p>';btn='Lock';}
+    sub=`${esc(s.name)} · ${s.tool}`;}
+  if(d.kind==='rmproj'){h=`Remove “${esc(d.p)}”?`;sub='Project folder';
+    body='<p>Spec Vault stops watching this folder. Nothing in the folder changes.</p><p>Its specs move to Deleted, and their history stays on GitHub.</p>';btn='Remove';}
+  if(d.kind==='del'||d.kind==='delproj'){const nm=d.kind==='del'?spec(d.id).name:d.p;
+    h=`Delete “${esc(nm)}” from Spec Vault?`;sub=d.kind==='del'?'Spec':'Project and its specs';danger=true;
+    body='<p>It’s removed from Spec Vault.</p><p>The copy on GitHub stays as it is.</p>';btn='Delete';}
+  return `<div class="scrim"><div class="dlg" role="dialog" aria-modal="true"><h3>${h}</h3><p class="sub">${sub}</p>${body}
+    <div class="btns"><button class="sec" data-cancel="1">Cancel</button><button class="pri ${danger?'danger':''}" data-ok="1">${btn}</button></div></div></div>`;
+}
+// ---- Folder files (new in this mockup) ----
+const GROK='grok-routines';
+const FILES={
+  'grok-routines':{
+    'README.md':'# Grok routines\n\nMy scheduled Grok tasks. One file per routine.',
+    'daily/market-open.md':'Every weekday at 9:25 AM\n\nSummarize pre-market movers in my watchlist.\nFlag anything up or down more than 3%.',
+    'daily/news-digest.md':'Every day at 7 AM\n\nFive headlines on AI tooling, one line each.\nLink the source.',
+    'weekly/recap.md':'Sundays at 6 PM\n\nRecap the week from my notes folder.\nList open questions for Monday.',
+  },
+  'spec-vault':{
+    'README.md':'# Spec Vault',
+    'docs/plans/v4.md':'# v4 plan\n\nTask 1: search inside specs.',
+    'docs/release-checklist.md':'Run npm test.\nUpdate the README GIFs.',
+  },
+};
+const AUTO={'spec-vault':'1 spec from Claude Code is added automatically.'};
+const NEW_FILE='daily/weather-alert.md';
+const NEW_TEXT='Every day at 6 AM\n\nIf rain is likely after 4 PM, tell me to take an umbrella.';
+const SKIP_RE=/^(readme|changelog|license|contributing|code_of_conduct)\.(md|mdc)$/i;
+const defaultTick=p=>!SKIP_RE.test(p.split('/').pop());
+// File choice per project: {path: 'in' | 'skip' | 'new'}. Code projects have none until Choose Files… is saved.
+S.busy='0'; S.choice={}; S.newFile=false; S.menu=null; S.toast=null;
+const mdIcon=(s=13)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="#8a867b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h4"/></svg>`;
+const metaFor=s=> s.tool==='Markdown' ? `<span class="mdicon">${mdIcon(12)}</span>Markdown · ${esc(s.project)}` : `${s.type} · ${s.tool}`;
+const filesOf=p=>Object.keys(FILES[p]).concat(p===GROK&&S.newFile?[NEW_FILE]:[]).sort();
+const textOf=(p,f)=>f===NEW_FILE?NEW_TEXT:FILES[p][f];
+const nameOf=f=>f.replace(/\.(md|mdc)$/,'');
+function syncSpecs(p){
+  for(const f of filesOf(p)){
+    const id='f:'+p+':'+f; const s=spec(id); const c=S.choice[p]?.[f];
+    if(c==='in'){ if(!s) SPECS.push({id,name:nameOf(f),tool:'Markdown',type:'',project:p,st:'wait',t:'Just now',text:textOf(p,f)}); else if(s.gone==='picked') delete s.gone; }
+    else if(s&&!s.gone){ s.gone='picked'; }
+  }
+}
+function openPick(mode,p){
+  const ch=S.choice[p];
+  const files = mode==='review' ? filesOf(p).filter(f=>ch[f]==='new') : filesOf(p);
+  const ticks={};
+  for(const f of files){ const c=ch?.[f];
+    ticks[f] = mode==='later' ? (ch ? (c==='in' || (c==='new'&&defaultTick(f))) : false) : defaultTick(f); }
+  S.dialog={kind:'pick',mode,p,files,ticks};
+}
+function pickDialog(d){
+  const n=d.files.length, on=d.files.filter(f=>d.ticks[f]).length;
+  const allState = on===n?'on':on===0?'':'some';
+  const box=st=>`<span class="cb ${st}">${st==='on'?'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':st==='some'?'<svg width="10" height="10" viewBox="0 0 24 24" stroke="#fff" stroke-width="3.6" stroke-linecap="round"><path d="M6 12h12"/></svg>':''}</span>`;
+  const row=f=>{const i=f.lastIndexOf('/');return `<div class="prow" role="checkbox" aria-checked="${!!d.ticks[f]}" tabindex="0" data-tick="${esc(f)}">${box(d.ticks[f]?'on':'')}
+    <span class="path">${i>=0?`<span class="dir">${esc(f.slice(0,i+1))}</span>`:''}${esc(f.slice(i+1))}</span></div>`;};
+  const title = d.mode==='review' ? `New files in “${esc(d.p)}”` : `Choose files from “${esc(d.p)}”`;
+  const sub = d.mode==='review' ? 'Ticked files are saved and backed up. Unticked files are skipped and not asked about again.'
+            : 'Ticked files are saved and backed up. Spec Vault asks about new files when they appear.';
+  const btn = d.mode==='add'?'Add folder':d.mode==='review'?'Add files':'Save';
+  const all = n>1 ? `<div class="prow all" role="checkbox" aria-checked="${allState==='on'?'true':allState==='some'?'mixed':'false'}" tabindex="0" data-tickall="1">${box(allState)}<span>Select all</span></div>` : '';
+  return `<div class="scrim"><div class="dlg pickdlg" role="dialog" aria-modal="true"><h3>${title}</h3><p class="sub">${sub}</p>
+    ${d.mode==='later'&&AUTO[d.p]?`<p class="auto">${AUTO[d.p]}</p>`:''}
+    <div class="plist">${all}${d.files.map(row).join('')}</div>
+    <div class="btns"><span class="count">${on} of ${n} selected</span><button class="sec" data-cancel="1">Cancel</button><button class="pri" data-ok="1">${btn}</button></div></div></div>`;
+}
+function savePick(d){
+  const ch=S.choice[d.p]=S.choice[d.p]||{};
+  for(const f of d.files) ch[f]= d.ticks[f]?'in':'skip';
+  if(d.mode==='add'){ const c=d.files.filter(f=>d.ticks[f]).length; S.toast=`Added ${d.p}: found ${c} ${c===1?'spec':'specs'}.`; S.closed.delete('projects'); S.closed.delete('p-'+d.p); }
+  syncSpecs(d.p);
+}
+function banner(){
+  const p=Object.keys(S.choice).find(p=>filesOf(p).some(f=>S.choice[p][f]==='new')); if(!p) return '';
+  const n=filesOf(p).filter(f=>S.choice[p][f]==='new').length;
+  return `<div class="status-banner" role="status"><span>${n} new ${n===1?'file':'files'} in ${esc(p)}.</span>
+    <button class="banner-btn" data-review="${esc(p)}">Review</button><button class="banner-btn quiet" data-skip="${esc(p)}">Skip</button></div>`;
+}
+function menu(){
+  if(!S.menu) return '';
+  return `<div class="cmenu" role="menu" style="left:${S.menu.x}px;top:${S.menu.y}px"><div role="menuitem" data-choose="${esc(S.menu.p)}">Choose Files…</div><div role="menuitem" data-rmproj="${esc(S.menu.p)}">Remove Folder…</div></div>`;
+}
+const PROJ_NAMES={code:'Code brackets',briefcase:'Briefcase',stack:'Stack',branch:'Git branch',terminal:'Terminal',repo:'Repo book',box:'Box'};
+function render(){
+  document.querySelectorAll('.ctl button').forEach(b=>b.setAttribute('aria-pressed', S[b.dataset.k]===b.dataset.v));
+  const brand = S.logo==='left'
+    ? `<div class="brand">${ico.logo(26)}<span>Spec Vault</span></div>`
+    : `<div class="brand"><span>Spec Vault</span>${ico.logo(26)}</div>`;
+  const app=document.getElementById('app');
+  app.classList.toggle('narrow', S.width==='narrow');
+  app.style.setProperty('--lw', S.lw+'px'); app.style.setProperty('--rw', histWidth()+'px');
+  const guideTop = 20 + 26 + 12; // sidebar padding + brand + gap = first nav row
+  app.style.setProperty('--top', guideTop+'px');
+  app.innerHTML = `<nav class="side" style="padding-top:20px">${brand}${nav()}
+      <div class="scroll">${S.sideView==='folders'?foldersView():backupView()}</div>${footer()}</nav>
+    <div class="rz left" data-rz="left" title="Drag to resize. Double-click to reset."></div>
+    <main class="main">${banner()}${S.page==='viewer'?viewer():searchPage()}</main>
+    ${S.guides==='1'?`<div class="guide" style="top:${guideTop}px"><span>first row line</span></div>`:''}
+    ${dialog()}${menu()}${S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:''}`;
+  const qi=document.getElementById(S.nav==='A'?'mainq':'sideq');
+  if(qi&&S.searchFocus){qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length);}
+}
+document.querySelector('.ctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  const a=b.dataset.act; S.menu=null;
+  if(a==='add'){ if(S.choice[GROK]) showToast(`${GROK} is already added. Right-click it for Choose Files…`); else openPick('add',GROK); }
+  if(a==='newfile'){ if(!S.choice[GROK]) showToast(`Add ${GROK} first.`); else if(S.newFile) showToast('The new routine is already there.'); else { S.newFile=true; S.choice[GROK][NEW_FILE]='new'; } }
+  if(a==='reset'){ location.reload(); return; }
+  render();});
+function showToast(t){S.toast=t;render();clearTimeout(showToast.h);showToast.h=setTimeout(()=>{S.toast=null;render();},2600);}
+app_contextmenu();
+function app_contextmenu(){document.getElementById('app').addEventListener('contextmenu',e=>{
+  const r=e.target.closest('[data-tog^="p-"]'); if(!r) return; e.preventDefault();
+  S.menu={p:r.dataset.tog.slice(2),x:e.clientX,y:e.clientY}; render();});}
+const app=document.getElementById('app');
+app.addEventListener('input',e=>{if(e.target.id==='mainq'||e.target.id==='sideq'){S.q=e.target.value;S.page='search';S.searchFocus=true;render();}});
+app.addEventListener('click',e=>{
+  if(S.menu&&!e.target.closest('.cmenu')){S.menu=null;render();}
+  const pk=e.target.closest('[data-tick],[data-tickall],[data-addfolder],[data-review],[data-skip],[data-choose]');
+  if(pk){const d=pk.dataset;
+    if(d.tick!==undefined){S.dialog.ticks[d.tick]=!S.dialog.ticks[d.tick];}
+    else if(d.tickall){const D=S.dialog;const all=D.files.every(f=>D.ticks[f]);D.files.forEach(f=>D.ticks[f]=!all);}
+    else if(d.addfolder){ if(S.choice[GROK]) showToast(`${GROK} is already added. Right-click it for Choose Files…`); else openPick('add',GROK); }
+    else if(d.review){openPick('review',d.review);}
+    else if(d.skip){const ch=S.choice[d.skip];Object.keys(ch).forEach(f=>{if(ch[f]==='new')ch[f]='skip';});}
+    else if(d.choose){S.menu=null;openPick('later',d.choose);}
+    render();return;}
+  const t=e.target.closest('[data-cancel],[data-ok],[data-lock],[data-del],[data-delproj],[data-rmproj],[data-up],[data-upall],[data-hist],[data-copy],[data-open],[data-tog],[data-side],[data-page]');
+  if(!t) return; S.searchFocus=false;
+  const d=t.dataset;
+  if(d.cancel){S.dialog=null;}
+  else if(d.ok){const x=S.dialog;
+    if(x.kind==='lock'){const s=spec(x.id);s.st=s.st==='local'?'wait':'local';}
+    if(x.kind==='rmproj'){SPECS.filter(s=>s.project===x.p&&s.gone!=='picked').forEach(s=>s.gone='project');delete S.choice[x.p];if(x.p===GROK)S.newFile=false;}
+    if(x.kind==='pick'){savePick(x);if(x.mode==='add'){S.dialog=null;showToast(S.toast);return;}}
+    if(x.kind==='del'){S.deleted.add(x.id);if(S.sel===x.id)S.page='search';}
+    if(x.kind==='delproj'){SPECS.filter(s=>s.project===x.p).forEach(s=>S.deleted.add(s.id));S.page='search';}
+    S.dialog=null;}
+  else if(d.lock){e.stopPropagation();e.preventDefault();const s=spec(d.lock);if(!s.gone)S.dialog={kind:'lock',id:d.lock};}
+  else if(d.del){e.stopPropagation();S.dialog={kind:'del',id:d.del};}
+  else if(d.delproj){e.stopPropagation();S.dialog={kind:'delproj',p:d.delproj};}
+  else if(d.rmproj){e.stopPropagation();S.menu=null;S.dialog={kind:'rmproj',p:d.rmproj};}
+  else if(d.up){e.stopPropagation();spec(d.up).st='ok';}
+  else if(d.upall){e.stopPropagation();live().forEach(s=>{if(s.st==='wait')s.st='ok';});}
+  else if(d.open){S.sel=d.open;S.page='viewer';}
+  else if(d.tog){S.closed.has(d.tog)?S.closed.delete(d.tog):S.closed.add(d.tog);}
+  else if(d.hist){ S.hist=!S.hist; }
+  else if(d.copy){S.copied=true;render();setTimeout(()=>{S.copied=false;render();},1200);return;}
+  else if(d.side){S.sideView=d.side;}
+  else if(d.page){S.page='search';S.searchFocus=true;}
+  render();
+});
+document.addEventListener('keydown',e=>{const r=e.target.closest&&e.target.closest('[data-tick],[data-tickall]');if(r&&(e.key===' '||e.key==='Enter')){e.preventDefault();r.click();return;}
+  if(e.key==='Escape'&&(S.menu||S.dialog)){S.menu=null;S.dialog=null;render();return;}
+  if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();S.page='search';S.searchFocus=true;render();}});
+// Resizing both panels. Widths are remembered (the app keeps them across launches).
+const LIM={left:[200,420,260], right:[164,420,200]};
+try{const w=JSON.parse(localStorage.getItem('sv4-widths')||'{}'); if(w.lw)S.lw=w.lw; if(w.rw)S.rw=w.rw;}catch(e){}
+const saveW=()=>{try{localStorage.setItem('sv4-widths',JSON.stringify({lw:S.lw,rw:S.rw}));}catch(e){}};
+let drag=null;
+app.addEventListener('pointerdown',e=>{const r=e.target.closest('[data-rz]');if(!r)return;e.preventDefault();
+  drag={side:r.dataset.rz,x:e.clientX,start:r.dataset.rz==='left'?S.lw:S.rw,el:r};r.classList.add('drag');r.setPointerCapture(e.pointerId);});
+app.addEventListener('pointermove',e=>{if(!drag)return;const [mn,mx]=LIM[drag.side];
+  // Neither drag may leave the spec's text under 320 px.
+  const fw=app.clientWidth, room = drag.side==='left' ? fw - 320 - (S.page==='viewer'&&S.hist?histWidth():0) : fw - S.lw - 320;
+  const dx=e.clientX-drag.x; const v=Math.max(mn,Math.min(mx,room,drag.start+(drag.side==='left'?dx:-dx)));
+  if(drag.side==='left'){S.lw=v;app.style.setProperty('--lw',v+'px');}else{S.rw=v;app.style.setProperty('--rw',v+'px');}});
+app.addEventListener('pointerup',()=>{if(!drag)return;drag=null;saveW();render();});
+app.addEventListener('dblclick',e=>{const r=e.target.closest('[data-rz]');if(!r)return;
+  if(r.dataset.rz==='left')S.lw=LIM.left[2];else S.rw=LIM.right[2];saveW();render();});
+render();
+</script>
+</body>
+</html>
