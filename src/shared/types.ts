@@ -1,4 +1,9 @@
-export type ToolName = 'Claude Code' | 'Codex' | 'Cursor' | 'Devin';
+export type ToolName =
+  | 'Claude Code'
+  | 'Codex'
+  | 'Cursor'
+  | 'Devin'
+  | 'Markdown';
 export type SpecType = 'workflow' | 'instruction' | 'subagent' | 'hooks';
 export type SpecFormat = 'markdown' | 'toml' | 'json';
 
@@ -8,10 +13,17 @@ export interface SkippedFile {
   reason: 'binary' | 'too-large' | 'ignored-folder' | 'too-many-files';
 }
 
+/** Which Markdown files of an added folder the user chose; POSIX paths relative to the folder. */
+export interface FolderChoice {
+  included: string[];
+  skipped: string[];
+}
+
 export interface Root {
   path: string;
   scope: 'user' | 'project';
   userAdded: boolean;
+  choice?: FolderChoice;
 }
 
 export interface FoundSpec {
@@ -76,6 +88,8 @@ export interface SyncStatus {
   /** paths of the folders the user added, in order; only these can be removed */
   addedFolders: string[];
   lastSavedAt: string | null;
+  /** new Markdown files found in added folders, in the order the banner shows them */
+  newFiles: { folder: string; files: string[] }[];
 }
 
 // --- Renderer API (the only surface the renderer may use) -------------------------------
@@ -87,8 +101,11 @@ export interface SpecSummary extends StoredSpec {
   /** user: found under the user's home; project: under a folder the user added. */
   scope: 'user' | 'project';
   syncStatus: SpecSyncStatus;
-  /** null when not deleted; 'project' when sourceRemoved and the spec's project folder isn't an added folder. */
-  deleted: 'file' | 'project' | null;
+  /**
+   * null when not deleted; 'project' when sourceRemoved and the spec's project folder isn't an added folder;
+   * 'unchosen' when the user unticked its Markdown file in Choose Files….
+   */
+  deleted: 'file' | 'project' | 'unchosen' | null;
   /** A copy of it is in the last pushed library. */
   onGithub: boolean;
   /** The spec's file on GitHub once pushed; null when not connected, locked or not yet pushed. */
@@ -168,7 +185,24 @@ export type GithubState =
 export type AddFolderResult =
   | { added: true; path: string; found: number }
   | { added: false }
+  | {
+      added: false;
+      choose: true;
+      path: string;
+      files: string[];
+      truncated: boolean;
+    }
   | { added: false; path: string; error: string };
+
+/** An added folder's Markdown files for Choose Files…, with each one's state in its file choice. */
+export interface FolderFileList {
+  /** Sorted by path; every file is 'new' while the folder has no file choice. */
+  files: { path: string; state: 'in' | 'skip' | 'new' }[];
+  hasChoice: boolean;
+  /** "<N> specs from <tools> are added automatically." when a known tool finds specs, else null. */
+  automatic: string | null;
+  truncated: boolean;
+}
 
 export type UpdateInfo =
   | { state: 'current' }
@@ -188,7 +222,26 @@ export interface SpecVaultApi {
   setHistoryPanel(p: { open?: boolean; width?: number }): Promise<void>;
   setMinWindowWidth(px: number): Promise<void>;
   copyText(text: string): Promise<void>;
+  /** Picks a folder. A plain folder with Markdown files comes back with `choose: true` and is not added yet. */
   addFolder(): Promise<AddFolderResult>;
+  /** Adds the folder from the last addFolder that asked to choose; every path must be from its list. */
+  confirmAddFolder(
+    path: string,
+    ticked: string[],
+    unticked: string[],
+  ): Promise<AddFolderResult>;
+  /** Forgets the folder waiting to be chosen. */
+  cancelAddFolder(): Promise<void>;
+  /** Added folders only. */
+  listFolderFiles(folder: string): Promise<FolderFileList>;
+  /** Added folders only; every path must be from listFolderFiles. Ticked become specs, unticked are skipped. */
+  chooseFiles(
+    folder: string,
+    ticked: string[],
+    unticked: string[],
+  ): Promise<void>;
+  /** Choose Files… was picked in an added folder's menu. */
+  onChooseFiles(cb: (folder: string) => void): () => void;
   /** Asks first (native dialog). Only a folder the user added can be removed. */
   removeFolder(path: string): Promise<{ removed: boolean }>;
   /** Pops up the native right-click menu for an added folder. */

@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import type {
+  FolderChoice,
   FoundSpec,
   Root,
   StoredSpec,
@@ -10,7 +11,9 @@ import type {
 } from '../../shared/types';
 import { discover, matchSpec } from '../sources/discover';
 import { extract, isIgnoredFolder } from '../sources/extract';
+import { listMarkdown } from '../sources/folderFiles';
 import { isRelevantPath } from '../sources/toolPaths';
+import { isMarkdownName } from '../../shared/folderFiles';
 import type { Vault } from '../vault/vault';
 
 export interface SyncEngineOptions {
@@ -61,6 +64,11 @@ export class SyncEngine extends EventEmitter {
   private specErrors = new Map<string, string>();
   private unreadableCount = 0;
   private lastSavedAt: string | null = null;
+  /** Folders with a choice → their sorted Markdown files that are neither included nor skipped. */
+  private pending = new Map<string, string[]>();
+  /** Folder → when its first pending file was seen in this run (insertion order is the banner order). */
+  private firstSeen = new Map<string, number>();
+  private seenCount = 0;
 
   private watcher: FSWatcher | null = null;
   private timers = new Map<string, NodeJS.Timeout>();
@@ -95,7 +103,24 @@ export class SyncEngine extends EventEmitter {
       unreachable: [...this.unreachable].sort(),
       addedFolders: this.roots.filter((r) => r.userAdded).map((r) => r.path),
       lastSavedAt: this.lastSavedAt,
+      newFiles: this.newFiles(),
     };
+  }
+
+  private newFiles(): SyncStatus['newFiles'] {
+    const rootOrder = (p: string) => this.roots.findIndex((r) => r.path === p);
+    return [...this.pending.keys()]
+      .filter(
+        (p) =>
+          !this.unreachable.has(p) &&
+          this.roots.some((r) => r.path === p && r.choice),
+      )
+      .sort(
+        (a, b) =>
+          (this.firstSeen.get(a) ?? 0) - (this.firstSeen.get(b) ?? 0) ||
+          rootOrder(a) - rootOrder(b),
+      )
+      .map((folder) => ({ folder, files: [...this.pending.get(folder)!] }));
   }
 
   async start(): Promise<void> {
@@ -169,6 +194,27 @@ export class SyncEngine extends EventEmitter {
   }
 
   /**
+   * Sets which Markdown files of an added folder are specs, then rescans it: unticked specs
+   * move to Deleted (history kept), ticked ones are saved or restored. Never touches the folder.
+   */
+  async setRootChoice(rootPath: string, choice: FolderChoice): Promise<void> {
+    if (this.stopped) return;
+    const i = this.roots.findIndex((r) => r.path === rootPath);
+    if (i < 0) return;
+    this.roots[i] = { ...this.roots[i], choice };
+    const root = this.roots[i];
+    // chokidar doesn't recheck folders it skipped (a code project's docs/, say) when the
+    // ignore rule changes, so watch the folder afresh under the new choice.
+    if (this.watcher && (await isDir(rootPath))) {
+      await this.watcher.unwatch(rootPath);
+      this.watcher.add(rootPath);
+    }
+    await this.enqueue(async () => {
+      await this.scan([root]);
+    });
+  }
+
+  /**
    * Stops watching a folder and moves its specs to Deleted (history kept). Specs
    * still reachable through another remaining folder are left alone. Never touches the folder.
    */
@@ -177,6 +223,8 @@ export class SyncEngine extends EventEmitter {
     const i = this.roots.findIndex((r) => r.path === rootPath);
     if (i >= 0) this.roots.splice(i, 1);
     this.unreachable.delete(rootPath);
+    this.pending.delete(rootPath);
+    this.firstSeen.delete(rootPath);
     if (this.watcher) await this.watcher.unwatch(rootPath);
     await this.enqueue(async () => {
       const changed: string[] = [];
@@ -298,9 +346,9 @@ export class SyncEngine extends EventEmitter {
       this.rescans.delete(t);
       if (this.stopped) return;
       void this.enqueue(async () => {
-        // A folder removed since this was scheduled is no longer watched: don't scan it.
-        const current = roots.filter((r) =>
-          this.roots.some((c) => c.path === r.path),
+        // Today's roots by path: a folder removed since is skipped, and a changed choice is used.
+        const current = this.roots.filter((c) =>
+          roots.some((r) => r.path === c.path),
         );
         if (current.length > 0) await this.scan(current);
       });
@@ -336,8 +384,25 @@ export class SyncEngine extends EventEmitter {
     return run;
   }
 
-  /** One settled watcher event: save, restore or mark removed the spec(s) at this path. */
+  /** One settled watcher event, then the new-file list of any folder with a choice it is in. */
   private async processPath(p: string): Promise<void> {
+    await this.processSpecsAt(p);
+    const chosen = this.roots.filter((r) => {
+      if (!r.choice) return false;
+      const rel = path.relative(r.path, p);
+      return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+    });
+    if (
+      chosen.length > 0 &&
+      ((await isDir(p)) ||
+        isMarkdownName(p) ||
+        chosen.some((r) => isRelevantPath(r, p))) // a folder that was removed
+    )
+      await this.refreshNewFiles(chosen);
+  }
+
+  /** Save, restore or mark removed the spec(s) at this path. */
+  private async processSpecsAt(p: string): Promise<void> {
     const changed: string[] = [];
     const stored = await this.vault.listSpecs();
     const byId = new Map(stored.map((s) => [s.id, s]));
@@ -444,7 +509,42 @@ export class SyncEngine extends EventEmitter {
     }
     if (statusChanged) this.emitStatus();
     this.emitChanged(changed);
+    if (!this.stopped) await this.refreshNewFiles(roots);
     return specs.length;
+  }
+
+  /**
+   * Recomputes the pending Markdown files of these roots (those with a choice): listed files
+   * that are neither included nor skipped. Unreachable folders have none. Emits status on change.
+   */
+  private async refreshNewFiles(roots: Root[]): Promise<void> {
+    const before = JSON.stringify(this.newFiles());
+    const wanted = new Set(roots.map((r) => r.path));
+    // Current root objects, in root order, so folders first seen together keep that order.
+    for (const root of this.roots.filter((r) => wanted.has(r.path))) {
+      let files: string[] = [];
+      if (root.choice && (await isDir(root.path))) {
+        const others = this.roots
+          .filter((r) => r.userAdded && r.path !== root.path)
+          .map((r) => r.path);
+        const known = new Set([
+          ...root.choice.included,
+          ...root.choice.skipped,
+        ]);
+        files = (await listMarkdown(root, others)).files.filter(
+          (f) => !known.has(f),
+        );
+      }
+      if (files.length === 0) {
+        this.pending.delete(root.path);
+        this.firstSeen.delete(root.path);
+        continue;
+      }
+      this.pending.set(root.path, files);
+      if (!this.firstSeen.has(root.path))
+        this.firstSeen.set(root.path, ++this.seenCount);
+    }
+    if (JSON.stringify(this.newFiles()) !== before) this.emitStatus();
   }
 
   /**

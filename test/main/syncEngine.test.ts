@@ -1,6 +1,7 @@
 import {
   mkdir,
   readFile,
+  rename,
   rm,
   symlink,
   unlink,
@@ -10,7 +11,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SyncEngine } from '../../src/main/sync/syncEngine';
 import { Vault } from '../../src/main/vault/vault';
-import type { Root, StoredSpec } from '../../src/shared/types';
+import type {
+  FolderChoice,
+  Root,
+  StoredSpec,
+  SyncStatus,
+} from '../../src/shared/types';
 import { makeTmpDir, writeAt } from '../helpers/tmp';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -848,6 +854,279 @@ describe('SyncEngine', () => {
       expect(
         (await ctx.vault.listSpecs()).find((s) => s.id === id)!.sourceRemoved,
       ).toBe(false);
+    });
+  });
+
+  describe('chosen folder files', () => {
+    /** A plain folder holding a.md, added with a file choice. */
+    const chosenFolder = async (
+      ctx: Ctx,
+      choice: FolderChoice = { included: ['a.md'], skipped: [] },
+    ): Promise<string> => {
+      const folder = path.join(await makeTmpDir(), 'grok-routines');
+      await writeAt(folder, 'a.md', '# a\n');
+      ctx.roots = [
+        ...ctx.roots,
+        { path: folder, scope: 'project', userAdded: true, choice },
+      ];
+      return folder;
+    };
+    const snapshot = async (
+      dir: string,
+      out = new Map<string, string>(),
+    ): Promise<Map<string, string>> => {
+      const { readdir, lstat } = await import('node:fs/promises');
+      for (const e of await readdir(dir, { withFileTypes: true })) {
+        const p = path.join(dir, e.name);
+        const st = await lstat(p);
+        out.set(
+          p,
+          `${e.isDirectory() ? 'dir' : 'file'} ${st.mtimeMs} ${st.size}`,
+        );
+        if (e.isDirectory()) await snapshot(p, out);
+      }
+      return out;
+    };
+
+    it('[PICK-08] a new Markdown file in a folder with a choice is reported and not saved', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const engine = await startWatching(ctx);
+      expect(engine.status().newFiles).toEqual([]);
+      expect(await byName(ctx.vault, 'a')).toBeDefined();
+      const statuses: SyncStatus[] = [];
+      engine.on('status', (s: SyncStatus) => statuses.push(s));
+
+      await writeAt(folder, 'notes.txt', 'not markdown\n');
+      await writeAt(folder, 'new-routine.md', '# new\n');
+      await waitFor(() => engine.status().newFiles.length > 0);
+      expect(engine.status().newFiles).toEqual([
+        { folder, files: ['new-routine.md'] },
+      ]);
+      expect(statuses.at(-1)!.newFiles).toEqual([
+        { folder, files: ['new-routine.md'] },
+      ]);
+      expect(await byName(ctx.vault, 'new-routine')).toBeUndefined();
+      expect(await ctx.vault.listSpecs()).toHaveLength(1);
+    });
+
+    it('[PICK-08] folders are listed in the order their new files appeared', async () => {
+      const ctx = await setup();
+      const first = await chosenFolder(ctx);
+      const second = await chosenFolder(ctx);
+      const engine = await startWatching(ctx);
+
+      await writeAt(second, 'b.md', '# b\n');
+      await waitFor(() => engine.status().newFiles.length === 1);
+      await writeAt(first, 'daily/c.md', '# c\n');
+      await writeAt(first, 'b.md', '# b\n');
+      await waitFor(
+        () =>
+          engine.status().newFiles.length === 2 &&
+          engine.status().newFiles[1].files.length === 2,
+      );
+      expect(engine.status().newFiles).toEqual([
+        { folder: second, files: ['b.md'] },
+        { folder: first, files: ['b.md', 'daily/c.md'] },
+      ]);
+    });
+
+    it('[PICK-06] a code project without a choice reports no new files', async () => {
+      const ctx = await setup();
+      const proj = path.join(await makeTmpDir(), 'proj');
+      await writeAt(proj, 'CLAUDE.md', '# project\n');
+      await writeAt(proj, 'docs/plan.md', '# plan\n');
+      ctx.roots = [
+        ...ctx.roots,
+        { path: proj, scope: 'project', userAdded: true },
+      ];
+      const engine = await startWatching(ctx);
+      expect(engine.status().newFiles).toEqual([]);
+
+      await writeAt(proj, 'docs/next.md', '# next\n');
+      await writeAt(proj, '.claude/commands/review.md', '# review\n');
+      await waitFor(
+        async () => (await byName(ctx.vault, 'review')) !== undefined,
+      );
+      await sleep(150);
+      expect(engine.status().newFiles).toEqual([]);
+    });
+
+    it('[PICK-13] after Choose Files… in a code project, new Markdown files are reported live', async () => {
+      const ctx = await setup();
+      const proj = path.join(await makeTmpDir(), 'proj');
+      await writeAt(proj, 'CLAUDE.md', '# project\n');
+      await writeAt(proj, 'docs/plan.md', '# plan\n');
+      ctx.roots = [
+        ...ctx.roots,
+        { path: proj, scope: 'project', userAdded: true },
+      ];
+      // The start-up follow-up rescan runs early, so only the watcher can see the new file.
+      const engine = await startEngine(ctx, 50, 50);
+      await sleep(250);
+
+      await engine.setRootChoice(proj, {
+        included: ['docs/plan.md'],
+        skipped: [],
+      });
+      expect((await byName(ctx.vault, 'docs/plan'))?.tool).toBe('Markdown');
+      await writeAt(proj, 'docs/next.md', '# next\n');
+      await waitFor(() => engine.status().newFiles.length > 0);
+      expect(engine.status().newFiles).toEqual([
+        { folder: proj, files: ['docs/next.md'] },
+      ]);
+    });
+
+    it('[PICK-11] new files are reported again after a restart', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const first = await startWatching(ctx);
+      await writeAt(folder, 'new-routine.md', '# new\n');
+      await waitFor(() => first.status().newFiles.length > 0);
+      const before = first.status().newFiles;
+      await first.stop();
+
+      const vault = await Vault.open(ctx.vaultDir);
+      const engine = await startEngine({ ...ctx, vault });
+      expect(engine.status().newFiles).toEqual(before);
+      expect(before).toEqual([{ folder, files: ['new-routine.md'] }]);
+    });
+
+    it("[PICK-12] unticking moves a spec to Deleted and later edits aren't saved, ticking brings it back with history", async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const engine = await startWatching(ctx);
+      const { id } = (await byName(ctx.vault, 'a'))!;
+      const [firstVersion] = await ctx.vault.listVersions(id);
+
+      await engine.setRootChoice('/no/such/folder', {
+        included: [],
+        skipped: [],
+      });
+      await engine.setRootChoice(folder, { included: [], skipped: ['a.md'] });
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(true);
+      expect(engine.status().newFiles).toEqual([]);
+
+      await writeFile(path.join(folder, 'a.md'), '# a edited\n');
+      await writeAt(folder, 'other.md', '# other\n');
+      await waitFor(() => engine.status().newFiles.length > 0);
+      expect(engine.status().newFiles).toEqual([
+        { folder, files: ['other.md'] },
+      ]);
+      expect(await versionCount(ctx.vault, id)).toBe(1);
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(true);
+
+      await engine.setRootChoice(folder, { included: ['a.md'], skipped: [] });
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(false);
+      const versions = await ctx.vault.listVersions(id);
+      expect(versions.map((v) => v.oid)).toContain(firstVersion.oid);
+      expect(engine.status().newFiles).toEqual([
+        { folder, files: ['other.md'] },
+      ]);
+    });
+
+    it('[PICK-12] the follow-up rescan uses the choice made after it was scheduled', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const engine = await startEngine(ctx, 50, 300);
+      const { id } = (await byName(ctx.vault, 'a'))!;
+      const scan = vi.spyOn(
+        engine as unknown as { scan: (r: Root[]) => Promise<number> },
+        'scan',
+      );
+
+      await engine.setRootChoice(folder, { included: [], skipped: ['a.md'] });
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(true);
+      await waitFor(() => scan.mock.calls.length >= 2); // the follow-up rescan ran
+      await sleep(100);
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(true);
+      expect(await versionCount(ctx.vault, id)).toBe(1);
+    });
+
+    it('[PICK-21] a rename sends the old name to Deleted and asks about the new one', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const engine = await startWatching(ctx);
+      const { id } = (await byName(ctx.vault, 'a'))!;
+
+      await rename(path.join(folder, 'a.md'), path.join(folder, 'b.md'));
+      await waitFor(
+        async () =>
+          (await byName(ctx.vault, 'a'))!.sourceRemoved &&
+          engine.status().newFiles.length > 0,
+      );
+      expect(engine.status().newFiles).toEqual([{ folder, files: ['b.md'] }]);
+      expect(await versionCount(ctx.vault, id)).toBe(1);
+      expect(await byName(ctx.vault, 'b')).toBeUndefined();
+    });
+
+    it('[PICK-17] never writes to the folder', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      await writeAt(folder, 'README.md', '# readme\n');
+      await writeAt(folder, 'daily/news-digest.md', '# digest\n');
+      let before = await snapshot(folder);
+      const engine = await startWatching(ctx);
+      await engine.setRootChoice(folder, {
+        included: ['daily/news-digest.md'],
+        skipped: ['a.md'],
+      });
+      await engine.setRootChoice(folder, {
+        included: ['a.md', 'daily/news-digest.md'],
+        skipped: ['README.md'],
+      });
+      expect(await snapshot(folder)).toEqual(before);
+
+      await writeAt(folder, 'new-routine.md', '# new\n');
+      await writeFile(path.join(folder, 'a.md'), '# a edited\n');
+      await rename(
+        path.join(folder, 'daily/news-digest.md'),
+        path.join(folder, 'daily/digest.md'),
+      );
+      before = await snapshot(folder);
+      await waitFor(
+        () =>
+          engine.status().newFiles[0]?.files.join() ===
+          'daily/digest.md,new-routine.md',
+      );
+      await engine.addRoot(ctx.roots[1]);
+      await sleep(200);
+      expect(await snapshot(folder)).toEqual(before);
+    });
+
+    it('an included file deleted and restored comes back with history and no banner', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      const engine = await startWatching(ctx);
+      const { id } = (await byName(ctx.vault, 'a'))!;
+      const statuses: SyncStatus[] = [];
+      engine.on('status', (s: SyncStatus) => statuses.push(s));
+
+      await unlink(path.join(folder, 'a.md'));
+      await waitFor(async () => (await byName(ctx.vault, 'a'))!.sourceRemoved);
+      await writeAt(folder, 'a.md', '# a\n');
+      await waitFor(async () => !(await byName(ctx.vault, 'a'))!.sourceRemoved);
+      expect(await versionCount(ctx.vault, id)).toBe(1);
+      expect(engine.status().newFiles).toEqual([]);
+      expect(statuses.every((s) => s.newFiles.length === 0)).toBe(true);
+    });
+
+    it('an unreachable folder drops out of newFiles', async () => {
+      const ctx = await setup();
+      const folder = await chosenFolder(ctx);
+      await writeAt(folder, 'pending.md', '# pending\n');
+      const engine = await startWatching(ctx);
+      expect(engine.status().newFiles).toEqual([
+        { folder, files: ['pending.md'] },
+      ]);
+
+      await rename(folder, folder + '-gone');
+      await waitFor(() => engine.status().newFiles.length === 0);
+      await expect(
+        engine.setRootChoice(folder, { included: [], skipped: ['pending.md'] }),
+      ).resolves.toBeUndefined();
+      expect(engine.status().newFiles).toEqual([]);
+      expect((await byName(ctx.vault, 'a'))!.sourceRemoved).toBe(false);
     });
   });
 });

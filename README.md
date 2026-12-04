@@ -37,6 +37,10 @@ Some files are read by more than one tool (for example `~/.agents/skills/`, `CLA
 
 You can also add project folders with the **Add folder** button. To stop watching one, hover over it under Projects and click the trash icon, or right-click it and choose **Remove Folder…**. Nothing on disk changes, and its specs move to Deleted with their versions kept. Spec Vault then looks for the same files inside that project (for example `my-project/.claude/commands/`), plus `CLAUDE.md` and `AGENTS.md` at the top of the project. For Devin it also reads `.devin/` (skills, rules, workflows, hooks) and the older `.windsurf/` folder and `.windsurfrules` file. It does not scan the rest of the project.
 
+### Adding a folder of plain Markdown
+
+If the folder you add has no specs a known tool reads (no `CLAUDE.md`, `AGENTS.md`, `.claude/` and the like), for example a folder of routines you keep as `.md` files, Spec Vault shows its Markdown files and asks which ones to bring in. README, CHANGELOG, LICENSE and similar files start unticked. Ticked files are saved and backed up, and each one shows as Markdown in the library. When new files appear later, a banner offers to review them or skip them. You can change the choice any time by right-clicking the folder and choosing **Choose Files…**. A file you untick moves to Deleted with its versions kept. Spec Vault reads up to 500 files per folder and skips files over 1 MB.
+
 Notes:
 
 - A skill is a folder with a `SKILL.md` file inside (for example `~/.claude/skills/release-notes/SKILL.md`). Spec Vault keeps the whole skill folder: the scripts, templates and checklists next to `SKILL.md` are saved too, and a new version is recorded when any of them changes. Files over 1 MB and binary files (images, archives and similar) are skipped. The viewer lists what was skipped, so nothing goes missing without you knowing.

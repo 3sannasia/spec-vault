@@ -510,7 +510,10 @@ export class Library {
         rows.push({
           name: meta.name,
           tool: meta.tool,
-          type: TYPE_LABELS[meta.type] ?? meta.type,
+          type:
+            meta.tool === 'Markdown'
+              ? 'Markdown'
+              : (TYPE_LABELS[meta.type] ?? meta.type),
           description:
             meta.format === 'markdown' && content !== null
               ? frontmatterDescription(content)

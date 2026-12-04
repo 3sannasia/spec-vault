@@ -90,6 +90,24 @@ export async function discover(
         }
       }
     }
+
+    for (const rel of root.choice?.included ?? []) {
+      const sourcePath = path.join(root.path, ...rel.split('/'));
+      const rule = ruleFor(root, sourcePath);
+      if (!rule || rule.tool !== 'Markdown') continue;
+      try {
+        const resolvedPath = await fs.realpath(sourcePath);
+        if (specs.has(resolvedPath)) continue;
+        if (!(await fs.stat(resolvedPath)).isFile()) continue;
+        const found = foundSpec(root, rule, sourcePath, resolvedPath);
+        const key = `${root.path}\0${found.tool}\0${found.libraryRel}`;
+        if (taken.has(key)) continue;
+        taken.add(key);
+        specs.set(resolvedPath, found);
+      } catch {
+        // missing or unreadable: skip
+      }
+    }
   }
   return { specs: [...specs.values()], unreachable };
 }

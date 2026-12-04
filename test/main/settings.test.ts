@@ -297,6 +297,56 @@ describe('Settings', () => {
     expect(s.macId).toBeTruthy();
   });
 
+  it('chooseFiles merges ticks and skips and survives a reload', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setFolderChoice('/fake/a', {
+      included: ['a.md'],
+      skipped: ['README.md'],
+    });
+    const result = await s.chooseFiles('/fake/a', ['README.md'], ['a.md']);
+    expect(result).toEqual({ included: ['README.md'], skipped: ['a.md'] });
+    expect(s.folderChoices['/fake/a']).toEqual(result);
+    expect((await Settings.load(f)).folderChoices['/fake/a']).toEqual({
+      included: ['README.md'],
+      skipped: ['a.md'],
+    });
+  });
+
+  it('chooseFiles creates a choice when there is none, sorted and unique', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    const result = await s.chooseFiles(
+      '/fake/a',
+      ['z.md', 'a.md', 'z.md'],
+      ['m.md'],
+    );
+    expect(result).toEqual({ included: ['a.md', 'z.md'], skipped: ['m.md'] });
+  });
+
+  it('[PICK-19] removing a folder forgets its choice', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.addFolder('/fake/a');
+    await s.chooseFiles('/fake/a', [], ['README.md']);
+    await s.removeFolder('/fake/a');
+    expect(s.folderChoices['/fake/a']).toBeUndefined();
+    expect((await Settings.load(f)).folderChoices['/fake/a']).toBeUndefined();
+  });
+
+  it('ignores a malformed folderFiles entry', async () => {
+    const f = await file();
+    await writeFile(
+      f,
+      JSON.stringify({
+        folderFiles: { '/x': 3, '/y': { included: ['a.md', 4] } },
+      }),
+    );
+    expect((await Settings.load(f)).folderChoices).toEqual({
+      '/y': { included: ['a.md'], skipped: [] },
+    });
+  });
+
   it('wrong-typed fields fall back to defaults', async () => {
     const f = await file();
     await writeFile(

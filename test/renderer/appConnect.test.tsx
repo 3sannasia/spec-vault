@@ -76,6 +76,7 @@ beforeEach(() => {
           unreachable: [],
           addedFolders: [],
           lastSavedAt: null,
+          newFiles: [],
         }) as SyncStatus,
     ),
     getGithubState: vi.fn(async () => ({
@@ -97,6 +98,7 @@ beforeEach(() => {
     searchSpecs: vi.fn(async () => []),
     onSpecsChanged: vi.fn(() => () => {}),
     onStatus: vi.fn(() => () => {}),
+    onChooseFiles: vi.fn(() => () => {}),
     beginDeviceSignIn: vi.fn(async () => undefined),
     cancelConnect: vi.fn(async () => undefined),
     confirmTakeover: vi.fn(async () => undefined),

@@ -43,6 +43,14 @@ const specs = [
 
 afterEach(cleanup);
 
+const markdownSpec = (): SpecSummary => ({
+  ...spec('m', 'daily/news-digest', '2026-11-21T10:00:00.000Z'),
+  tool: 'Markdown',
+  type: 'instruction',
+  scope: 'project',
+  rootPath: '/work/grok-routines',
+});
+
 /** Main-process search is mocked: a fake that matches names, with optional matching lines. */
 function mockSearch(lines: Record<string, SearchHit['line']> = {}) {
   const searchSpecs = vi.fn(async (q: string): Promise<SearchHit[]> => {
@@ -250,5 +258,16 @@ describe('Home', () => {
     render(<Home query="" specs={[s]} onOpen={() => {}} />);
     expect(screen.getByText('Also used by Cursor')).toBeTruthy();
     expect(screen.getByText('Also used by Codex')).toBeTruthy();
+  });
+
+  it('[PICK-15] home shows Markdown with the document icon and the path without extension', () => {
+    render(<Home query="" specs={[markdownSpec()]} onOpen={() => {}} />);
+    const row = screen.getByRole('button', { name: /daily\/news-digest/ });
+    expect(row.querySelector('.row-name')?.textContent).toBe(
+      'daily/news-digest',
+    );
+    const meta = row.querySelector('.row-meta');
+    expect(meta?.textContent).toBe('Markdown · grok-routines');
+    expect(meta?.querySelector('svg.md-icon')).not.toBeNull();
   });
 });

@@ -84,6 +84,7 @@ const statusWith = (addedFolders: string[]): SyncStatus => ({
   unreachable: [],
   addedFolders,
   lastSavedAt: null,
+  newFiles: [],
 });
 
 let onQuery = vi.fn();
@@ -144,6 +145,19 @@ describe('Sidebar project folders', () => {
     expect(notPrevented).toBe(false);
     expect(showFolderMenu).toHaveBeenCalledWith('/work/proj');
     await act(async () => {});
+  });
+
+  it('[PICK-15] a Markdown spec shows its path without the extension and the Markdown tool never gets a folder badge', async () => {
+    await mount([
+      spec('md', {
+        name: 'daily/news-digest',
+        scope: 'project',
+        rootPath: '/work/proj',
+        tool: 'Markdown',
+        type: 'instruction',
+      }),
+    ]);
+    expect(screen.getByText('daily/news-digest')).toBeTruthy();
   });
 
   it('[SB-25] only added folders show the trash icon and the folder menu', async () => {

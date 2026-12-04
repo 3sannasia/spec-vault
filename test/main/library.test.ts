@@ -401,6 +401,33 @@ describe('Library', () => {
     expect((await lib.readMarker())?.paths).toEqual(marker.paths);
   });
 
+  it('[PICK-16] a chosen Markdown file lands under projects/<folder>/markdown and shows as Markdown in the README', async () => {
+    const { dir, lib } = await fresh();
+    const marker = newMarker();
+    const md = change(
+      {
+        id: 'm000000000000000',
+        name: 'daily/news-digest',
+        type: 'instruction',
+        tool: 'Markdown',
+        rootPath: '/x/grok-routines',
+        sourcePath: '/x/grok-routines/daily/news-digest.md',
+        resolvedPath: '/x/grok-routines/daily/news-digest.md',
+        libraryRel: 'daily/news-digest.md',
+      },
+      '# digest\n',
+      1,
+    );
+    await lib.reconcile([md], new Set(), marker, new Date(at(5)));
+    expect(await files(dir)).toContain(
+      'projects/grok-routines/markdown/daily/news-digest.md',
+    );
+    const readme = await readFile(path.join(dir, 'README.md'), 'utf8');
+    expect(readme).toContain(
+      '| daily/news-digest | Markdown | Markdown |  | [projects/grok-routines/markdown/daily/news-digest.md](projects/grok-routines/markdown/daily/news-digest.md) |',
+    );
+  });
+
   it('reconcile writes README index sorted by tool, type, name', async () => {
     const { dir, lib } = await fresh();
     const marker = newMarker();

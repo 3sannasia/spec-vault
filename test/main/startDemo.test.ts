@@ -23,4 +23,21 @@ describe('start:demo', () => {
       join(dir, 'home/projects/docs-site'),
     ]);
   });
+
+  it('the demo has a grok-routines folder that is not added yet', async () => {
+    const dir = await makeTmpDir();
+    prepareDemo(dir);
+    const routines = join(dir, 'home/projects/grok-routines');
+    for (const f of [
+      'README.md',
+      'daily/news-digest.md',
+      'daily/market-open.md',
+      'weekly/recap.md',
+    ])
+      expect(existsSync(join(routines, f))).toBe(true);
+    const settings = JSON.parse(
+      readFileSync(join(dir, 'data/settings.json'), 'utf8'),
+    );
+    expect(settings.addedFolders).not.toContain(routines);
+  });
 });

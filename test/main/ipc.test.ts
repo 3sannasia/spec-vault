@@ -6,6 +6,14 @@ const sent: string[] = [];
 const sentArgs: unknown[][] = [];
 const showMessageBox = vi.fn(async (..._a: unknown[]) => ({ response: 1 }));
 const popup = vi.fn();
+const showOpenDialog = vi.fn(
+  async (
+    ..._a: unknown[]
+  ): Promise<{
+    canceled: boolean;
+    filePaths: string[];
+  }> => ({ canceled: true, filePaths: [] }),
+);
 const minSizes: [number, number][] = [];
 let menuTemplate: { label: string; click: () => void }[] = [];
 vi.mock('electron', () => ({
@@ -30,7 +38,10 @@ vi.mock('electron', () => ({
     getFocusedWindow: () => null,
   },
   clipboard: { writeText: () => undefined },
-  dialog: { showMessageBox: (...a: unknown[]) => showMessageBox(...a) },
+  dialog: {
+    showMessageBox: (...a: unknown[]) => showMessageBox(...a),
+    showOpenDialog: (...a: unknown[]) => showOpenDialog(...a),
+  },
   Menu: {
     getApplicationMenu: () => null,
     buildFromTemplate: (t: { label: string; click: () => void }[]) => {
@@ -44,10 +55,18 @@ vi.mock('electron', () => ({
       handlers.set(ch, fn),
   },
 }));
+import { chmod } from 'node:fs/promises';
+import path from 'node:path';
+import { afterEach } from 'vitest';
+import { giveOlderFoldersAChoice } from '../../src/main/folderChoices';
 import { registerIpc } from '../../src/main/ipc';
+import { Settings } from '../../src/main/settings';
+import { SyncEngine } from '../../src/main/sync/syncEngine';
+import { Vault } from '../../src/main/vault/vault';
+import { makeTmpDir, writeAt } from '../helpers/tmp';
 import { userRoot } from '../../src/main/sources/toolPaths';
 import { toSummaries } from '../../src/main/summaries';
-import type { StoredSpec } from '../../src/shared/types';
+import type { FolderChoice, StoredSpec } from '../../src/shared/types';
 
 function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
   return {
@@ -79,6 +98,7 @@ describe('toSummaries', () => {
       ],
       undefined,
       [],
+      {},
     );
     expect(out.map((s) => s.id)).toEqual(['b', 'c', 'a']);
   });
@@ -89,7 +109,7 @@ describe('toSummaries', () => {
       spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
     ];
     expect(
-      toSummaries(input, undefined, []).map((s) => [
+      toSummaries(input, undefined, [], {}).map((s) => [
         s.id,
         s.syncStatus,
         s.githubUrl,
@@ -110,6 +130,7 @@ describe('toSummaries', () => {
         onGithub: (id) => id === 'a',
       },
       [],
+      {},
     );
     expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
       ['b', 'local', null],
@@ -124,7 +145,7 @@ describe('toSummaries', () => {
     };
     const proj = spec('p', '2026-02-01T00:00:00.000Z', 'hp');
     expect(
-      toSummaries([home, proj], undefined, []).map((s) => [s.id, s.scope]),
+      toSummaries([home, proj], undefined, [], {}).map((s) => [s.id, s.scope]),
     ).toEqual([
       ['p', 'project'],
       ['h', 'user'],
@@ -136,11 +157,14 @@ describe('toSummaries', () => {
       spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
       spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
     ];
-    toSummaries(input, undefined, []);
+    toSummaries(input, undefined, [], {});
     expect(input.map((s) => s.id)).toEqual(['a', 'b']);
     expect('unread' in input[0]).toBe(false);
   });
 });
+
+const menuItem = (label: string) =>
+  menuTemplate.find((m) => m.label === label)!;
 
 const call = async (m: string, ...a: unknown[]) =>
   handlers.get(`spec-vault:${m}`)!({}, ...a);
@@ -515,7 +539,7 @@ describe('removeFolder IPC', () => {
     sentArgs.length = 0;
     await call('showFolderMenu', '/fake/proj');
     showMessageBox.mockResolvedValueOnce({ response: 0 });
-    menuTemplate[0]!.click();
+    menuItem('Remove Folder…').click();
     await vi.waitFor(() =>
       expect(sentArgs).toContainEqual([
         'spec-vault:remove-failed',
@@ -529,12 +553,368 @@ describe('removeFolder IPC', () => {
     const { settings } = await setup({ engine });
     await call('showFolderMenu', '/fake/proj');
     expect(popup).toHaveBeenCalled();
-    expect(menuTemplate.map((m) => m.label)).toEqual(['Remove Folder…']);
     showMessageBox.mockResolvedValueOnce({ response: 0 });
-    menuTemplate[0]!.click();
+    menuItem('Remove Folder…').click();
     await vi.waitFor(() =>
       expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj'),
     );
     expect(settings.removeFolder).toHaveBeenCalledWith('/fake/proj');
+  });
+});
+
+describe('choose folder files IPC', () => {
+  const engines: SyncEngine[] = [];
+  afterEach(async () => {
+    await Promise.all(engines.splice(0).map((e) => e.stop()));
+    showOpenDialog.mockReset();
+  });
+
+  /** Real settings, vault and engine on temp folders; the folder picker returns `pick`. */
+  async function setupReal(added: string[] = []) {
+    handlers.clear();
+    sentArgs.length = 0;
+    const data = await makeTmpDir();
+    const settings = await Settings.load(path.join(data, 'settings.json'));
+    for (const f of added) await settings.addFolder(f);
+    const vault = await Vault.open(path.join(await makeTmpDir(), 'vault'));
+    const engine = new SyncEngine({
+      vault,
+      roots: added.map((p) => ({
+        path: p,
+        scope: 'project' as const,
+        userAdded: true,
+        choice: settings.folderChoices[p],
+      })),
+      debounceMs: 50,
+    });
+    engines.push(engine);
+    await engine.start();
+    registerIpc({
+      vault,
+      engine,
+      settings,
+      githubSync: null,
+      ready: Promise.resolve({ vaultError: null }),
+    });
+    return { settings, vault, engine };
+  }
+  const pick = (folder: string) =>
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [folder] });
+
+  async function plainFolder(): Promise<string> {
+    const f = path.join(await makeTmpDir(), 'grok-routines');
+    await writeAt(f, 'daily/news-digest.md', '# news');
+    await writeAt(f, 'weekly/recap.mdc', '# recap');
+    await writeAt(f, 'README.md', '# readme');
+    return f;
+  }
+  async function codeProject(): Promise<string> {
+    const f = path.join(await makeTmpDir(), 'app');
+    await writeAt(f, 'CLAUDE.md', '# rules');
+    await writeAt(f, '.claude/commands/review.md', '# review');
+    await writeAt(f, 'docs/plan.md', '# plan');
+    return f;
+  }
+
+  it('[PICK-04] addFolder on a plain folder returns the list and adds nothing until confirmed', async () => {
+    const f = await plainFolder();
+    const { settings, vault } = await setupReal();
+    pick(f);
+    expect(await call('addFolder')).toEqual({
+      added: false,
+      choose: true,
+      path: f,
+      files: ['README.md', 'daily/news-digest.md', 'weekly/recap.mdc'],
+      truncated: false,
+    });
+    expect(settings.addedFolders).toEqual([]);
+    expect(await vault.listSpecs()).toEqual([]);
+    expect(
+      await call(
+        'confirmAddFolder',
+        f,
+        ['daily/news-digest.md', 'weekly/recap.mdc'],
+        ['README.md'],
+      ),
+    ).toEqual({ added: true, path: f, found: 2 });
+    expect(settings.addedFolders).toEqual([f]);
+    expect(settings.folderChoices[f]).toEqual({
+      included: ['daily/news-digest.md', 'weekly/recap.mdc'],
+      skipped: ['README.md'],
+    });
+    expect((await vault.listSpecs()).map((s) => s.name).sort()).toEqual([
+      'daily/news-digest',
+      'weekly/recap',
+    ]);
+  });
+
+  it('[PICK-05] cancel adds nothing', async () => {
+    const f = await plainFolder();
+    const { settings, vault } = await setupReal();
+    pick(f);
+    await call('addFolder');
+    await call('cancelAddFolder');
+    expect(settings.addedFolders).toEqual([]);
+    expect(await vault.listSpecs()).toEqual([]);
+    await expect(
+      call('confirmAddFolder', f, ['daily/news-digest.md'], []),
+    ).rejects.toThrow();
+    expect(settings.addedFolders).toEqual([]);
+    expect(settings.folderChoices[f]).toBeUndefined();
+  });
+
+  it('[PICK-06] a code project is added as today', async () => {
+    const f = await codeProject();
+    const { settings } = await setupReal();
+    pick(f);
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 2 });
+    expect(settings.addedFolders).toEqual([f]);
+    expect(settings.folderChoices[f]).toBeUndefined();
+  });
+
+  it("[PICK-07] a folder with nothing to list is added with today's notice", async () => {
+    const f = path.join(await makeTmpDir(), 'empty');
+    await writeAt(f, 'notes.txt', 'x');
+    const { settings } = await setupReal();
+    pick(f);
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 0 });
+    expect(settings.folderChoices[f]).toEqual({ included: [], skipped: [] });
+  });
+
+  it('Add folder on an added code project keeps its file choice', async () => {
+    const f = await codeProject();
+    const { settings, vault } = await setupReal([f]);
+    await call('chooseFiles', f, ['docs/plan.md'], []);
+    const choice = settings.folderChoices[f];
+    pick(f);
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 3 });
+    expect(settings.folderChoices[f]).toEqual(choice);
+    const plan = (await vault.listSpecs()).find((s) => s.name === 'docs/plan');
+    expect(plan?.sourceRemoved).toBe(false);
+  });
+
+  it('Add folder on an added folder with nothing to list keeps its file choice', async () => {
+    const f = path.join(await makeTmpDir(), 'empty');
+    await writeAt(f, 'notes.txt', 'x');
+    const { settings, engine } = await setupReal([f]);
+    const choice = { included: [], skipped: ['old.md'] };
+    await settings.setFolderChoice(f, choice);
+    await engine.setRootChoice(f, choice);
+    pick(f);
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 0 });
+    expect(settings.folderChoices[f]).toEqual(choice);
+  });
+
+  it('Add folder on an added plain folder keeps its file choice and opens no list', async () => {
+    const f = await plainFolder();
+    const { settings, vault } = await setupReal();
+    pick(f);
+    await call('addFolder');
+    await call('confirmAddFolder', f, ['README.md'], ['daily/news-digest.md']);
+    const choice = settings.folderChoices[f];
+    expect(await call('addFolder')).toEqual({ added: true, path: f, found: 1 });
+    expect(settings.folderChoices[f]).toEqual(choice);
+    expect((await vault.listSpecs()).map((s) => s.name)).toEqual(['README']);
+    await expect(
+      call('confirmAddFolder', f, ['daily/news-digest.md'], []),
+    ).rejects.toThrow();
+  });
+
+  it('[PICK-13] listFolderFiles on a code project lists docs unticked with the automatic note', async () => {
+    const f = await codeProject();
+    const { settings, vault } = await setupReal([f]);
+    expect(await call('listFolderFiles', f)).toEqual({
+      files: [{ path: 'docs/plan.md', state: 'new' }],
+      hasChoice: false,
+      automatic: '2 specs from Claude Code are added automatically.',
+      truncated: false,
+    });
+    await call('chooseFiles', f, ['docs/plan.md'], []);
+    expect(settings.folderChoices[f]).toEqual({
+      included: ['docs/plan.md'],
+      skipped: [],
+    });
+    const plan = (await vault.listSpecs()).find((s) => s.name === 'docs/plan');
+    expect(plan?.tool).toBe('Markdown');
+    expect(plan?.sourceRemoved).toBe(false);
+    expect(await call('listFolderFiles', f)).toMatchObject({
+      files: [{ path: 'docs/plan.md', state: 'in' }],
+      hasChoice: true,
+    });
+  });
+
+  it("[PICK-14] an older plain folder gets an empty choice on start, an older code project doesn't", async () => {
+    const plain = path.join(await makeTmpDir(), 'grok');
+    await writeAt(plain, 'routine.md', '# routine');
+    const code = await codeProject();
+    const gone = path.join(await makeTmpDir(), 'gone');
+    const data = await makeTmpDir();
+    const settings = await Settings.load(path.join(data, 'settings.json'));
+    for (const p of [plain, code, gone]) await settings.addFolder(p);
+    await giveOlderFoldersAChoice(settings);
+    expect(settings.folderChoices).toEqual({
+      [plain]: { included: [], skipped: [] },
+    });
+    // The banner then asks about routine.md once the engine starts.
+    const vault = await Vault.open(path.join(await makeTmpDir(), 'vault'));
+    const engine = new SyncEngine({
+      vault,
+      roots: [plain, code].map((p) => ({
+        path: p,
+        scope: 'project' as const,
+        userAdded: true,
+        choice: settings.folderChoices[p],
+      })),
+    });
+    engines.push(engine);
+    await engine.start();
+    expect(engine.status().newFiles).toEqual([
+      { folder: plain, files: ['routine.md'] },
+    ]);
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "[PICK-14] an older folder macOS hasn't let us read gets no choice",
+    async () => {
+      const locked = await codeProject();
+      const settings = await Settings.load(
+        path.join(await makeTmpDir(), 'settings.json'),
+      );
+      await settings.addFolder(locked);
+      await chmod(locked, 0o000);
+      try {
+        await giveOlderFoldersAChoice(settings);
+      } finally {
+        await chmod(locked, 0o755);
+      }
+      expect(settings.folderChoices[locked]).toBeUndefined();
+    },
+  );
+
+  it('a failed add leaves no orphan choice behind', async () => {
+    const f = await plainFolder();
+    const { settings, engine } = await setupReal();
+    vi.spyOn(engine, 'addRoot').mockRejectedValueOnce(new Error('boom'));
+    pick(f);
+    await call('addFolder');
+    expect(await call('confirmAddFolder', f, ['README.md'], [])).toMatchObject({
+      added: false,
+      error: 'boom',
+    });
+    expect(settings.folderChoices[f]).toBeUndefined();
+    expect(settings.addedFolders).not.toContain(f);
+  });
+
+  it('[PICK-19] removing and re-adding opens the list with default ticks', async () => {
+    const f = await plainFolder();
+    const { settings } = await setupReal();
+    pick(f);
+    await call('addFolder');
+    await call(
+      'confirmAddFolder',
+      f,
+      ['daily/news-digest.md', 'weekly/recap.mdc'],
+      ['README.md'],
+    );
+    showMessageBox.mockResolvedValueOnce({ response: 0 });
+    expect(await call('removeFolder', f)).toEqual({ removed: true });
+    expect(settings.folderChoices[f]).toBeUndefined();
+    expect(await call('addFolder')).toMatchObject({
+      added: false,
+      choose: true,
+      path: f,
+      files: ['README.md', 'daily/news-digest.md', 'weekly/recap.mdc'],
+    });
+  });
+
+  it('[PICK-12] the folder menu offers Choose Files… above Remove Folder…', async () => {
+    const f = await plainFolder();
+    await setupReal([f]);
+    await call('showFolderMenu', f);
+    expect(menuTemplate.map((m) => m.label)).toEqual([
+      'Choose Files…',
+      'Remove Folder…',
+    ]);
+    menuItem('Choose Files…').click();
+    expect(sentArgs).toContainEqual(['spec-vault:choose-files', f]);
+  });
+
+  it('chooseFiles and confirmAddFolder reject outside or unknown paths', async () => {
+    const f = await plainFolder();
+    await writeAt(f, 'notes.txt', 'x');
+    const other = await plainFolder();
+    const { settings, vault } = await setupReal([other]);
+    pick(f);
+    await call('addFolder');
+    const bad: unknown[] = [
+      '../x.md',
+      'daily/../README.md',
+      path.join(f, 'README.md'),
+      '/README.md',
+      'notes.txt',
+      'missing.md',
+      5,
+    ];
+    const before = JSON.stringify(settings.folderChoices);
+    for (const p of bad) {
+      await expect(call('confirmAddFolder', f, [p], [])).rejects.toThrow();
+      await expect(call('confirmAddFolder', f, [], [p])).rejects.toThrow();
+      await expect(call('chooseFiles', other, [p], [])).rejects.toThrow();
+      await expect(call('chooseFiles', other, [], [p])).rejects.toThrow();
+    }
+    await expect(call('confirmAddFolder', f, 'x', [])).rejects.toThrow();
+    await expect(call('chooseFiles', other, [], null)).rejects.toThrow();
+    await expect(
+      call('chooseFiles', '/not/added', ['README.md'], []),
+    ).rejects.toThrow();
+    await expect(
+      call('confirmAddFolder', other, ['README.md'], []),
+    ).rejects.toThrow(); // not the pending pick
+    expect(JSON.stringify(settings.folderChoices)).toBe(before);
+    expect(settings.addedFolders).toEqual([other]);
+    expect(await vault.listSpecs()).toEqual([]);
+    // The pick is still pending after the refusals.
+    expect(await call('confirmAddFolder', f, ['README.md'], [])).toMatchObject({
+      added: true,
+      found: 1,
+    });
+  });
+});
+
+describe('toSummaries unchosen', () => {
+  it('[PICK-12] summaries mark a skipped Markdown spec as unchosen', () => {
+    const root = '/fake/grok';
+    const md = (id: string, rel: string, over: Partial<StoredSpec> = {}) => ({
+      ...spec(id, '2026-01-01T00:00:00.000Z', id),
+      tool: 'Markdown' as const,
+      rootPath: root,
+      sourcePath: `${root}/${rel}`,
+      resolvedPath: `${root}/${rel}`,
+      sourceRemoved: true,
+      ...over,
+    });
+    const choices: Record<string, FolderChoice> = {
+      [root]: { included: ['kept.md'], skipped: ['daily/out.md'] },
+    };
+    const out = toSummaries(
+      [
+        md('out', 'daily/out.md'),
+        md('gone', 'kept.md'),
+        md('live', 'daily/out.md', { sourceRemoved: false }),
+        md('cc', 'daily/out.md', { tool: 'Claude Code' }),
+        md('notadded', 'daily/out.md', { rootPath: '/fake/other' }),
+      ],
+      undefined,
+      [root],
+      choices,
+    );
+    const byId = Object.fromEntries(out.map((s) => [s.id, s.deleted]));
+    expect(byId).toEqual({
+      out: 'unchosen',
+      gone: 'file',
+      live: null,
+      cc: 'file',
+      notadded: 'project',
+    });
   });
 });
