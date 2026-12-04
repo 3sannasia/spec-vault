@@ -6,7 +6,22 @@
 
 <p align="center">Every version of your AI specs, saved in a vault <b>you</b> own.</p>
 
-<p align="center"><a href="https://github.com/3sannasia/spec-vault/releases"><b>Download for Mac</b></a></p>
+<p align="center">
+  <a href="https://github.com/3sannasia/spec-vault/releases"><b>Download for Mac</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="https://github.com/3sannasia/spec-vault/issues/new">Report a bug</a>
+</p>
+
+<p align="center">
+  <img alt="Status: open beta" src="https://img.shields.io/badge/status-open%20beta-orange">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <a href="https://github.com/3sannasia/spec-vault/actions/workflows/test.yml"><img alt="Tests" src="https://github.com/3sannasia/spec-vault/actions/workflows/test.yml/badge.svg"></a>
+  <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-lightgrey">
+</p>
+
+> [!NOTE]
+> **Spec Vault is in open beta.** It's free and open source (MIT). You can use it every day, but it is still changing, so expect some rough edges. [Bug reports and ideas](https://github.com/3sannasia/spec-vault/issues/new) are very welcome, and so is code: start with [Contributing](#contributing).
 
 Spec Vault is a Mac app that keeps a copy of the specs, workflows and instructions you write for AI coding tools (Claude Code, Cursor, Codex and Devin), with every version saved. It watches the tools' folders in the background, and each time a spec changes it saves a new version into a folder you own. You can browse or search every spec, see its history, highlight what changed between versions, and copy any version out. Your work stays with you even if you cancel a subscription, switch tools or delete the original file.
 
@@ -120,6 +135,14 @@ You only need to do this once.
 Spec Vault does not update itself. To check for a new version, choose **Spec Vault → Check for Updates…** in the menu bar. If one is available, the app opens its Releases page. Download the new `.dmg` and replace the app in Applications. Apart from the update check, Spec Vault only uses the network if you connect GitHub, and then only to sign in and to push to your own repo. Nothing about you or your specs is sent anywhere else.
 
 Closing the window keeps Spec Vault running and saving versions. Quit it with **Spec Vault → Quit Spec Vault** (Cmd+Q). To start it automatically, turn on **Spec Vault → Open at Login**.
+
+## Contributing
+
+Spec Vault is a young project, and help is welcome whether or not you write code:
+
+- **Found a bug or have an idea?** [Open an issue](https://github.com/3sannasia/spec-vault/issues/new). Say what you did, what you expected, what happened instead, and your macOS and Spec Vault versions (**Spec Vault → About Spec Vault**).
+- **Use an AI tool Spec Vault doesn't read yet, or keep specs in a folder it misses?** Open an issue saying where that tool keeps its files. This is the most useful help right now.
+- **Want to write code?** Read [CONTRIBUTING.md](CONTRIBUTING.md) first. In short: open an issue before a bigger change, and every change in what the app does starts in the spec, with a test.
 
 ## For developers
 
