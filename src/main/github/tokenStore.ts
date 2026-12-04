@@ -7,7 +7,22 @@ export interface TokenCrypto {
   decrypt(b: Buffer): Promise<string>;
 }
 
-/** Keeps the GitHub token encrypted on disk. The caller picks the file and the crypto. */
+/**
+ * The token as plain text in a file only this Mac account can read (the store writes it 600).
+ * No Keychain: macOS asked for the Mac's password after every update of the unsigned app.
+ * A file an older version locked with the Keychain key starts with "v10" or "v11", which no
+ * GitHub token does, so it reads as no token and the user connects once more.
+ */
+export const plainTokenFile: TokenCrypto = {
+  encrypt: async (s) => Buffer.from(s, 'utf8'),
+  decrypt: async (b) => {
+    if (/^v1[01]/.test(b.subarray(0, 3).toString('latin1')))
+      throw new Error('Saved by an older version with the Keychain');
+    return b.toString('utf8');
+  },
+};
+
+/** Keeps the GitHub token on disk. The caller picks the file and how it is written. */
 export class TokenStore {
   constructor(
     private readonly file: string,

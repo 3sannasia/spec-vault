@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { TokenStore } from '../../src/main/github/tokenStore';
+import { plainTokenFile, TokenStore } from '../../src/main/github/tokenStore';
 import { makeTmpDir } from '../helpers/tmp';
 
 const crypto = {
@@ -38,5 +38,23 @@ describe('TokenStore', () => {
       },
     };
     expect(await new TokenStore(f, bad).load()).toBeNull();
+  });
+
+  it('[SAFE-01] keeps the token in a file only this Mac account can read, with no Keychain', async () => {
+    const f = path.join(await makeTmpDir(), 'github-token.bin');
+    await new TokenStore(f, plainTokenFile).save('github_pat_secret');
+    expect((await stat(f)).mode & 0o777).toBe(0o600);
+    expect(await new TokenStore(f, plainTokenFile).load()).toBe(
+      'github_pat_secret',
+    );
+  });
+
+  it('[SAFE-01] treats a token locked with the old Keychain key as no token', async () => {
+    const f = path.join(await makeTmpDir(), 'github-token.bin');
+    await writeFile(
+      f,
+      Buffer.concat([Buffer.from('v10'), Buffer.from([0x8f, 0x01, 0xfe])]),
+    );
+    expect(await new TokenStore(f, plainTokenFile).load()).toBeNull();
   });
 });
