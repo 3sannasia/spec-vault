@@ -5,13 +5,12 @@ import {
   BrowserWindow,
   dialog,
   Menu,
-  safeStorage,
   type MessageBoxOptions,
 } from 'electron';
 import type { Root } from '../shared/types';
 import { giveOlderFoldersAChoice } from './folderChoices';
 import { GithubSync } from './github/githubSync';
-import { TokenStore } from './github/tokenStore';
+import { plainTokenFile, TokenStore } from './github/tokenStore';
 import { OPEN_AT_LOGIN_MENU_ID, openReleasePage, registerIpc } from './ipc';
 import { Library } from './library/library';
 import { Settings } from './settings';
@@ -71,20 +70,12 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-/** Token encryption with safeStorage's async API (the sync one is deprecated). */
+/** The GitHub token, in a file only this Mac account can read (no Keychain prompt). */
 function tokenStore(userData: string): TokenStore {
-  return new TokenStore(path.join(userData, 'github-token.bin'), {
-    encrypt: async (s) => {
-      if (typeof safeStorage.encryptStringAsync !== 'function')
-        throw new Error('safeStorage.encryptStringAsync is unavailable');
-      return safeStorage.encryptStringAsync(s);
-    },
-    decrypt: async (b) => {
-      if (typeof safeStorage.decryptStringAsync !== 'function')
-        throw new Error('safeStorage.decryptStringAsync is unavailable');
-      return (await safeStorage.decryptStringAsync(b)).result;
-    },
-  });
+  return new TokenStore(
+    path.join(userData, 'github-token.bin'),
+    plainTokenFile,
+  );
 }
 
 /** GitHub backup of the vault; a failure to set it up leaves the app working without it. */
