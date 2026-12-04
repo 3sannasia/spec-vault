@@ -15,7 +15,8 @@ import { DEFAULT_WIDTH, clampWidth } from './components/SidebarResizer';
 import { Splash } from './components/Splash';
 import { removeFailedText, StatusBanner } from './components/StatusBanner';
 import { SyncPausedPanel } from './components/SyncPausedPanel';
-import { Viewer } from './components/Viewer';
+import { MIN_TEXT_WIDTH, Viewer } from './components/Viewer';
+import type { HistoryLayout } from './components/Viewer';
 
 export type Route = { page: 'home' } | { page: 'spec'; id: string };
 
@@ -49,6 +50,12 @@ export function App() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [route, setRoute] = useState<Route>({ page: 'home' });
+  const [history, setHistory] = useState<HistoryLayout>({
+    shown: false,
+    min: 0,
+  });
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const listSeq = useRef(0);
   const alive = useRef(true);
 
@@ -150,8 +157,6 @@ export function App() {
     if (conflictKey) setDetailsOpen(true);
   }, [conflictKey]);
 
-  const onOpened = useCallback(() => void refresh(), [refresh]);
-
   const finishSplash = useCallback(() => setSplashDone(true), []);
   const removeSplash = useCallback(() => setSplashGone(true), []);
   const addFolder = useCallback(() => {
@@ -170,12 +175,40 @@ export function App() {
     (px: number) => void window.specVault.setSidebarWidth(px),
     [],
   );
+  // The window never gets narrower than the sidebar, the text column and (when shown) Version history at its minimum.
+  useEffect(() => {
+    void window.specVault
+      .setMinWindowWidth(sidebarWidth + MIN_TEXT_WIDTH + history.min)
+      .catch(() => undefined);
+  }, [sidebarWidth, history.min]);
+  const historyMin = history.min;
+  const getMaxSidebar = useCallback(
+    () => window.innerWidth - MIN_TEXT_WIDTH - historyMin,
+    [historyMin],
+  );
   const connectGithub = useCallback(() => setConnectOpen(true), []);
   const showDetails = useCallback(() => setDetailsOpen(true), []);
   const closeConnect = useCallback(() => setConnectOpen(false), []);
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const goHome = useCallback(() => setRoute({ page: 'home' }), []);
+  // Typing in the sidebar box shows the search page. Clearing it never leaves the open spec.
+  const changeQuery = useCallback((q: string) => {
+    setQuery(q);
+    if (q !== '') setRoute({ page: 'home' });
+  }, []);
+
+  // Cmd+K (Ctrl+K elsewhere) jumps to the search box.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [splashDone]);
 
   const splash = splashGone ? null : (
     <Splash done={ready} onFinished={finishSplash} onGone={removeSplash} />
@@ -199,11 +232,15 @@ export function App() {
           onRemoveFailed={addRemoveFailed}
           github={github}
           onConnect={connectGithub}
+          query={query}
+          onQuery={changeQuery}
+          searchRef={searchRef}
           onDetails={showDetails}
           onSettings={openSettings}
           width={sidebarWidth}
           onWidthChange={setSidebarWidth}
           onWidthCommit={commitWidth}
+          getMaxWidth={getMaxSidebar}
         />
         <main className="main">
           <StatusBanner
@@ -238,12 +275,17 @@ export function App() {
             onHome={goHome}
           >
             {current ? (
-              <Viewer key={current.id} spec={current} onOpened={onOpened} />
+              <Viewer
+                key={current.id}
+                spec={current}
+                onHistoryLayout={setHistory}
+              />
             ) : (
               <div className="page-wrap">
                 {/* After a startup failure the banner explains it; "No specs found yet" would mislead. */}
                 {!(startError && specs.length === 0) && (
                   <Home
+                    query={query}
                     specs={specs}
                     onOpen={(id) => setRoute({ page: 'spec', id })}
                   />

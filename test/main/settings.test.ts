@@ -91,6 +91,114 @@ describe('Settings', () => {
     expect((await Settings.load(f)).lockedSpecs).toEqual(['b']);
   });
 
+  it('[LOCK-15] unlocking a locked spec remembers it until clearUnlocked, and locking forgets it', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.unlockedSpecs).toEqual([]);
+    await s.setLocked('a', false); // never locked: not an unlock
+    expect(s.unlockedSpecs).toEqual([]);
+    await s.setLocked('a', true);
+    await s.setLocked('b', true);
+    await s.setLocked('a', false);
+    await s.setLocked('b', false);
+    expect(s.unlockedSpecs).toEqual(['a', 'b']);
+    expect((await Settings.load(f)).unlockedSpecs).toEqual(['a', 'b']);
+    await s.setLocked('b', true);
+    expect(s.unlockedSpecs).toEqual(['a']);
+    await s.clearUnlocked(['a', 'z']);
+    expect(s.unlockedSpecs).toEqual([]);
+    expect((await Settings.load(f)).unlockedSpecs).toEqual([]);
+    await writeFile(f, JSON.stringify({ unlockedSpecs: 3 }));
+    expect((await Settings.load(f)).unlockedSpecs).toEqual([]);
+  });
+
+  it('aheadSpecs: missing is {}, setAhead and clearAhead persist', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.aheadSpecs).toEqual({});
+    await s.setAhead('a', 'o1');
+    await s.setAhead('b', 'o2');
+    await s.setAhead('a', 'o3');
+    expect((await Settings.load(f)).aheadSpecs).toEqual({ a: 'o3', b: 'o2' });
+    await s.clearAhead(['a', 'zzz']);
+    expect((await Settings.load(f)).aheadSpecs).toEqual({ b: 'o2' });
+    await writeFile(f, JSON.stringify({ aheadSpecs: ['x'] }));
+    expect((await Settings.load(f)).aheadSpecs).toEqual({});
+    await writeFile(f, JSON.stringify({ aheadSpecs: { a: 1, b: 'o' } }));
+    expect((await Settings.load(f)).aheadSpecs).toEqual({ b: 'o' });
+  });
+
+  it('setting lastPushedVaultOid to null forgets one-spec backups, unless asked to keep them', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    const g = {
+      repo: 'o/r',
+      cloneUrl: 'c',
+      htmlUrl: 'h',
+      auth: 'app' as const,
+      lastPushedVaultOid: 'v1',
+      lastPushedRemoteOid: 'r1',
+      lastPushAt: null,
+    };
+    await s.setGithub(g);
+    await s.setAhead('a', 'o1');
+    await s.updateGithub({ lastPushedRemoteOid: 'r2' });
+    expect(s.aheadSpecs).toEqual({ a: 'o1' });
+    await s.updateGithub({ lastPushedVaultOid: null });
+    expect((await Settings.load(f)).aheadSpecs).toEqual({});
+    await s.setAhead('a', 'o1');
+    await s.setGithub({ ...g, lastPushedVaultOid: null }, { keepAhead: true });
+    expect(s.aheadSpecs).toEqual({ a: 'o1' });
+    await s.setGithub({ ...g, lastPushedVaultOid: null });
+    expect((await Settings.load(f)).aheadSpecs).toEqual({});
+    await s.setAhead('a', 'o1');
+    await s.setGithub(null);
+    expect(s.aheadSpecs).toEqual({});
+  });
+
+  it('updateGithub can mark specs ahead in the same change', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setGithub({
+      repo: 'o/r',
+      cloneUrl: 'c',
+      htmlUrl: 'h',
+      auth: 'app',
+      lastPushedVaultOid: 'v1',
+      lastPushedRemoteOid: 'r1',
+      lastPushAt: null,
+    });
+    await s.setAhead('b', 'o0');
+    await s.updateGithub(
+      { lastPushedRemoteOid: 'r2' },
+      { ids: ['a'], oid: 'o1' },
+    );
+    let saved = await Settings.load(f);
+    expect(saved.github?.lastPushedRemoteOid).toBe('r2');
+    expect(saved.aheadSpecs).toEqual({ a: 'o1', b: 'o0' });
+    // A reset vault bookmark drops the earlier entries and keeps the new ones.
+    await s.updateGithub(
+      { lastPushedRemoteOid: 'r3', lastPushedVaultOid: null },
+      { ids: ['a'], oid: 'o2' },
+    );
+    saved = await Settings.load(f);
+    expect(saved.github?.lastPushedVaultOid).toBeNull();
+    expect(saved.aheadSpecs).toEqual({ a: 'o2' });
+  });
+
+  it('[DEL-03] forgetSpec forgets a lock and an unlock', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    await s.setLocked('a', true);
+    await s.setLocked('b', true);
+    await s.setLocked('b', false);
+    await s.forgetSpec('a');
+    await s.forgetSpec('b');
+    const again = await Settings.load(f);
+    expect(again.lockedSpecs).toEqual([]);
+    expect(again.unlockedSpecs).toEqual([]);
+  });
+
   it('closedFolders is null until first set', async () => {
     const f = await file();
     const s = await Settings.load(f);
@@ -139,6 +247,29 @@ describe('Settings', () => {
     expect((await Settings.load(f)).github).toBeNull();
     await s.updateGithub({ auth: 'app' });
     expect(s.github).toBeNull();
+  });
+
+  it('[VIEW-06] historyOpen defaults to true and is remembered', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.historyOpen).toBe(true);
+    await s.setHistoryPanel({ open: false });
+    expect(s.historyOpen).toBe(false);
+    expect((await Settings.load(f)).historyOpen).toBe(false);
+  });
+
+  it('[VIEW-10] historyWidth defaults to 200, is clamped and remembered', async () => {
+    const f = await file();
+    const s = await Settings.load(f);
+    expect(s.historyWidth).toBe(200);
+    await s.setHistoryPanel({ width: 50 });
+    expect(s.historyWidth).toBe(120);
+    await s.setHistoryPanel({ width: 999 });
+    expect(s.historyWidth).toBe(420);
+    await s.setHistoryPanel({ width: 250.6 });
+    expect(s.historyWidth).toBe(251);
+    expect(s.historyOpen).toBe(true);
+    expect((await Settings.load(f)).historyWidth).toBe(251);
   });
 
   it('sidebarWidth defaults to 260 and clamps to 200-420', async () => {

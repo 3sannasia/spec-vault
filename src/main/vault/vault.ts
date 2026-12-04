@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { mkdir, readdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import path from 'node:path';
-import git from 'isomorphic-git';
+import git, { type ReadCommitResult } from 'isomorphic-git';
 import type {
   FoundSpec,
   SkippedFile,
@@ -10,6 +17,12 @@ import type {
   StoredSpec,
   VersionInfo,
 } from '../../shared/types';
+
+/** Refuses a Date that holds no time (new Date(NaN)), so no commit gets a broken time. */
+function assertValidDate(at: Date): void {
+  if (!(at instanceof Date) || Number.isNaN(at.getTime()))
+    throw new RangeError('Invalid date');
+}
 
 export class VaultConflictError extends Error {
   constructor(message: string) {
@@ -19,6 +32,9 @@ export class VaultConflictError extends Error {
 }
 
 const MARKER = '.specvault';
+const DELETED = 'Deleted from Spec Vault';
+/** Commits that change a spec's folder without being one of its versions. */
+const NOT_A_VERSION = /^(Source (removed|restored)|Deleted from Spec Vault)\n/;
 const MARKER_CONTENT = 'spec-vault 1\n';
 const README =
   'This folder is a Spec Vault. It keeps a version history of your AI tool spec files in a local git repository. It is managed by the Spec Vault app, so please do not edit it by hand.\n';
@@ -310,7 +326,7 @@ export class Vault {
 
   setSourceRemoved(id: string, removed: boolean, at: Date): Promise<void> {
     return this.enqueue(async () => {
-      at.toISOString();
+      assertValidDate(at); // before anything is written
       const meta = await this.readCommittedMeta(id);
       if (!meta || meta.sourceRemoved === removed) return;
       meta.sourceRemoved = removed;
@@ -320,6 +336,29 @@ export class Vault {
         `${label}\n\nspec: ${id}\n`,
         at,
       );
+    });
+  }
+
+  /**
+   * Delete from Spec Vault: removes specs/<id>/ in one commit. The earlier versions stay in the
+   * vault's git history, so a later save of the same id shows them again.
+   */
+  deleteSpec(id: string, at: Date): Promise<void> {
+    return this.enqueue(async () => {
+      assertValidDate(at); // before anything is written
+      const head = await git.resolveRef({
+        fs,
+        dir: this.dir,
+        ref: 'refs/heads/main',
+      });
+      const prefix = `specs/${id}/`;
+      const gone = (
+        await git.listFiles({ fs, dir: this.dir, ref: head })
+      ).filter((f) => f.startsWith(prefix));
+      if (gone.length === 0) return;
+      await this.writeAndCommit({}, `${DELETED}\n\nspec: ${id}\n`, at, gone);
+      await rm(this.specDir(id), { recursive: true, force: true });
+      this.unreadable = this.unreadable.filter((x) => x !== id);
     });
   }
 
@@ -358,21 +397,47 @@ export class Vault {
     return this.enqueue(async () => {
       const meta = await this.readMeta(id);
       if (!meta) return [];
-      const commits = await git.log({
-        fs,
-        dir: this.dir,
-        ref: 'refs/heads/main',
-        filepath: `specs/${id}`,
-      });
+      const commits = await this.folderLog(id);
       // The folder also changes when only its source-removed flag does; that is not a version.
       return commits
-        .filter((c) => !/^Source (removed|restored)\n/.test(c.commit.message))
+        .filter((c) => !NOT_A_VERSION.test(c.commit.message))
         .map((c) => ({
           oid: c.oid,
           label: c.commit.message.split('\n')[0],
           at: new Date(c.commit.committer.timestamp * 1000).toISOString(),
+          pushed: false, // the vault doesn't know; GithubSync.markPushed sets it
         }));
     });
+  }
+
+  /**
+   * Commits that touched specs/<id>, newest first. git's path log stops where the folder was
+   * deleted from Spec Vault, so it continues below each such deletion.
+   */
+  private async folderLog(id: string): Promise<ReadCommitResult[]> {
+    const dir = this.dir;
+    const filepath = `specs/${id}`;
+    let all: ReadCommitResult[] | null = null;
+    const out: ReadCommitResult[] = [];
+    let ref = 'refs/heads/main';
+    let searched = -1; // index in `all` already looked past
+    for (;;) {
+      out.push(...(await git.log({ fs, dir, ref, filepath })));
+      all ??= await git.log({ fs, dir, ref: 'refs/heads/main' });
+      const last = out.length
+        ? all.findIndex((c) => c.oid === out[out.length - 1].oid)
+        : -1;
+      const from = Math.max(last, searched) + 1;
+      const k = all.findIndex(
+        (c, i) =>
+          i >= from &&
+          c.commit.message.startsWith(`${DELETED}\n`) &&
+          c.commit.message.includes(`\nspec: ${id}\n`),
+      );
+      if (k < 0 || all[k].commit.parent.length === 0) return out;
+      searched = k;
+      ref = all[k].commit.parent[0];
+    }
   }
 
   readVersion(id: string, oid: string): Promise<string> {
@@ -389,10 +454,35 @@ export class Vault {
     });
   }
 
+  /** A version's main content and supporting files (a skill's other files; empty otherwise). */
+  readVersionFiles(
+    id: string,
+    oid: string,
+  ): Promise<{ content: string; files: Record<string, string> }> {
+    return this.enqueue(async () => {
+      const listed = await git.listFiles({ fs, dir: this.dir, ref: oid });
+      const { content, files } = await this.versionAt(oid, id, listed);
+      return { content, files };
+    });
+  }
+
   headOid(): Promise<string> {
     return this.enqueue(() =>
       git.resolveRef({ fs, dir: this.dir, ref: 'refs/heads/main' }),
     );
+  }
+
+  /** Every commit's position in the history, oldest = 0. */
+  commitOrder(): Promise<Map<string, number>> {
+    return this.enqueue(async () => {
+      const newestFirst = await git.log({
+        fs,
+        dir: this.dir,
+        ref: 'refs/heads/main',
+      });
+      const n = newestFirst.length;
+      return new Map(newestFirst.map((c, i) => [c.oid, n - 1 - i]));
+    });
   }
 
   /** Every version commit after oid (oldest first); null means all history. */
@@ -409,7 +499,7 @@ export class Vault {
       const changes: VaultChange[] = [];
       for (const c of commits.reverse()) {
         const id = /^spec: (\S+)$/m.exec(c.commit.message)?.[1];
-        if (!id) continue;
+        if (!id || c.commit.message.startsWith(`${DELETED}\n`)) continue;
         const listed = await git.listFiles({ fs, dir, ref: c.oid });
         const at = new Date(c.commit.committer.timestamp * 1000).toISOString();
         changes.push({ ...(await this.versionAt(c.oid, id, listed)), at });

@@ -6,14 +6,13 @@ import { ToolBadge } from './ToolBadge';
 
 interface Props {
   specs: SpecSummary[];
-  /** Whether GitHub is connected; when not, a line offers to connect. */
+  /** Whether GitHub is connected; when not (or not known yet), the view is empty. */
   connected: boolean;
   selectedId: string | null;
   isClosed: (key: string) => boolean;
   onToggle: (key: string) => void;
   onOpen: (id: string) => void;
   onToggleLock: (spec: SpecSummary) => void;
-  onConnect: () => void;
 }
 
 const LOOK: Record<BackupGroup['key'], { color: string; line: string }> = {
@@ -61,15 +60,13 @@ function GroupIcon({
 }
 
 function noteFor(s: SpecSummary): string | undefined {
-  if (s.syncStatus === 'local' && s.removing)
-    return "New edits aren't pushed to GitHub, and the current copy is removed on the next backup";
   if (s.syncStatus === 'error') return "Couldn't back up";
   return undefined;
 }
 
 /**
  * The sidebar's Backup view: the folder tree's look, grouped by where each spec stands.
- * Both the group's and each spec's upload icon start the full backup (backing up one spec alone is planned for v3).
+ * The group's upload icon starts the full backup, and a spec's own icon backs up that spec alone.
  */
 export function BackupView({
   specs,
@@ -79,22 +76,18 @@ export function BackupView({
   onToggle,
   onOpen,
   onToggleLock,
-  onConnect,
 }: Props) {
   const backUpNow = () => {
     window.specVault.pushNow().catch(() => undefined);
   };
+  const backUpOne = (id: string) => {
+    window.specVault.pushSpec(id).catch(() => undefined);
+  };
+  // Empty while GitHub isn't connected (or its state isn't known yet): the footer offers to connect.
+  if (!connected) return null;
   const groups = buildBackupGroups(specs);
   return (
     <div className="backup-view">
-      {!connected && (
-        <div className="backup-offline">
-          <span>Not backed up yet</span>
-          <button type="button" className="footer-btn" onClick={onConnect}>
-            Connect GitHub
-          </button>
-        </div>
-      )}
       <ul className="folders">
         {groups.map((g) => {
           const key = `b:${g.key}`;
@@ -160,7 +153,7 @@ export function BackupView({
                                 onOpen={onOpen}
                                 onToggleLock={onToggleLock}
                                 onBackUp={
-                                  g.key === 'needs' ? backUpNow : undefined
+                                  g.key === 'needs' ? backUpOne : undefined
                                 }
                                 note={noteFor(s)}
                               />
@@ -170,6 +163,12 @@ export function BackupView({
                       </div>
                     );
                   })}
+                  {g.key === 'locked' && (
+                    <div className="group-note">
+                      New edits stay on this Mac. GitHub keeps the last
+                      backed-up copy.
+                    </div>
+                  )}
                 </div>
               )}
             </li>

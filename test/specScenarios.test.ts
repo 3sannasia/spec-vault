@@ -4,6 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { retiredIds } from './helpers/specIds';
 
 const ROOT = resolve(__dirname, '..');
 const SPEC_DIR = join(ROOT, 'docs/superpowers/specs');
@@ -31,6 +32,12 @@ function scenarios(): Scenario[] {
           ? [{ id: m[1], byHand: line.includes('(checked by hand') }]
           : [];
       }),
+  );
+}
+
+function retired(): Set<string> {
+  return new Set(
+    specFiles().flatMap((file) => [...retiredIds(readFileSync(file, 'utf8'))]),
   );
 }
 
@@ -72,15 +79,25 @@ describe('spec scenarios', () => {
 
   it('every scenario not checked by hand has a test that names its ID', () => {
     const refs = referenced();
+    const gone = retired();
     const missing = scenarios()
-      .filter((s) => !s.byHand && !refs.has(s.id))
+      .filter((s) => !gone.has(s.id) && !s.byHand && !refs.has(s.id))
       .map((s) => s.id);
     expect(missing).toEqual([]);
   });
 
   it('tests name only scenario IDs that exist in the spec', () => {
     const known = new Set(scenarios().map((s) => s.id));
-    const unknown = [...referenced().keys()].filter((id) => !known.has(id));
+    const gone = retired();
+    const unknown = [...referenced().keys()].filter(
+      (id) => !known.has(id) && !gone.has(id),
+    );
     expect(unknown).toEqual([]);
+  });
+
+  it('no test names a scenario ID the spec lists as replaced', () => {
+    const gone = retired();
+    const named = [...referenced().keys()].filter((id) => gone.has(id));
+    expect(named).toEqual([]);
   });
 });

@@ -123,12 +123,16 @@ export async function adopt(
             depth: -1,
           })
           .catch(() => false)));
-    await settings.setGithub({
-      ...base,
-      lastPushedVaultOid: prior?.lastPushedVaultOid ?? null,
-      lastPushedRemoteOid: keep ? saved : remoteOid,
-      lastPushAt: prior?.lastPushAt ?? null,
-    });
+    // One-spec backups made to this same repo are still on it.
+    await settings.setGithub(
+      {
+        ...base,
+        lastPushedVaultOid: prior?.lastPushedVaultOid ?? null,
+        lastPushedRemoteOid: keep ? saved : remoteOid,
+        lastPushAt: prior?.lastPushAt ?? null,
+      },
+      { keepAhead: prior !== null },
+    );
     return;
   }
   // Push the rewritten marker now: the push cycle resets to the fetched head, so a local-only commit would be lost.

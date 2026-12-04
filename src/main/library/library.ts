@@ -310,6 +310,26 @@ export class Library {
     return this.tracked.filter((f) => f === p || f.startsWith(`${p}/`));
   }
 
+  /**
+   * Tells whether library path p (a file, or a skill's folder) holds tracked files that no spec in
+   * the marker owns, such as the file of a spec deleted with the x. Compared without case (APFS).
+   */
+  private unmanagedAt(marker: LibraryMarker): (p: string) => boolean {
+    const owners = Object.values(marker.paths).map((p) => p.toLowerCase());
+    const unmanaged = this.tracked
+      .map((f) => f.toLowerCase())
+      .filter(
+        (f) =>
+          !owners.some((o) => f === o || f.startsWith(`${o}/`)) &&
+          f !== README.toLowerCase() &&
+          f !== LIBRARY_MARKER,
+      );
+    return (p) => {
+      const lp = p.toLowerCase();
+      return unmanaged.some((f) => f === lp || f.startsWith(`${lp}/`));
+    };
+  }
+
   /** Places one spec version: updates marker.paths and adds its writes and deletes. */
   private place(
     change: VaultChange,
@@ -324,6 +344,7 @@ export class Library {
       meta.id,
       basePath(meta, this.userRootPath, marker.projectNames),
       marker.paths,
+      this.unmanagedAt(marker),
     );
     const files = specFiles(p, rel, change);
     if (old !== undefined) for (const f of this.owned(old)) deletes.add(f);
@@ -439,29 +460,29 @@ export class Library {
   }
 
   /**
-   * One commit that brings the library to the current state: locked specs' paths removed, every
-   * unlocked spec's current version written where it differs, README.md regenerated and the
-   * marker written. Returns null when nothing differs.
+   * One commit that brings the library to the current state: every unlocked spec's current version
+   * written where it differs, README.md regenerated and the marker written. A locked spec keeps its
+   * path and its files as they are (GitHub keeps the last pushed copy), and its README row is built
+   * from that copy. An id the marker places but `current` lacks (deleted from Spec Vault) leaves
+   * the marker with its files untouched, so it is no longer managed. With `only`, just those ids
+   * are written and README.md is left as it is. Returns null when nothing differs.
    */
   reconcile(
     current: VaultChange[],
     locked: Set<string>,
     marker: LibraryMarker,
     at: Date,
+    opts: { only?: Set<string> } = {},
   ): Promise<string | null> {
     return this.enqueue(async () => {
       const head = await this.headNow();
       this.tracked = await this.filesAt(head);
       const writes: Record<string, string> = {};
       const deletes = new Set<string>();
-      const removed: string[] = [];
       const next = structuredClone(marker); // the caller's marker changes only once the commit lands
-      for (const id of Object.keys(next.paths)) {
-        if (!locked.has(id)) continue;
-        for (const f of this.owned(next.paths[id])) deletes.add(f);
-        delete next.paths[id];
-        removed.push(id);
-      }
+      const present = new Set(current.map((c) => c.meta.id));
+      for (const id of Object.keys(next.paths))
+        if (!present.has(id)) delete next.paths[id];
       const rows: {
         name: string;
         tool: string;
@@ -470,26 +491,37 @@ export class Library {
         file: string;
       }[] = [];
       for (const change of current) {
-        if (locked.has(change.meta.id)) continue;
-        const { path: p, rel } = this.place(change, next, writes, deletes);
+        const meta = change.meta;
+        let p: string;
+        let rel: string;
+        let content: string | null;
+        if (locked.has(meta.id)) {
+          if (next.paths[meta.id] === undefined) continue; // never pushed: stays off GitHub
+          p = next.paths[meta.id];
+          rel = libraryRelOf(meta, this.userRootPath);
+          // The row describes the copy on GitHub, never a version recorded while locked.
+          content = head ? await this.readAt(head, entryFile(p, rel)) : null;
+        } else if (opts.only && !opts.only.has(meta.id)) {
+          continue;
+        } else {
+          ({ path: p, rel } = this.place(change, next, writes, deletes));
+          content = change.content;
+        }
         rows.push({
-          name: change.meta.name,
-          tool: change.meta.tool,
-          type: TYPE_LABELS[change.meta.type] ?? change.meta.type,
+          name: meta.name,
+          tool: meta.tool,
+          type: TYPE_LABELS[meta.type] ?? meta.type,
           description:
-            change.meta.format === 'markdown'
-              ? frontmatterDescription(change.content)
+            meta.format === 'markdown' && content !== null
+              ? frontmatterDescription(content)
               : '',
           file: entryFile(p, rel),
         });
       }
-      writes[README] = renderReadme(rows);
+      if (!opts.only) writes[README] = renderReadme(rows);
       writes[LIBRARY_MARKER] = serializeMarker(next);
       const d = await this.diff(head, writes, deletes);
       if (d.empty) return adopt(marker, next, null);
-      const body = removed.length
-        ? `\nKept local only: ${removed.sort().join(', ')}\n`
-        : '';
       return adopt(
         marker,
         next,
@@ -497,17 +529,21 @@ export class Library {
           head,
           d.writes,
           d.deletes,
-          `Update library index\n${body}`,
+          'Update library index\n',
           at,
         ),
       );
     });
   }
 
-  /** Every path Spec Vault manages: each spec's path with its files, README.md and the marker. */
-  managedPaths(marker: LibraryMarker): Set<string> {
+  /**
+   * Every path Spec Vault manages: each spec's path with its files, README.md and the marker.
+   * Paths of `exclude`d ids (locked specs) are left out, so edits to them on GitHub are kept.
+   */
+  managedPaths(marker: LibraryMarker, exclude?: Set<string>): Set<string> {
     const out = new Set<string>([README, LIBRARY_MARKER]);
-    for (const p of Object.values(marker.paths)) {
+    for (const [id, p] of Object.entries(marker.paths)) {
+      if (exclude?.has(id)) continue;
       out.add(p);
       for (const f of this.owned(p)) out.add(f);
     }

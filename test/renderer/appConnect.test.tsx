@@ -26,10 +26,10 @@ const SPEC = {
   sourceRemoved: false,
   updatedAt: '2026-11-20T10:00:00.000Z',
   contentHash: 'h',
-  unread: false,
+  deleted: null,
   scope: 'user',
   syncStatus: 'none',
-  removing: false,
+  onGithub: false,
   githubUrl: null,
   alsoUsedBy: [],
   libraryRel: 'x.toml',
@@ -68,7 +68,6 @@ beforeEach(() => {
     listSpecs: vi.fn(async () => [SPEC]),
     listVersions: vi.fn(async () => []),
     readVersion: vi.fn(async () => 'body'),
-    markOpened: vi.fn(async () => undefined),
     getStatus: vi.fn(
       async () =>
         ({
@@ -92,6 +91,10 @@ beforeEach(() => {
     }),
     getClosedFolders: vi.fn(async () => []),
     getSidebarWidth: vi.fn(async () => 260),
+    getHistoryPanel: vi.fn(async () => ({ open: true, width: 200 })),
+    setHistoryPanel: vi.fn(async () => undefined),
+    setMinWindowWidth: vi.fn(async () => undefined),
+    searchSpecs: vi.fn(async () => []),
     onSpecsChanged: vi.fn(() => () => {}),
     onStatus: vi.fn(() => () => {}),
     beginDeviceSignIn: vi.fn(async () => undefined),
@@ -199,7 +202,7 @@ describe('App connect wiring', () => {
       screen.queryByRole('region', { name: 'Waiting to push' }),
     ).toBeNull();
     // the footer says it; the Backup tile carries it in its name
-    expect(screen.getAllByText('Backing up…')).toHaveLength(1);
+    expect(screen.getAllByText(/^Backing up/)).toHaveLength(1);
     expect(
       screen.getByRole('button', { name: 'Backup, backing up' }),
     ).toBeTruthy();

@@ -1,4 +1,5 @@
 import type { SpecSummary, SpecSyncStatus } from '../../shared/types';
+import { SpinIcon } from './SidebarIcons';
 
 const LABELS: Record<SpecSyncStatus, string> = {
   none: 'Not backed up. Click to keep it on this Mac only',
@@ -29,12 +30,7 @@ function Icon({ status }: { status: SpecSyncStatus }) {
         <path d="M5 12.5l4.5 4.5L19 7.5" />
       </svg>
     );
-  if (status === 'pending')
-    return (
-      <svg {...SVG} strokeWidth={2.6} strokeLinecap="round">
-        <path d="M12 3a9 9 0 1 1-9 9" />
-      </svg>
-    );
+  if (status === 'pending') return <SpinIcon size={14} color="currentColor" />;
   if (status === 'error')
     return (
       <svg {...SVG} strokeWidth={2.6} strokeLinecap="round">

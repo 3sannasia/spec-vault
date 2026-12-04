@@ -49,14 +49,14 @@ describe('basePath', () => {
     expect(basePath(m, USER, {})).toBe('projects/my-app/claude-code/CLAUDE.md');
   });
 
-  it('puts a removed skill folder under no-longer-in-use', () => {
+  it('puts a removed skill folder under deleted', () => {
     const m = meta({
       tool: 'Codex',
       sourcePath: `${USER}/.agents/skills/deploy/SKILL.md`,
       libraryRel: 'skills/deploy/SKILL.md',
       sourceRemoved: true,
     });
-    expect(basePath(m, USER, {})).toBe('no-longer-in-use/codex/skills/deploy');
+    expect(basePath(m, USER, {})).toBe('deleted/codex/skills/deploy');
   });
 
   it('derives libraryRel for older metas that lack it', () => {
@@ -124,8 +124,8 @@ describe('assignPath', () => {
       'claude-code/commands/review-2.md',
     );
     expect(
-      assignPath('a', 'no-longer-in-use/claude-code/commands/review.md', taken),
-    ).toBe('no-longer-in-use/claude-code/commands/review.md');
+      assignPath('a', 'deleted/claude-code/commands/review.md', taken),
+    ).toBe('deleted/claude-code/commands/review.md');
   });
   it('[LIB-02] treats names that differ only in case as the same (APFS)', () => {
     const names: Record<string, string> = {};

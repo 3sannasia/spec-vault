@@ -95,12 +95,12 @@ async function setup(opts: { private?: boolean } = {}) {
     encrypt: async (s) => Buffer.from(s),
     decrypt: async (b) => b.toString(),
   });
-  const repo = { private: opts.private ?? true, installed: true };
+  const repo = { private: opts.private ?? true, installed: true, name };
   const info = (): RepoInfo => ({
-    fullName: `me/${name}`,
+    fullName: `me/${repo.name}`,
     private: repo.private,
-    cloneUrl: server.urlFor(`${name}.git`),
-    htmlUrl: `https://github.com/me/${name}`,
+    cloneUrl: server.urlFor(`${repo.name}.git`),
+    htmlUrl: `https://github.com/me/${repo.name}`,
   });
   const api = (token: string): RepoApi => ({
     getRepo: async () => {
@@ -161,6 +161,32 @@ async function setup(opts: { private?: boolean } = {}) {
 }
 
 type Env = Awaited<ReturnType<typeof setup>>;
+
+/** Empties the repo on GitHub (as deleting and recreating it would). */
+async function emptyRepo(env: Env) {
+  const bare = path.join(root, `${env.repo.name}.git`);
+  await fs.promises.rm(bare, { recursive: true, force: true });
+  await git.init({ fs, dir: bare, bare: true, defaultBranch: 'main' });
+}
+
+/** Points env at a new, empty repo and connects to it. */
+async function connectNewRepo(env: Env) {
+  await env.sync.disconnect();
+  env.repo.name = `lib${n++}`;
+  await git.init({
+    fs,
+    dir: path.join(root, `${env.repo.name}.git`),
+    bare: true,
+    defaultBranch: 'main',
+  });
+  await env.sync.useToken(GOOD, `https://github.com/me/${env.repo.name}`);
+  await env.sync.settled();
+}
+
+const specCommits = (r: Awaited<ReturnType<typeof remote>>, id: string) =>
+  r.log
+    .filter((c) => c.commit.message.includes(`spec: ${id}`))
+    .map((c) => c.commit.message.split('\n')[0]);
 
 /** The remote's commits (newest first) as seen by a fresh clone. */
 async function remote(env: Env) {
@@ -297,27 +323,164 @@ describe('GithubSync', () => {
     expect(await env.tokens.load()).toBe(GOOD);
   });
 
-  it('[LOCK-06] lock removes a pushed spec in a new commit and history keeps it', async () => {
+  it('[LOCK-12] locking a pushed spec then editing pushes nothing for it', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    const before = (await remote(env)).log.length;
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'secret 2');
+    await env.save(A, 'secret 3');
+    await env.save(B, 'b2');
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await r.read(fileOf(B))).toBe('b2');
+    const added = r.log.slice(0, r.log.length - before);
+    expect(added.length).toBeGreaterThan(0);
+    for (const c of added) {
+      expect(c.commit.message).not.toContain(`spec: ${A.id}`);
+      expect(await r.files(c.oid)).toContain(fileOf(A));
+      expect(await r.read(fileOf(A), c.oid)).toBe('a1');
+    }
+    // nothing waits for a locked spec that GitHub already has
+    expect(env.sync.state().kind).toBe('idle');
+    const metas = await env.vault.listSpecs();
+    expect(env.sync.syncStatusFor(metas).get(A.id)).toBe('local');
+    expect(env.sync.githubUrlFor(metas.find((m) => m.id === A.id)!)).toBeNull();
+  });
+
+  it("[LOCK-12] edits on GitHub to a locked spec's file are kept and do not pause", async () => {
     const env = await setup();
     await env.save(A, 'a1');
     await env.save(B, 'b1');
     await env.connect();
     await env.sync.setLocked(A.id, true);
-    expect(env.settings.lockedSpecs).toEqual([A.id]);
-    expect(env.sync.state()).toMatchObject({
-      kind: 'waiting',
-      count: 0,
-      locked: 1,
+    const outside = await outsideCommit(env, {
+      [fileOf(A)]: 'edited on github',
     });
+    await env.save(B, 'b2');
     await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    let r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('edited on github');
+    expect(await r.read(fileOf(B))).toBe('b2');
+
+    await env.sync.setLocked(A.id, false);
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(
+      await git.isDescendent({
+        fs,
+        dir: r.dir,
+        oid: r.head!,
+        ancestor: outside,
+        depth: -1,
+      }),
+    ).toBe(true);
+
+    // an edit made while locked, then unlocked before any push: the Mac's version goes on top
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a2');
+    const outside2 = await outsideCommit(env, { [fileOf(A)]: 'edited again' });
+    await env.sync.setLocked(A.id, false);
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(
+      await git.isDescendent({
+        fs,
+        dir: r.dir,
+        oid: r.head!,
+        ancestor: outside2,
+        depth: -1,
+      }),
+    ).toBe(true);
+  });
+
+  it('[LOCK-15] unlock after three locked edits pushes one commit with the latest version', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    const before = (await remote(env)).log.length;
+    await env.sync.setLocked(A.id, true);
+    for (const v of ['a2', 'a3', 'a4']) {
+      await env.save(A, v);
+      env.sync.notifyVaultChanged();
+      await env.sync.pushNow();
+    }
+    expect((await remote(env)).log.length).toBe(before);
+    await env.sync.setLocked(A.id, false);
+    expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    await env.sync.settled();
     const r = await remote(env);
-    expect(await r.files()).not.toContain(fileOf(A));
-    expect(await r.files()).toContain(fileOf(B));
-    expect(r.log[0].commit.message).toContain(`Kept local only: ${A.id}`);
-    expect(await r.files(r.log[1].oid)).toContain(fileOf(A));
-    const metas = await env.vault.listSpecs();
-    expect(env.sync.syncStatusFor(metas).get(A.id)).toBe('local');
-    expect(env.sync.githubUrlFor(metas.find((m) => m.id === A.id)!)).toBeNull();
+    expect(r.log.length).toBe(before + 1);
+    expect(await r.read(fileOf(A))).toBe('a4');
+    expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'ok',
+    );
+  });
+
+  it('[LOCK-15] a spec locked while it waits offline, then unlocked, reaches GitHub as one commit with the latest version', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    const before = (await remote(env)).log.length;
+    server.setDown(true);
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('error');
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a3');
+    await env.save(A, 'a4');
+    await env.sync.setLocked(A.id, false);
+    server.setDown(false);
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(r.log.length).toBe(before + 1);
+    expect(await r.read(fileOf(A))).toBe('a4');
+  });
+
+  it("[DEL-05] an edit on GitHub to a deleted spec's file is kept and does not pause", async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.save(A, 'a2'); // waiting when it is deleted: never pushed
+    await env.vault.deleteSpec(A.id, new Date(T0.getTime() - 1000));
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await outsideCommit(env, { [fileOf(A)]: 'edited on github' });
+    await env.save(B, 'b2');
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    let r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('edited on github');
+    expect(await r.read(fileOf(B))).toBe('b2');
+    expect(r.log[0].commit.message).not.toContain(`spec: ${A.id}`);
+    expect(await r.read('README.md')).not.toContain('alpha');
+    expect(
+      JSON.parse(await r.read(LIBRARY_MARKER)).paths[A.id],
+    ).toBeUndefined();
+
+    await outsideCommit(env, { [fileOf(A)]: 'edited again' });
+    await env.save(B, 'b3');
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('edited again');
+    expect(await r.read(fileOf(B))).toBe('b3');
   });
 
   it('[LOCK-08][BATCH-05] lock while offline drops waiting versions', async () => {
@@ -853,25 +1016,6 @@ describe('GithubSync', () => {
     expect(await status()).toEqual({ [A.id]: 'none', [B.id]: 'local' });
   });
 
-  it('[LOCK-06] removingFor: a locked spec still on GitHub is marked as being removed, others are not', async () => {
-    const env = await setup();
-    await env.save(A, 'a1');
-    await env.save(B, 'b1');
-    await env.sync.start();
-    const removing = async () =>
-      [...env.sync.removingFor(await env.vault.listSpecs())].sort();
-    expect(await removing()).toEqual([]);
-    await env.sync.useToken(GOOD, `me/${env.name}`);
-    await env.sync.settled();
-    expect(await removing()).toEqual([]);
-    await env.sync.setLocked(B.id, true);
-    expect(await removing()).toEqual([B.id]);
-    await env.sync.pushNow();
-    expect(await removing()).toEqual([]);
-    await env.sync.disconnect();
-    expect(await removing()).toEqual([]);
-  });
-
   it('[LOCK-05] a spec locked while disconnected shows local and stays out of the first upload', async () => {
     const env = await setup();
     await env.save(A, 'a1');
@@ -950,6 +1094,103 @@ describe('GithubSync', () => {
     expect(env.settings.github?.auth).toBe('app');
     await env.sync.cancelConnect();
     expect(env.sync.state().kind).toBe('idle');
+  });
+
+  it('[LOCK-15] a restart between unlock and the push still sends one commit with the latest version', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    const before = (await remote(env)).log.length;
+    server.setDown(true);
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a3');
+    await env.save(A, 'a4');
+    await env.sync.setLocked(A.id, false);
+    await env.sync.stop();
+    server.setDown(false);
+    const again = new GithubSync({
+      vault: env.vault,
+      settings: env.settings,
+      library: env.library,
+      tokens: env.tokens,
+      api: () => ({
+        getRepo: async () => env.info(),
+        listReachableRepos: async () => [],
+        hasInstallation: async () => true,
+        parseRepoUrl: (u: string) => u,
+      }),
+    });
+    await again.start();
+    await again.settled();
+    expect(again.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
+    await again.pushNow();
+    expect(again.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(r.log.length).toBe(before + 1);
+    expect(await r.read(fileOf(A))).toBe('a4');
+    expect(env.settings.unlockedSpecs).toEqual([]);
+    again.stop();
+  });
+
+  it('[LOCK-15] after a restart, an unlocked spec GitHub already has is pending, not ok', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a2');
+    await env.save(B, 'b1');
+    await env.sync.pushNow(); // the locked edit is past the pushed base now
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+    await env.sync.setLocked(A.id, false);
+    env.sync.stop();
+    const again = new GithubSync({
+      vault: env.vault,
+      settings: env.settings,
+      library: env.library,
+      tokens: env.tokens,
+      api: () => ({
+        getRepo: async () => env.info(),
+        listReachableRepos: async () => [],
+        hasInstallation: async () => true,
+        parseRepoUrl: (u: string) => u,
+      }),
+    });
+    await again.start();
+    await again.settled();
+    expect(again.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
+    expect(again.state()).toMatchObject({ kind: 'waiting', count: 1 });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await again.settled();
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a2');
+    expect(again.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'ok',
+    );
+    again.stop();
+  });
+
+  it('a failed lock save restores whether the spec counts as unlocked', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    await env.sync.setLocked(A.id, false);
+    expect(env.settings.unlockedSpecs).toEqual([A.id]);
+    const spy = vi
+      .spyOn(env.settings, 'setLocked')
+      .mockRejectedValueOnce(new Error('disk full'));
+    await expect(env.sync.setLocked(A.id, true)).rejects.toThrow('disk full');
+    spy.mockRestore();
+    expect(env.settings.unlockedSpecs).toEqual([A.id]);
+    expect(env.sync.syncStatusFor(await env.vault.listSpecs()).get(A.id)).toBe(
+      'pending',
+    );
   });
 
   it('a restart picks up versions recorded while closed', async () => {
@@ -1441,5 +1682,445 @@ describe('GithubSync scenarios', () => {
     expect(Object.keys(m.paths).sort()).toEqual(
       specs.map(([s]) => s.id).sort(),
     );
+  });
+});
+
+describe('GithubSync one spec and delete', () => {
+  const status = async (env: Env) =>
+    Object.fromEntries(env.sync.syncStatusFor(await env.vault.listSpecs()));
+  const waitBoth = async (env: Env) => {
+    await env.connect();
+    await env.save(A, 'a1');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await env.save(B, 'b1');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    const s = env.sync.state();
+    expect(s.kind).toBe('waiting');
+    return (s as { pushAt: string }).pushAt;
+  };
+
+  it("[ONE-01] pushSpec pushes only that spec and the other's timer is unchanged", async () => {
+    const env = await setup();
+    const pushAt = await waitBoth(env);
+    expect(pushAt).toBe(new Date(T0.getTime() + 60_000).toISOString());
+    const vaultBase = env.settings.github?.lastPushedVaultOid;
+    const pushes = server.pushes();
+
+    await env.sync.pushSpec(A.id);
+    expect(server.pushes()).toBe(pushes + 1);
+    let r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(touchesSpec(r, A.id)).toBe(true);
+    expect(touchesSpec(r, B.id)).toBe(false);
+    expect(await r.files()).not.toContain(fileOf(B));
+    expect(env.sync.state()).toMatchObject({
+      kind: 'waiting',
+      pushAt,
+      count: 1,
+    });
+    expect(env.settings.github?.lastPushedVaultOid).toBe(vaultBase);
+    expect(env.settings.github?.lastPushedRemoteOid).toBe(r.head);
+    expect(await status(env)).toEqual({ [A.id]: 'ok', [B.id]: 'pending' });
+
+    await vi.advanceTimersByTimeAsync(49_999);
+    await env.sync.settled();
+    expect(server.pushes()).toBe(pushes + 1);
+    await vi.advanceTimersByTimeAsync(1);
+    await env.sync.settled();
+    expect(server.pushes()).toBe(pushes + 2);
+    r = await remote(env);
+    expect(await r.read(fileOf(B))).toBe('b1');
+    expect(
+      r.log.filter((c) => c.commit.message.includes(`spec: ${A.id}`)),
+    ).toHaveLength(1);
+    expect(env.sync.state().kind).toBe('idle');
+    expect(env.settings.aheadSpecs).toEqual({});
+    expect(env.settings.github?.lastPushedVaultOid).toBe(
+      await env.vault.headOid(),
+    );
+    expect(await status(env)).toEqual({ [A.id]: 'ok', [B.id]: 'ok' });
+  });
+
+  it('[ONE-02] pushNow pushes everything waiting', async () => {
+    const env = await setup();
+    await waitBoth(env);
+    const pushes = server.pushes();
+    await env.sync.pushNow();
+    expect(server.pushes()).toBe(pushes + 1);
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await r.read(fileOf(B))).toBe('b1');
+    expect(env.sync.state().kind).toBe('idle');
+  });
+
+  it('[ONE-03] pushSpec during a push runs right after it', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    const pushes = server.pushes();
+    let one: Promise<void> | null = null;
+    let headAtFirst: string | null = null;
+    server.setHook(async ({ service, advertise }) => {
+      if (service !== 'git-receive-pack' || !advertise) return;
+      server.setHook(null);
+      await env.save(B, 'b1');
+      one = env.sync.pushSpec(B.id);
+    });
+    const all = env.sync.pushNow();
+    await all;
+    headAtFirst = env.settings.github?.lastPushedVaultOid ?? null;
+    expect(one).not.toBeNull();
+    await one;
+    await env.sync.settled();
+    expect(server.pushes()).toBe(pushes + 2);
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await r.read(fileOf(B))).toBe('b1');
+    const addedB = r.log.findIndex((c) =>
+      c.commit.message.includes(`spec: ${B.id}`),
+    );
+    const addedA = r.log.findIndex((c) =>
+      c.commit.message.includes(`spec: ${A.id}`),
+    );
+    expect(addedB).toBeLessThan(addedA);
+    // The first push carried A only; B's push left the vault bookmark there.
+    expect(await r.files(r.log[addedA].oid)).not.toContain(fileOf(B));
+    expect(env.settings.github?.lastPushedVaultOid).toBe(headAtFirst);
+    expect(Object.keys(env.settings.aheadSpecs)).toEqual([B.id]);
+    expect(env.sync.state().kind).toBe('idle');
+    expect(await status(env)).toEqual({ [A.id]: 'ok', [B.id]: 'ok' });
+  });
+
+  it("a full push after a one-spec push doesn't push the older version over the newer", async () => {
+    const env = await setup();
+    await waitBoth(env);
+    await env.sync.pushSpec(A.id);
+    expect(await status(env)).toEqual({ [A.id]: 'ok', [B.id]: 'pending' });
+    await env.save(A, 'a2');
+    await env.sync.pushNow();
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(await r.read(fileOf(B))).toBe('b1');
+    const aCommits = r.log.filter((c) =>
+      c.commit.message.includes(`spec: ${A.id}`),
+    );
+    expect(aCommits.map((c) => c.commit.message.split('\n')[0])).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(env.settings.aheadSpecs).toEqual({});
+    expect(await status(env)).toEqual({ [A.id]: 'ok', [B.id]: 'ok' });
+  });
+
+  it('a second one-spec push sends only the newer version, and the full push then sends only the others', async () => {
+    const env = await setup();
+    await waitBoth(env);
+    await env.sync.pushSpec(A.id);
+    await env.save(A, 'a2');
+    await env.sync.pushSpec(A.id);
+    let r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(
+      r.log.filter((c) => c.commit.message.includes(`spec: ${A.id}`)),
+    ).toHaveLength(2);
+    expect(touchesSpec(r, B.id)).toBe(false);
+    expect(await status(env)).toEqual({ [A.id]: 'ok', [B.id]: 'pending' });
+    await env.sync.pushNow();
+    r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(await r.read(fileOf(B))).toBe('b1');
+    expect(
+      r.log.filter((c) => c.commit.message.includes(`spec: ${A.id}`)),
+    ).toHaveLength(2);
+    expect(
+      r.log.filter((c) => c.commit.message.includes(`spec: ${B.id}`)),
+    ).toHaveLength(1);
+  });
+
+  it('pushSpec while GitHub fails does what pushNow does: everything waiting goes up', async () => {
+    const env = await setup();
+    await waitBoth(env);
+    server.setDown(true);
+    await env.sync.pushSpec(A.id);
+    expect(env.sync.state()).toMatchObject({ kind: 'error' });
+    expect(await status(env)).toEqual({ [A.id]: 'error', [B.id]: 'error' });
+    server.setDown(false);
+    await env.sync.pushSpec(A.id);
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await r.read(fileOf(B))).toBe('b1');
+    expect(env.sync.state().kind).toBe('idle');
+    expect(env.settings.github?.lastPushedVaultOid).toBe(
+      await env.vault.headOid(),
+    );
+  });
+
+  it('pushSpec does nothing for a locked spec or when not connected', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    const pushes0 = server.pushes();
+    await env.sync.pushSpec(A.id); // not connected
+    expect(server.pushes()).toBe(pushes0);
+    await env.connect();
+    await env.save(B, 'b1');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await env.sync.setLocked(B.id, true);
+    const pushes = server.pushes();
+    await env.sync.pushSpec(B.id);
+    expect(server.pushes()).toBe(pushes);
+    expect(touchesSpec(await remote(env), B.id)).toBe(false);
+    expect(env.settings.aheadSpecs).toEqual({});
+  });
+
+  it('[DEL-03] deleting a pushed spec makes no library commit and leaves its file on GitHub', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.vault.setSourceRemoved(A.id, true, new Date(T0.getTime() - 1000));
+    await env.sync.pushNow();
+    const before = await remote(env);
+    const marker = JSON.parse(
+      await before.read(LIBRARY_MARKER),
+    ) as LibraryMarker;
+    const p = marker.paths[A.id]!;
+    expect(p).toBeDefined();
+    const text = await before.read(p);
+
+    await env.vault.deleteSpec(A.id, new Date(T0.getTime() + 1000));
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const after = await remote(env);
+    expect(await after.read(p)).toBe(text);
+    const fresh = after.log.slice(0, after.log.length - before.log.length);
+    expect(fresh.some((c) => c.commit.message.includes(`spec: ${A.id}`))).toBe(
+      false,
+    );
+  });
+
+  it('[LIB-02] a spec deleted with the x whose original comes back gets a suffixed path and the old file stays as it was', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+    // The original goes away and the user deletes it with the x before a backup moves it.
+    await env.vault.setSourceRemoved(A.id, true, new Date(T0.getTime() + 1000));
+    await env.vault.deleteSpec(A.id, new Date(T0.getTime() + 2000));
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(await (await remote(env)).read(fileOf(A))).toBe('a1');
+    // The original comes back.
+    await env.vault.save({
+      spec: A,
+      content: 'a-back',
+      at: new Date(T0.getTime() + 3000),
+    });
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(await r.read(fileOf(A))).toBe('a1');
+    expect(await r.read('claude-code/commands/alpha-2.md')).toBe('a-back');
+    const marker = JSON.parse(await r.read(LIBRARY_MARKER)) as LibraryMarker;
+    expect(marker.paths[A.id]).toBe('claude-code/commands/alpha-2.md');
+  });
+
+  it('a one-spec backup then a fresh repo: the first push sends the whole history', async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    await env.save(A, 'a2');
+    await env.save(B, 'b1');
+    env.sync.notifyVaultChanged();
+    await env.sync.pushSpec(A.id);
+    expect(Object.keys(env.settings.aheadSpecs)).toEqual([A.id]);
+    await connectNewRepo(env);
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(specCommits(r, A.id)).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(specCommits(r, B.id)).toEqual(['Added beta (Claude Code)']);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(env.settings.aheadSpecs).toEqual({});
+  });
+
+  it('a one-spec backup then an emptied repo: the next full push sends the whole history', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.save(A, 'a2');
+    env.sync.notifyVaultChanged();
+    await env.sync.pushSpec(A.id);
+    await emptyRepo(env);
+    await env.sync.pushNow();
+    expect(env.sync.state().kind).toBe('idle');
+    const r = await remote(env);
+    expect(specCommits(r, A.id)).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(specCommits(r, B.id)).toEqual(['Added beta (Claude Code)']);
+    expect(await r.read(fileOf(A))).toBe('a2');
+    expect(env.settings.aheadSpecs).toEqual({});
+  });
+
+  it('a one-spec backup into an emptied repo sends that spec, and the others keep their whole history waiting', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.save(A, 'a2');
+    await env.save(B, 'b2');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    await emptyRepo(env);
+    await env.sync.pushSpec(A.id);
+    let r = await remote(env);
+    expect(specCommits(r, A.id)).toEqual([
+      'Updated alpha (Claude Code)',
+      'Added alpha (Claude Code)',
+    ]);
+    expect(specCommits(r, B.id)).toEqual([]);
+    expect(
+      Object.fromEntries(env.sync.syncStatusFor(await env.vault.listSpecs())),
+    ).toEqual({ [A.id]: 'ok', [B.id]: 'pending' });
+    await env.sync.pushNow();
+    r = await remote(env);
+    expect(specCommits(r, A.id)).toHaveLength(2);
+    expect(specCommits(r, B.id)).toEqual([
+      'Updated beta (Claude Code)',
+      'Added beta (Claude Code)',
+    ]);
+    expect(await r.read(fileOf(B))).toBe('b2');
+    expect(env.settings.aheadSpecs).toEqual({});
+  });
+});
+
+describe('GithubSync pushed versions', () => {
+  /** spec content per version, newest first, with whether it shows ✓. */
+  const marks = async (env: Env, s: FoundSpec) => {
+    const versions = await env.vault.listVersions(s.id);
+    const out = await env.sync.markPushed(s.id, versions);
+    return Promise.all(
+      out.map(async (v) => [
+        await env.vault.readVersion(s.id, v.oid),
+        v.pushed,
+      ]),
+    );
+  };
+
+  it("[VIEW-04] a one-spec backup of A checks A's versions, not B's waiting ones", async () => {
+    const env = await setup();
+    await env.connect();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    env.sync.notifyVaultChanged();
+    await env.sync.settled();
+    expect(await marks(env, A)).toEqual([['a1', false]]);
+    await env.sync.pushSpec(A.id);
+    expect(await marks(env, A)).toEqual([['a1', true]]);
+    expect(await marks(env, B)).toEqual([['b1', false]]);
+    await env.sync.pushNow();
+    expect(await marks(env, B)).toEqual([['b1', true]]);
+  });
+
+  it('[VIEW-04] versions recorded while locked are never checked, even after unlock', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(B, 'b1');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    for (const v of ['a2', 'a3', 'a4']) {
+      await env.save(A, v);
+      env.sync.notifyVaultChanged();
+      await env.sync.pushNow();
+    }
+    await env.sync.setLocked(A.id, false);
+    await env.sync.pushNow();
+    expect(await marks(env, A)).toEqual([
+      ['a4', true],
+      ['a3', false],
+      ['a2', false],
+      ['a1', true],
+    ]);
+  });
+
+  it('[VIEW-04] a locked spec whose copy is on GitHub keeps the check on its pushed versions', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.save(A, 'a2');
+    await env.connect();
+    await env.sync.setLocked(A.id, true);
+    await env.save(A, 'a3');
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(await marks(env, A)).toEqual([
+      ['a3', false],
+      ['a2', true],
+      ['a1', true],
+    ]);
+  });
+
+  const SKILL = found('notes', {
+    sourcePath: `${USER}/.claude/skills/notes/SKILL.md`,
+    libraryRel: 'skills/notes/SKILL.md',
+    skill: true,
+  });
+  const saveSkill = async (
+    env: Env,
+    content: string,
+    files: Record<string, string>,
+    sec: number,
+  ) =>
+    env.vault.save({
+      spec: SKILL,
+      content,
+      files,
+      at: new Date(T0.getTime() - 50_000 + sec * 1000),
+    });
+  const skillMarks = async (env: Env) =>
+    (
+      await env.sync.markPushed(
+        SKILL.id,
+        await env.vault.listVersions(SKILL.id),
+      )
+    ).map((v) => v.pushed);
+
+  it('[VIEW-04] a skill edit to only a supporting file is not checked while waiting', async () => {
+    const env = await setup();
+    await saveSkill(env, 'same', { 'run.sh': 'v1' }, 1);
+    await env.connect();
+    expect(await skillMarks(env)).toEqual([true]);
+    await saveSkill(env, 'same', { 'run.sh': 'v2' }, 2);
+    expect(await skillMarks(env)).toEqual([false, true]);
+  });
+
+  it('[VIEW-04] a locked skill edited in only a supporting file is not checked', async () => {
+    const env = await setup();
+    await saveSkill(env, 'same', { 'run.sh': 'v1' }, 1);
+    await env.connect();
+    await env.sync.setLocked(SKILL.id, true);
+    await saveSkill(env, 'same', { 'run.sh': 'v2' }, 2);
+    env.sync.notifyVaultChanged();
+    await env.sync.pushNow();
+    expect(await skillMarks(env)).toEqual([false, true]);
+  });
+
+  it('[VIEW-04] nothing is checked while GitHub is not connected', async () => {
+    const env = await setup();
+    await env.save(A, 'a1');
+    await env.connect();
+    expect(await marks(env, A)).toEqual([['a1', true]]);
+    await env.sync.disconnect();
+    expect(await marks(env, A)).toEqual([['a1', false]]);
   });
 });

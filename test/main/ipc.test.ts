@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const handlers = new Map<string, (...a: unknown[]) => unknown>();
@@ -7,6 +6,7 @@ const sent: string[] = [];
 const sentArgs: unknown[][] = [];
 const showMessageBox = vi.fn(async (..._a: unknown[]) => ({ response: 1 }));
 const popup = vi.fn();
+const minSizes: [number, number][] = [];
 let menuTemplate: { label: string; click: () => void }[] = [];
 vi.mock('electron', () => ({
   app: {
@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
     getAllWindows: () => [
       {
         isDestroyed: () => false,
+        setMinimumSize: (w: number, h: number) => void minSizes.push([w, h]),
         webContents: {
           send: (ch: string, ...a: unknown[]) => {
             sent.push(ch);
@@ -46,9 +47,7 @@ vi.mock('electron', () => ({
 import { registerIpc } from '../../src/main/ipc';
 import { userRoot } from '../../src/main/sources/toolPaths';
 import { toSummaries } from '../../src/main/summaries';
-import { ReadState } from '../../src/main/state/readState';
 import type { StoredSpec } from '../../src/shared/types';
-import { makeTmpDir } from '../helpers/tmp';
 
 function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
   return {
@@ -71,87 +70,73 @@ function spec(id: string, updatedAt: string, contentHash: string): StoredSpec {
 }
 
 describe('toSummaries', () => {
-  it('sets unread from ReadState and sorts newest first', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
-    await rs.markSeen('b', 'hb');
-    await rs.markSeen('c', 'old');
+  it('sorts newest first', () => {
     const out = toSummaries(
       [
         spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
         spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
         spec('c', '2026-02-01T00:00:00.000Z', 'hc'),
       ],
-      rs,
+      undefined,
+      [],
     );
-    expect(out.map((s) => [s.id, s.unread])).toEqual([
-      ['b', false],
-      ['c', true],
-      ['a', true],
-    ]);
+    expect(out.map((s) => s.id)).toEqual(['b', 'c', 'a']);
   });
 
   it('fills GitHub status and link from the sync info, or none and null without it', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const input = [
       spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
       spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
     ];
     expect(
-      toSummaries(input, rs).map((s) => [s.id, s.syncStatus, s.githubUrl]),
+      toSummaries(input, undefined, []).map((s) => [
+        s.id,
+        s.syncStatus,
+        s.githubUrl,
+      ]),
     ).toEqual([
       ['b', 'none', null],
       ['a', 'none', null],
     ]);
-    const out = toSummaries(input, rs, {
-      statuses: new Map([
-        ['a', 'ok'],
-        ['b', 'local'],
-      ]),
-      removing: new Set(['b']),
-      githubUrl: (m) =>
-        m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null,
-    });
+    const out = toSummaries(
+      input,
+      {
+        statuses: new Map([
+          ['a', 'ok'],
+          ['b', 'local'],
+        ]),
+        githubUrl: (m) =>
+          m.id === 'a' ? 'https://github.com/me/lib/blob/main/x.md' : null,
+        onGithub: (id) => id === 'a',
+      },
+      [],
+    );
     expect(out.map((s) => [s.id, s.syncStatus, s.githubUrl])).toEqual([
       ['b', 'local', null],
       ['a', 'ok', 'https://github.com/me/lib/blob/main/x.md'],
     ]);
-    expect(out.map((s) => [s.id, s.removing])).toEqual([
-      ['b', true],
-      ['a', false],
-    ]);
-    expect(toSummaries(input, rs).every((s) => s.removing === false)).toBe(
-      true,
-    );
   });
 
   it('marks specs under the user root as user scope and others as project scope', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const home = {
       ...spec('h', '2026-01-01T00:00:00.000Z', 'hh'),
       rootPath: userRoot().path,
     };
     const proj = spec('p', '2026-02-01T00:00:00.000Z', 'hp');
-    expect(toSummaries([home, proj], rs).map((s) => [s.id, s.scope])).toEqual([
+    expect(
+      toSummaries([home, proj], undefined, []).map((s) => [s.id, s.scope]),
+    ).toEqual([
       ['p', 'project'],
       ['h', 'user'],
     ]);
   });
 
   it('does not mutate its input', async () => {
-    const rs = await ReadState.load(
-      path.join(await makeTmpDir(), 'read-state.json'),
-    );
     const input = [
       spec('a', '2026-01-01T00:00:00.000Z', 'ha'),
       spec('b', '2026-03-01T00:00:00.000Z', 'hb'),
     ];
-    toSummaries(input, rs);
+    toSummaries(input, undefined, []);
     expect(input.map((s) => s.id)).toEqual(['a', 'b']);
     expect('unread' in input[0]).toBe(false);
   });
@@ -166,9 +151,6 @@ async function setup(
 ) {
   handlers.clear();
   openExternal.mockClear();
-  const rs = await ReadState.load(
-    path.join(await makeTmpDir(), 'read-state.json'),
-  );
   const calls: string[] = [];
   const settings = {
     closedFolders: null as string[] | null,
@@ -178,6 +160,9 @@ async function setup(
       async (k: string, o: boolean) => void calls.push(`folder:${k}:${o}`),
     ),
     setSidebarWidth: vi.fn(async () => undefined),
+    historyOpen: true,
+    historyWidth: 200,
+    setHistoryPanel: vi.fn(async () => undefined),
     setLocked: vi.fn(async (id: string, on: boolean) => {
       settings.lockedSpecs = on ? [id] : [];
     }),
@@ -188,19 +173,28 @@ async function setup(
     }),
   };
   const s = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
-  const vault = { listSpecs: async () => [s] };
+  const vault = {
+    listSpecs: async () => [s],
+    listVersions: async () => [
+      { oid: 'v2', label: 'Updated', at: 'T2', pushed: false },
+      { oid: 'v1', label: 'Added', at: 'T1', pushed: false },
+    ],
+  };
   const sync = {
     on: vi.fn(),
+    markPushed: vi.fn(
+      async (_id: string, vs: { oid: string; pushed: boolean }[]) =>
+        vs.map((v) => ({ ...v, pushed: v.oid === 'v1' })),
+    ),
     state: () => ({ kind: 'idle', repo: 'me/lib', lastPushAt: null }),
     syncStatusFor: () => new Map([[ID, 'ok']]),
-    removingFor: () => new Set([ID]),
     githubUrlFor: () => 'https://github.com/me/lib/blob/main/x.md',
+    onGithub: () => true,
     useToken: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
   };
   registerIpc({
     vault: vault as never,
-    readState: rs,
     engine: (opts.engine ?? null) as never,
     settings: settings as never,
     githubSync: opts.sync === false ? null : (sync as never),
@@ -211,6 +205,22 @@ async function setup(
 
 describe('GitHub IPC', () => {
   beforeEach(() => handlers.clear());
+
+  it('[VIEW-04] listVersions marks pushed versions through GithubSync, and none without it', async () => {
+    const { sync } = await setup();
+    expect(
+      ((await call('listVersions', ID)) as { pushed: boolean }[]).map(
+        (v) => v.pushed,
+      ),
+    ).toEqual([false, true]);
+    expect(sync.markPushed).toHaveBeenCalledWith(ID, expect.any(Array));
+    await setup({ sync: false });
+    expect(
+      ((await call('listVersions', ID)) as { pushed: boolean }[]).map(
+        (v) => v.pushed,
+      ),
+    ).toEqual([false, false]);
+  });
 
   it('openOnGitHub refuses other URLs', async () => {
     await setup({ htmlUrl: 'https://github.com/me/lib' });
@@ -283,6 +293,32 @@ describe('GitHub IPC', () => {
     expect(settings.setSidebarWidth).toHaveBeenCalledWith(300);
   });
 
+  it('history panel settings are validated', async () => {
+    const { settings } = await setup();
+    expect(await call('getHistoryPanel')).toEqual({ open: true, width: 200 });
+    await expect(call('setHistoryPanel', { open: 'yes' })).rejects.toThrow();
+    await expect(call('setHistoryPanel', { width: NaN })).rejects.toThrow();
+    await expect(call('setHistoryPanel', null)).rejects.toThrow();
+    await call('setHistoryPanel', { open: false, width: 300 });
+    expect(settings.setHistoryPanel).toHaveBeenCalledWith({
+      open: false,
+      width: 300,
+    });
+  });
+
+  it('[VIEW-08] setMinWindowWidth never goes under 760', async () => {
+    await setup();
+    minSizes.length = 0;
+    await call('setMinWindowWidth', 500);
+    await call('setMinWindowWidth', 900.4);
+    expect(minSizes).toEqual([
+      [760, 440],
+      [900, 440],
+    ]);
+    await expect(call('setMinWindowWidth', NaN)).rejects.toThrow();
+    await expect(call('setMinWindowWidth', 'x')).rejects.toThrow();
+  });
+
   it('listSpecs includes syncStatus and githubUrl', async () => {
     await setup();
     const out = (await call('listSpecs')) as {
@@ -290,7 +326,6 @@ describe('GitHub IPC', () => {
       githubUrl: string;
     }[];
     expect(out[0]!.syncStatus).toBe('ok');
-    expect((out[0] as unknown as { removing: boolean }).removing).toBe(true);
     expect(out[0]!.githubUrl).toBe('https://github.com/me/lib/blob/main/x.md');
   });
 
@@ -342,6 +377,69 @@ describe('GitHub IPC', () => {
   });
 });
 
+describe('delete and back up one spec IPC', () => {
+  const GONE = 'fedcba9876543210';
+  async function setupDelete() {
+    handlers.clear();
+    sent.length = 0;
+    const live = spec(ID, '2026-01-01T00:00:00.000Z', 'h');
+    const gone = {
+      ...spec(GONE, '2026-01-01T00:00:00.000Z', 'g'),
+      sourceRemoved: true,
+    };
+    const vault = {
+      listSpecs: vi.fn(async () => [live, gone]),
+      deleteSpec: vi.fn(async () => undefined),
+    };
+    const settings = {
+      lockedSpecs: [] as string[],
+      forgetSpec: vi.fn(async () => undefined),
+    };
+    const sync = {
+      on: vi.fn(),
+      notifyVaultChanged: vi.fn(),
+      pushSpec: vi.fn(async () => undefined),
+    };
+    registerIpc({
+      vault: vault as never,
+      engine: null,
+      settings: settings as never,
+      githubSync: sync as never,
+      ready: Promise.resolve({ vaultError: null }),
+    });
+    return { vault, settings, sync };
+  }
+
+  it("[DEL-03] deleteSpecs refuses a spec that isn't deleted", async () => {
+    const { vault, settings, sync } = await setupDelete();
+    await expect(call('deleteSpecs', [ID])).rejects.toThrow(
+      'Not a deleted spec',
+    );
+    await expect(call('deleteSpecs', [GONE, ID])).rejects.toThrow(
+      'Not a deleted spec',
+    );
+    await expect(call('deleteSpecs', ['aaaaaaaaaaaaaaaa'])).rejects.toThrow(
+      'Not a deleted spec',
+    );
+    await expect(call('deleteSpecs', 'x')).rejects.toThrow();
+    await expect(call('deleteSpecs', ['bad'])).rejects.toThrow();
+    expect(vault.deleteSpec).not.toHaveBeenCalled();
+
+    await call('deleteSpecs', [GONE]);
+    expect(vault.deleteSpec).toHaveBeenCalledWith(GONE, expect.any(Date));
+    expect(settings.forgetSpec).toHaveBeenCalledWith(GONE);
+    expect(sync.notifyVaultChanged).toHaveBeenCalled();
+    expect(sent).toContain('spec-vault:specs-changed');
+  });
+
+  it('pushSpec checks the id and goes through GithubSync', async () => {
+    const { sync } = await setupDelete();
+    await expect(call('pushSpec', 'bad')).rejects.toThrow();
+    await call('pushSpec', ID);
+    expect(sync.pushSpec).toHaveBeenCalledWith(ID);
+  });
+});
+
 describe('removeFolder IPC', () => {
   const engineMock = () => ({
     on: vi.fn(),
@@ -364,7 +462,7 @@ describe('removeFolder IPC', () => {
     expect(settings.removeFolder).not.toHaveBeenCalled();
   });
 
-  it('removes the folder when the user confirms, with the specified dialog', async () => {
+  it('[DEL-02] removes the folder when the user confirms, with the specified dialog', async () => {
     const engine = engineMock();
     const { settings } = await setup({ engine });
     showMessageBox.mockResolvedValueOnce({ response: 0 });
@@ -372,9 +470,9 @@ describe('removeFolder IPC', () => {
     expect(await call('removeFolder', '/fake/proj')).toEqual({ removed: true });
     expect(showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Remove “proj” from Spec Vault?',
+        message: 'Remove “proj”?',
         detail:
-          'Spec Vault stops watching this folder. Its specs move to No longer in use, with their history kept. Nothing in the folder is changed.',
+          'Spec Vault stops watching this folder. Nothing in the folder changes. Its specs move to Deleted, and their history stays on GitHub.',
         buttons: ['Remove', 'Cancel'],
         defaultId: 1,
         cancelId: 1,
@@ -383,6 +481,20 @@ describe('removeFolder IPC', () => {
     expect(settings.removeFolder).toHaveBeenCalledWith('/fake/proj');
     expect(engine.removeRoot).toHaveBeenCalledWith('/fake/proj');
     expect(sent).toContain('spec-vault:specs-changed');
+  });
+
+  it('[DEL-02] the dialog leaves out the GitHub sentence while GitHub is not connected', async () => {
+    const engine = engineMock();
+    await setup({ engine, sync: false });
+    showMessageBox.mockResolvedValueOnce({ response: 1 });
+    await call('removeFolder', '/fake/proj');
+    expect(showMessageBox).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'Remove “proj”?',
+        detail:
+          'Spec Vault stops watching this folder. Nothing in the folder changes. Its specs move to Deleted.',
+      }),
+    );
   });
 
   it('keeps the folder when the user cancels', async () => {

@@ -10,9 +10,11 @@ import {
   shell,
   type IpcMainInvokeEvent,
 } from 'electron';
+import { isGithubConnected } from '../shared/githubConnected';
 import type {
   AddFolderResult,
   GithubState,
+  SearchHit,
   SpecSummary,
   SyncStatus,
   UpdateInfo,
@@ -21,7 +23,7 @@ import type {
 import { installUrl } from './github/config';
 import type { GithubSync } from './github/githubSync';
 import type { Settings } from './settings';
-import type { ReadState } from './state/readState';
+import { searchSpecs, type SearchItem } from './search';
 import { toSummaries } from './summaries';
 import type { SyncEngine } from './sync/syncEngine';
 import { checkForUpdate, isReleaseUrl } from './update';
@@ -32,7 +34,6 @@ export { toSummaries } from './summaries';
 export interface IpcDeps {
   /** null when the vault could not be opened (see `ready`'s vaultError) */
   vault: Vault | null;
-  readState: ReadState;
   /** null when the vault could not be opened; the engine is never started then */
   engine: SyncEngine | null;
   settings: Settings;
@@ -87,7 +88,7 @@ function handle(method: string, fn: (...args: unknown[]) => unknown): void {
 
 /** Registers the `spec-vault:<method>` channels behind window.specVault. */
 export function registerIpc(deps: IpcDeps): void {
-  const { vault, readState, engine, settings, githubSync, ready } = deps;
+  const { vault, engine, settings, githubSync, ready } = deps;
   const needSync = (): GithubSync => {
     if (!githubSync) throw new Error('GitHub backup is not available');
     return githubSync;
@@ -95,32 +96,43 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('whenReady', () => ready);
 
-  handle('listSpecs', async (): Promise<SpecSummary[]> => {
+  const summarize = async (): Promise<SpecSummary[]> => {
     if (!vault) return [];
     const specs = await vault.listSpecs();
     if (!githubSync) {
       const locked = new Set(settings.lockedSpecs);
-      return toSummaries(specs, readState, {
-        statuses: new Map(
-          specs.map((m) => [
-            m.id,
-            locked.has(m.id) ? ('local' as const) : ('none' as const),
-          ]),
-        ),
-        githubUrl: () => null,
-      });
+      return toSummaries(
+        specs,
+        {
+          statuses: new Map(
+            specs.map((m) => [
+              m.id,
+              locked.has(m.id) ? ('local' as const) : ('none' as const),
+            ]),
+          ),
+          githubUrl: () => null,
+          onGithub: () => false,
+        },
+        settings.addedFolders,
+      );
     }
-    return toSummaries(specs, readState, {
-      statuses: githubSync.syncStatusFor(specs),
-      removing: githubSync.removingFor(specs),
-      githubUrl: (m) => githubSync.githubUrlFor(m),
-    });
-  });
+    return toSummaries(
+      specs,
+      {
+        statuses: githubSync.syncStatusFor(specs),
+        githubUrl: (m) => githubSync.githubUrlFor(m),
+        onGithub: (id) => githubSync.onGithub(id),
+      },
+      settings.addedFolders,
+    );
+  };
+  handle('listSpecs', summarize);
 
   handle('listVersions', async (id): Promise<VersionInfo[]> => {
     assertId(id);
     if (!vault) return [];
-    return vault.listVersions(id);
+    const versions = await vault.listVersions(id);
+    return githubSync ? githubSync.markPushed(id, versions) : versions;
   });
 
   handle('readVersion', async (id, oid): Promise<string> => {
@@ -130,11 +142,77 @@ export function registerIpc(deps: IpcDeps): void {
     return vault.readVersion(id, oid);
   });
 
-  handle('markOpened', async (id): Promise<void> => {
+  // Latest versions by vault head: searching again costs nothing until something is saved.
+  let versionsCache: {
+    oid: string;
+    versions: Awaited<ReturnType<Vault['currentVersions']>>;
+  } | null = null;
+  handle('searchSpecs', async (query): Promise<SearchHit[]> => {
+    if (typeof query !== 'string' || query.length > 500)
+      throw new Error('Invalid search');
+    if (!vault) return [];
+    const oid = await vault.headOid();
+    if (versionsCache?.oid !== oid)
+      versionsCache = { oid, versions: await vault.currentVersions(oid) };
+    const { versions } = versionsCache;
+    const summaries = new Map(
+      (await summarize()).map((s) => [s.id, s] as const),
+    );
+    const items: SearchItem[] = [];
+    for (const v of versions) {
+      const summary = summaries.get(v.meta.id);
+      if (summary) items.push({ summary, content: v.content, files: v.files });
+    }
+    // Same order as the list: newest first.
+    items.sort((a, b) => (a.summary.updatedAt < b.summary.updatedAt ? 1 : -1));
+    return searchSpecs(items, query);
+  });
+
+  // Delete from Spec Vault (the x under Deleted): only specs whose original is gone.
+  handle('deleteSpecs', async (ids): Promise<void> => {
+    if (!Array.isArray(ids) || ids.length === 0)
+      throw new Error('Invalid spec ids');
+    for (const id of ids) assertId(id);
+    if (!vault) throw new Error('Not a deleted spec');
+    const byId = new Map((await vault.listSpecs()).map((s) => [s.id, s]));
+    for (const id of ids as string[])
+      if (!byId.get(id)?.sourceRemoved) throw new Error('Not a deleted spec');
+    try {
+      for (const id of new Set(ids as string[])) {
+        await vault.deleteSpec(id, new Date());
+        await settings.forgetSpec(id);
+      }
+    } finally {
+      githubSync?.notifyVaultChanged();
+      broadcast('spec-vault:specs-changed');
+    }
+  });
+  handle('pushSpec', async (id): Promise<void> => {
     assertId(id);
-    if (!vault) return;
-    const spec = (await vault.listSpecs()).find((s) => s.id === id);
-    if (spec) await readState.markSeen(id, spec.contentHash);
+    await needSync().pushSpec(id);
+  });
+  handle('getHistoryPanel', (): { open: boolean; width: number } => ({
+    open: settings.historyOpen,
+    width: settings.historyWidth,
+  }));
+  handle('setHistoryPanel', async (p): Promise<void> => {
+    if (typeof p !== 'object' || p === null) throw new Error('Invalid value');
+    const { open, width } = p as { open?: unknown; width?: unknown };
+    if (open !== undefined) assertBool(open);
+    if (
+      width !== undefined &&
+      (typeof width !== 'number' || !Number.isFinite(width))
+    )
+      throw new Error('Invalid width');
+    await settings.setHistoryPanel({ open, width });
+  });
+  handle('setMinWindowWidth', (px): void => {
+    if (typeof px !== 'number' || !Number.isFinite(px))
+      throw new Error('Invalid width');
+    const w = Math.max(760, Math.round(px));
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.setMinimumSize(w, 440);
+    }
   });
 
   handle('copyText', (text): void => {
@@ -183,9 +261,12 @@ export function registerIpc(deps: IpcDeps): void {
     const win = BrowserWindow.getFocusedWindow();
     const opts = {
       type: 'question' as const,
-      message: `Remove “${path.basename(folder) || folder}” from Spec Vault?`,
-      detail:
-        'Spec Vault stops watching this folder. Its specs move to No longer in use, with their history kept. Nothing in the folder is changed.',
+      message: `Remove “${path.basename(folder) || folder}”?`,
+      detail: `Spec Vault stops watching this folder. Nothing in the folder changes. ${
+        githubSync && isGithubConnected(githubSync.state().kind)
+          ? 'Its specs move to Deleted, and their history stays on GitHub.'
+          : 'Its specs move to Deleted.'
+      }`,
       buttons: ['Remove', 'Cancel'],
       defaultId: 1,
       cancelId: 1,

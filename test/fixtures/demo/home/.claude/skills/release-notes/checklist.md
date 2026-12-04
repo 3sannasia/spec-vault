@@ -1,0 +1,2 @@
+- Every merged PR is listed once
+- Breaking changes come first

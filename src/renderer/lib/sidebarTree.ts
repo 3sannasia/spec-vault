@@ -5,7 +5,7 @@ export interface FolderNode {
   /** Remembered open/closed state is stored under this key. */
   key: string;
   label: string;
-  /** The owning tool, or null for Projects and No longer in use. */
+  /** The owning tool, or null for Projects and Deleted. */
   tool: ToolName | null;
   children: FolderNode[];
   specs: SpecSummary[];
@@ -22,7 +22,7 @@ const byName = (a: SpecSummary, b: SpecSummary) =>
   a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 const baseName = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
 
-/** Tool folders (by type), then Projects (one folder per project root), then No longer in use. Empty folders are left out. */
+/** Tool folders (by type), then Projects (one folder per project root), then Deleted (a folder per removed project, then loose specs). Empty folders are left out. */
 export function buildTree(specs: SpecSummary[]): FolderNode[] {
   const live = specs.filter((s) => !s.sourceRemoved);
   const tree: FolderNode[] = [];
@@ -79,14 +79,32 @@ export function buildTree(specs: SpecSummary[]): FolderNode[] {
     });
   }
 
-  const removed = specs.filter((s) => s.sourceRemoved).sort(byName);
-  if (removed.length > 0)
+  // A spec whose file is gone is "file" unless its project folder was removed.
+  const gone = specs.filter((s) => s.sourceRemoved);
+  const goneProjects = new Map<string, SpecSummary[]>();
+  for (const s of gone) {
+    if (s.deleted !== 'project') continue;
+    goneProjects.set(s.rootPath, [...(goneProjects.get(s.rootPath) ?? []), s]);
+  }
+  const loose = gone.filter((s) => s.deleted !== 'project').sort(byName);
+  if (gone.length > 0)
     tree.push({
       key: 'removed',
-      label: 'No longer in use',
+      label: 'Deleted',
       tool: null,
-      children: [],
-      specs: removed,
+      children: [...goneProjects.entries()]
+        .map(([rootPath, items]) => ({
+          key: `deleted-project:${rootPath}`,
+          label: baseName(rootPath),
+          tool: null,
+          children: [],
+          specs: items.sort(byName),
+        }))
+        .sort(
+          (a, b) =>
+            a.label.localeCompare(b.label) || a.key.localeCompare(b.key),
+        ),
+      specs: loose,
     });
   return tree;
 }
@@ -113,7 +131,7 @@ const GROUPS: {
 }[] = [
   {
     key: 'locked',
-    label: 'Locked to this Mac',
+    label: 'Locked',
     test: (s) => s.syncStatus === 'local',
   },
   {
@@ -126,10 +144,12 @@ const GROUPS: {
 
 /** The Backup view: Locked, Needs backing up, Backed up (empty ones left out), each split into tool folders then Projects. */
 export function buildBackupGroups(specs: SpecSummary[]): BackupGroup[] {
-  const live = specs.filter((s) => !s.sourceRemoved);
+  // A deleted spec shows only in Needs backing up, and only while versions of it are waiting.
   const out: BackupGroup[] = [];
   for (const g of GROUPS) {
-    const members = live.filter(g.test);
+    const members = specs.filter(
+      (s) => (g.key === 'needs' || !s.sourceRemoved) && g.test(s),
+    );
     if (members.length === 0) continue;
     const tools: BackupToolNode[] = [];
     for (const tool of TOOL_ORDER) {

@@ -88,11 +88,47 @@ export interface CycleDeps {
   locked(): Set<string>;
   /** Bumped on every lock change. */
   lockEpoch(): number;
+  /** Specs unlocked since the last push: their waiting versions go up as one commit, the latest. */
+  unlocked(): Set<string>;
+  /** Called after a push lands with the unlocked ids it carried. */
+  pushedUnlocked(ids: Set<string>): Promise<void>;
   /** False once the connection was dropped. */
   alive(): boolean;
   /** The last push started but not confirmed (it may have landed). */
-  attempt(): { remote: string; vault: string } | null;
-  setAttempt(a: { remote: string; vault: string } | null): void;
+  attempt(): PushAttempt | null;
+  setAttempt(a: PushAttempt | null): void;
+  /** A one-spec backup: only these specs' versions go up, the others keep waiting. */
+  only: Set<string> | null;
+}
+
+/**
+ * A push in flight. `only` is set for a one-spec backup, which leaves the vault bookmark alone,
+ * unless `emptied`: it went into an empty repo, so nothing else is on GitHub any more.
+ */
+export interface PushAttempt {
+  remote: string;
+  vault: string;
+  only?: string[];
+  emptied?: boolean;
+}
+
+/**
+ * Tells which vault versions a one-spec backup already pushed (at or before the spec's ahead oid,
+ * by position in the vault history), so no later push sends them again.
+ */
+export async function pushedAhead(
+  vault: Vault,
+  ahead: Record<string, string>,
+): Promise<(c: VaultChange) => boolean> {
+  if (Object.keys(ahead).length === 0) return () => false;
+  const order = await vault.commitOrder();
+  return (c) => {
+    const a = ahead[c.meta.id];
+    if (a === undefined) return false;
+    const pa = order.get(a);
+    const pc = order.get(c.oid);
+    return pa !== undefined && pc !== undefined && pc <= pa;
+  };
 }
 
 async function readAt(
@@ -127,15 +163,13 @@ async function changesUpTo(
   return i >= 0 ? changes.slice(0, i + 1) : changes;
 }
 
-/** True when no commit after `from` names a locked spec and the marker places none. */
+/** True when no commit after `from` names a locked spec (its GitHub copy stays as it was). */
 async function freeOfLocked(
   dir: string,
   from: string | null,
   to: string | null,
   locked: Set<string>,
-  marker: LibraryMarker,
 ) {
-  if (Object.keys(marker.paths).some((id) => locked.has(id))) return false;
   if (!to || to === from) return true;
   for (const { oid, commit } of await git.log({ fs, dir, ref: to })) {
     if (oid === from) break;
@@ -214,10 +248,20 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
         .isDescendent({ fs, dir, oid: fetched, ancestor: a.remote, depth: -1 })
         .catch(() => false)))
   ) {
-    await settings.updateGithub({
-      lastPushedRemoteOid: a.remote,
-      lastPushedVaultOid: a.vault,
-    });
+    if (a.only) {
+      await settings.updateGithub(
+        {
+          lastPushedRemoteOid: a.remote,
+          ...(a.emptied ? { lastPushedVaultOid: null } : {}),
+        },
+        { ids: a.only, oid: a.vault },
+      );
+    } else {
+      await settings.updateGithub({
+        lastPushedRemoteOid: a.remote,
+        lastPushedVaultOid: a.vault,
+      });
+    }
   }
   d.setAttempt(null);
   const g = settings.github as GithubSettings;
@@ -254,8 +298,20 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   }
   if (fetched !== null && fetched !== remoteBase) {
     // managedPaths holds each spec's path itself, so a skill folder's entry covers every file below it.
+    // Locked specs (and ones unlocked since the last push, whose Mac version goes on top) and specs
+    // deleted from Spec Vault aren't managed: edits on GitHub to them are kept.
+    const present = new Set((await vault.listSpecs()).map((s) => s.id));
     const managed = fetchedMarker
-      ? library.managedPaths(fetchedMarker)
+      ? library.managedPaths(
+          fetchedMarker,
+          new Set([
+            ...d.locked(),
+            ...d.unlocked(),
+            ...Object.keys(fetchedMarker.paths).filter(
+              (id) => !present.has(id),
+            ),
+          ]),
+        )
       : new Set(['README.md', LIBRARY_MARKER]);
     const touched = await outsideTouched(dir, remoteBase, fetched, managed);
     if (touched.length > 0) {
@@ -278,6 +334,7 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
   for (let tries = 0; ; tries++) {
     const epoch = d.lockEpoch();
     const locked = d.locked();
+    const unlocked = new Set([...d.unlocked()].filter((id) => !locked.has(id)));
     const marker: LibraryMarker = fetchedMarker
       ? structuredClone(fetchedMarker)
       : {
@@ -288,31 +345,79 @@ export async function runCycle(d: CycleDeps): Promise<CycleOutcome> {
           projectNames: {},
         };
     const head = await vault.headOid();
+    const current = await vault.currentVersions(head);
+    const present = new Set(current.map((c) => c.meta.id));
+    const only = d.only
+      ? new Set([...d.only].filter((id) => !locked.has(id) && present.has(id)))
+      : null;
+    // An empty repo holds nothing a one-spec backup sent: everything goes up again.
+    const ahead = fetched === null ? {} : settings.aheadSpecs;
+    const already = await pushedAhead(vault, ahead);
     for (const c of await changesUpTo(vault, vaultBase, head)) {
-      if (!locked.has(c.meta.id)) await library.apply(c, marker);
+      // Locked and deleted specs' versions never go up; an unlocked spec's go up as its latest only.
+      // Versions a one-spec backup already sent are not sent again.
+      const id = c.meta.id;
+      if (only && !only.has(id)) continue;
+      if (
+        !locked.has(id) &&
+        !unlocked.has(id) &&
+        present.has(id) &&
+        !already(c)
+      )
+        await library.apply(c, marker);
     }
     await library.reconcile(
-      await vault.currentVersions(head),
+      current,
       locked,
       marker,
       d.now(),
+      only ? { only } : {},
     );
     const libHead = await library.head();
-    const clean = await freeOfLocked(dir, fetched, libHead, d.locked(), marker);
+    const clean = await freeOfLocked(dir, fetched, libHead, d.locked());
     if (!d.alive()) throw new CycleCancelledError('disconnected');
     // The last check before anything leaves this Mac: a lock made while building means rebuild.
     if (clean && epoch === d.lockEpoch()) {
       const pushed = libHead !== null && libHead !== fetched;
       if (pushed) {
-        d.setAttempt({ remote: libHead, vault: head });
+        d.setAttempt({
+          remote: libHead,
+          vault: head,
+          ...(only ? { only: [...only], emptied: fetched === null } : {}),
+        });
         await withTimeout(pushRemote(dir, g.cloneUrl, d.token), d.timeoutMs);
         d.setAttempt(null);
+      }
+      const lastPush = pushed ? { lastPushAt: d.now().toISOString() } : {};
+      if (only) {
+        // The other specs keep waiting: the vault bookmark stays, and these specs are marked ahead.
+        // Into an empty repo, the bookmark goes back to the start so the others' whole history
+        // still goes up (and earlier one-spec backups are forgotten).
+        await settings.updateGithub(
+          {
+            lastPushedRemoteOid: libHead ?? fetched,
+            ...(fetched === null ? { lastPushedVaultOid: null } : {}),
+            ...lastPush,
+          },
+          { ids: only, oid: head },
+        );
+        await d.pushedUnlocked(
+          new Set([...unlocked].filter((id) => only.has(id))),
+        );
+        return { kind: 'done' };
       }
       await settings.updateGithub({
         lastPushedVaultOid: head,
         lastPushedRemoteOid: libHead ?? fetched,
-        ...(pushed ? { lastPushAt: d.now().toISOString() } : {}),
+        ...lastPush,
       });
+      const order = await vault.commitOrder();
+      const at = order.get(head) ?? -1;
+      const saved = settings.aheadSpecs;
+      await settings.clearAhead(
+        Object.keys(saved).filter((id) => (order.get(saved[id]) ?? -1) <= at),
+      );
+      await d.pushedUnlocked(unlocked);
       return { kind: 'done' };
     }
     if (tries >= 4)
@@ -342,3 +447,29 @@ export async function entriesAt(
   }
   return out;
 }
+
+/**
+ * `<spec id>:<vault oid>` for every vault version a library commit up to oid carries (the
+ * "spec:" and "vault:" lines each version's commit has). Versions sent only as a spec's latest
+ * (after an unlock) have no such commit.
+ */
+export async function versionsAt(
+  dir: string,
+  oid: string | null,
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!oid) return out;
+  try {
+    for (const { commit } of await git.log({ fs, dir, ref: oid })) {
+      const spec = /^spec: (\S+)$/m.exec(commit.message)?.[1];
+      const v = /^vault: (\S+)$/m.exec(commit.message)?.[1];
+      if (spec && v) out.add(`${spec}:${v}`);
+    }
+  } catch {
+    // unreadable: nothing counts as pushed
+  }
+  return out;
+}
+
+/** The text of filepath at commit oid in the library repo, or null. */
+export const libraryTextAt = readAt;

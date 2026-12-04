@@ -18,10 +18,10 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
     sourceRemoved: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
-    unread: false,
+    deleted: null,
     scope: 'user',
     syncStatus: 'none',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',
@@ -87,7 +87,7 @@ describe('buildTree', () => {
       ['project:/work/my-app', 'my-app'],
     ]);
     expect(projects.children[1].specs.map((s) => s.id)).toEqual(['p1', 'p2']);
-    expect(tree[2].label).toBe('No longer in use');
+    expect(tree[2].label).toBe('Deleted');
     expect(tree[2].children).toEqual([]);
     expect(tree[2].specs.map((s) => s.id).sort()).toEqual(['gone', 'gone2']);
     expect(tree[0].children).toHaveLength(1);
@@ -102,7 +102,7 @@ describe('buildTree', () => {
 });
 
 describe('buildBackupGroups', () => {
-  it('[SB-16] orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
+  it('[ONE-04] orders Locked, Needs backing up (pending + error), Backed up; hides empty ones', () => {
     const groups = buildBackupGroups([
       spec('ok1', { syncStatus: 'ok' }),
       spec('p', { syncStatus: 'pending' }),
@@ -110,6 +110,11 @@ describe('buildBackupGroups', () => {
       spec('l', { syncStatus: 'local' }),
       spec('n', { syncStatus: 'none' }),
       spec('gone', { syncStatus: 'ok', sourceRemoved: true }),
+    ]);
+    expect(groups.map((g) => g.label)).toEqual([
+      'Locked',
+      'Needs backing up',
+      'Backed up',
     ]);
     expect(groups.map((g) => g.key)).toEqual(['locked', 'needs', 'backed']);
     expect(groups[1].tools[0].specs.map((s) => s.id)).toEqual(['e', 'p']);
@@ -119,7 +124,23 @@ describe('buildBackupGroups', () => {
     expect(buildBackupGroups([])).toEqual([]);
   });
 
-  it('[SB-16] splits each group into tool folders in tool order, then Projects', () => {
+  it('[ONE-04] a deleted spec shows only in Needs backing up, and only while it waits', () => {
+    const del = (id: string, st: SpecSummary['syncStatus']) =>
+      spec(id, { sourceRemoved: true, deleted: 'file', syncStatus: st });
+    const groups = buildBackupGroups([
+      del('waits', 'pending'),
+      del('fails', 'error'),
+      del('done', 'ok'),
+      del('lk', 'local'),
+    ]);
+    expect(groups.map((g) => g.key)).toEqual(['needs']);
+    expect(groups[0].tools[0].specs.map((s) => s.id)).toEqual([
+      'fails',
+      'waits',
+    ]);
+  });
+
+  it('[ONE-04] splits each group into tool folders in tool order, then Projects', () => {
     const groups = buildBackupGroups([
       spec('proj', { syncStatus: 'ok', scope: 'project', rootPath: '/w/p' }),
       spec('dev', { syncStatus: 'ok', tool: 'Devin' }),
@@ -139,5 +160,39 @@ describe('buildBackupGroups', () => {
       'bt:backed/Projects',
     ]);
     expect(groups[0].tools[3].tool).toBeNull();
+  });
+});
+
+describe('buildTree Deleted group', () => {
+  it('[DEL-01] lists one folder per removed project (by name) before the loose specs', () => {
+    const gone = (id: string, over: Partial<SpecSummary> = {}) =>
+      spec(id, { sourceRemoved: true, ...over });
+    const tree = buildTree([
+      spec('live'),
+      gone('z-file', { deleted: 'file' }),
+      gone('a-file', { deleted: 'file' }),
+      gone('p2', {
+        deleted: 'project',
+        scope: 'project',
+        rootPath: '/w/beta',
+        name: 'b',
+      }),
+      gone('p1', {
+        deleted: 'project',
+        scope: 'project',
+        rootPath: '/w/beta',
+        name: 'a',
+      }),
+      gone('q', { deleted: 'project', scope: 'project', rootPath: '/w/alpha' }),
+    ]);
+    const del = tree[tree.length - 1];
+    expect(del.key).toBe('removed');
+    expect(del.label).toBe('Deleted');
+    expect(del.children.map((c) => [c.key, c.label])).toEqual([
+      ['deleted-project:/w/alpha', 'alpha'],
+      ['deleted-project:/w/beta', 'beta'],
+    ]);
+    expect(del.children[1].specs.map((s) => s.id)).toEqual(['p1', 'p2']);
+    expect(del.specs.map((s) => s.id)).toEqual(['a-file', 'z-file']);
   });
 });

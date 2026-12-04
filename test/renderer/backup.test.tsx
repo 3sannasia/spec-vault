@@ -29,10 +29,10 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
     sourceRemoved: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
-    unread: false,
+    deleted: null,
     scope: 'user',
     syncStatus: 'ok',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',
@@ -60,6 +60,7 @@ beforeEach(() => {
     setFolderOpen: vi.fn(async () => undefined),
     setLocked: vi.fn(async () => undefined),
     pushNow: vi.fn(async () => undefined),
+    pushSpec: vi.fn(async () => undefined),
     getGithubState: vi.fn(async () => idle),
     onGithubState: vi.fn(() => () => {}),
   };
@@ -83,6 +84,8 @@ async function mount(
       onRemoveFailed={() => {}}
       github={github}
       onConnect={extra.onConnect ?? (() => {})}
+      query=""
+      onQuery={() => {}}
       width={260}
       onWidthChange={() => {}}
       onWidthCommit={() => {}}
@@ -105,23 +108,7 @@ const open = async (
 const group = (name: string | RegExp) => screen.getByRole('button', { name });
 
 describe('tiles', () => {
-  it('[SB-14] Recent opens the main page and is current only there', async () => {
-    const nav = await mount([spec('a')]);
-    const recent = screen.getByRole('button', { name: 'Recent' });
-    expect(recent.getAttribute('aria-current')).toBe('page');
-    fireEvent.click(recent);
-    expect(nav).toHaveBeenCalledWith({ page: 'home' });
-    expect(screen.queryByRole('button', { name: 'Home' })).toBeNull();
-    cleanup();
-    await mount([spec('a')], idle, { route: { page: 'spec', id: 'a' } });
-    expect(
-      screen
-        .getByRole('button', { name: 'Recent' })
-        .getAttribute('aria-current'),
-    ).toBeNull();
-  });
-
-  it('[SB-14] Folders | Backup is a two-button group with exactly one pressed', async () => {
+  it('[SB-27] Folders | Backup is a two-button group with exactly one pressed', async () => {
     await mount([spec('a')]);
     const g = screen.getByRole('group', { name: 'Sidebar view' });
     expect(within(g).getAllByRole('button')).toHaveLength(2);
@@ -139,7 +126,7 @@ describe('tiles', () => {
     expect(foldersTile().getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('[SB-14] the view is not remembered across mounts', async () => {
+  it('[SB-27] the view is not remembered across mounts', async () => {
     await mount([spec('a')]);
     fireEvent.click(backupTile());
     cleanup();
@@ -154,7 +141,7 @@ describe('tiles', () => {
       'uploading',
       { kind: 'uploading', repo: 'r', lastPushAt: null },
       'Backup, backing up',
-      'wait',
+      null,
     ],
     [
       'waiting',
@@ -167,20 +154,20 @@ describe('tiles', () => {
         lastPushAt: null,
       },
       'Backup, backing up',
-      'wait',
+      null,
     ],
     [
       'pushing',
       { kind: 'pushing', repo: 'r', lastPushAt: null },
       'Backup, backing up',
-      'wait',
+      null,
     ],
-    ['disconnected', disconnected, 'Backup, not connected', 'clay'],
+    ['disconnected', disconnected, 'Backup, not connected', null],
     [
       'connecting',
       { kind: 'signing-in', userCode: 'A', verificationUri: 'u' },
       'Backup, not connected',
-      'clay',
+      null,
     ],
     ['error', err, 'Backup, needs attention', 'red'],
     [
@@ -196,9 +183,13 @@ describe('tiles', () => {
       'Backup, needs attention',
       'red',
     ],
-  ])('[SB-15] %s: name "%s", dot %s', async (_n, github, name, dot) => {
+  ])('[SB-28] %s: name "%s", dot %s', async (_n, github, name, dot) => {
     await mount([spec('a')], github);
     const tile = screen.getByRole('button', { name });
+    const busy = name === 'Backup, backing up';
+    // Backing up shows the spinner in place of the upload arrow, and no dot.
+    expect(tile.querySelector('svg.spin') !== null).toBe(busy);
+    expect(tile.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
     const el = tile.querySelector('.backup-dot');
     if (dot === null) expect(el).toBeNull();
     else {
@@ -217,18 +208,14 @@ describe('Backup view groups', () => {
     spec('o2', { tool: 'Codex' }),
   ];
 
-  it('[SB-16] shows the groups in order, hides empty ones, and Backed up is collapsed with a count', async () => {
+  it('[ONE-04] shows the groups in order, hides empty ones, and Backed up is collapsed with a count', async () => {
     await open(mixed());
     const names = screen
       .getAllByRole('button', {
-        name: /^(Locked to this Mac|Needs backing up|Backed up · 2)$/,
+        name: /^(Locked|Needs backing up|Backed up · 2)$/,
       })
       .map((b) => b.textContent);
-    expect(names).toEqual([
-      'Locked to this Mac',
-      'Needs backing up',
-      'Backed up · 2',
-    ]);
+    expect(names).toEqual(['Locked', 'Needs backing up', 'Backed up · 2']);
     expect(group('Backed up · 2').getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('o1')).toBeNull();
     expect(group('Needs backing up').getAttribute('aria-expanded')).toBe(
@@ -236,15 +223,13 @@ describe('Backup view groups', () => {
     );
     cleanup();
     await open([spec('o1')]);
-    expect(
-      screen.queryByRole('button', { name: 'Locked to this Mac' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Locked' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Needs backing up' }),
     ).toBeNull();
   });
 
-  it('[SB-16] groups open and close, and are remembered while the sidebar stays mounted', async () => {
+  it('[ONE-04] groups open and close, and are remembered while the sidebar stays mounted', async () => {
     await open(mixed());
     fireEvent.click(group('Backed up · 2'));
     expect(screen.getByText('o1')).toBeTruthy();
@@ -258,7 +243,7 @@ describe('Backup view groups', () => {
     expect(group('Backed up · 2').getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('[SB-16] has tool folders with the specs inside, in the same row components as Folders', async () => {
+  it('[ONE-04] has tool folders with the specs inside, in the same row components as Folders', async () => {
     await open(mixed());
     fireEvent.click(group('Backed up · 2'));
     const li = screen.getByText('o2').closest('li')!;
@@ -279,58 +264,62 @@ describe('Backup view groups', () => {
           .closest('li.folder')!
           .querySelector(':scope > .guide') as HTMLElement
       ).style.borderLeftColor;
-    expect(line('Locked to this Mac')).toBe('rgb(201, 196, 181)');
+    expect(line('Locked')).toBe('rgb(201, 196, 181)');
     expect(line('Needs backing up')).toBe('rgb(236, 201, 184)');
     expect(line('Backed up · 2')).toBe('rgb(207, 220, 192)');
   });
 
-  it('rows open on any click, are bold when unread, nest no buttons', async () => {
-    const nav = await open([
-      spec('pe', { syncStatus: 'pending', unread: true }),
-    ]);
+  it('rows open on any click, nest no buttons', async () => {
+    const nav = await open([spec('pe', { syncStatus: 'pending' })]);
     const row = screen.getByText('pe').closest('li')!;
-    expect(screen.getByText('pe').style.fontWeight).toBe('700');
     fireEvent.click(row);
     expect(nav).toHaveBeenCalledWith({ page: 'spec', id: 'pe' });
     expect(row.querySelector('button button')).toBeNull();
   });
 
-  it('[SB-18] Needs backing up rows have an upload icon after the status icon; others do not', async () => {
+  it('[ONE-01] Needs backing up rows have an upload icon just left of the status icon, named for the spec; others do not', async () => {
     await open(mixed());
     fireEvent.click(group('Backed up · 2'));
     const row = screen.getByText('pe').closest('li')!;
     const kids = Array.from(row.querySelectorAll('button')).map(
       (b) => b.className,
     );
-    expect(kids[1]).toContain('status-switch');
-    expect(kids[2]).toContain('spec-push');
+    expect(kids[1]).toContain('spec-push');
+    expect(kids[2]).toContain('status-switch');
+    const btn = within(row).getByRole('button', { name: 'Back up pe now' });
+    expect(btn.getAttribute('title')).toBe('Back up this spec now');
     expect(
       within(screen.getByText('bad').closest('li')!).getByRole('button', {
-        name: 'Back up now: everything waiting, including bad',
+        name: 'Back up bad now',
       }),
     ).toBeTruthy();
-    expect(
-      within(screen.getByText('lk').closest('li')!).queryByRole('button', {
-        name: /^Back up now/,
-      }),
-    ).toBeNull();
-    expect(
-      within(screen.getByText('o1').closest('li')!).queryByRole('button', {
-        name: /^Back up now/,
-      }),
-    ).toBeNull();
+    for (const id of ['lk', 'o1']) {
+      expect(
+        within(screen.getByText(id).closest('li')!).queryByRole('button', {
+          name: /^Back up .* now$/,
+        }),
+      ).toBeNull();
+    }
   });
 
-  it('[SB-18] both the group icon and a row icon start the full backup, without opening the spec', async () => {
+  it('[ONE-01] a row icon backs up only that spec, without opening it or starting the full backup', async () => {
+    const nav = await open(mixed());
+    fireEvent.click(
+      within(screen.getByText('pe').closest('li')!).getByRole('button', {
+        name: 'Back up pe now',
+      }),
+    );
+    expect(api.pushSpec).toHaveBeenCalledTimes(1);
+    expect(api.pushSpec).toHaveBeenCalledWith('pe');
+    expect(api.pushNow).not.toHaveBeenCalled();
+    expect(nav).not.toHaveBeenCalled();
+  });
+
+  it('[ONE-02] the icon after Needs backing up starts the full backup', async () => {
     const nav = await open(mixed());
     fireEvent.click(screen.getByRole('button', { name: 'Back up all now' }));
     expect(api.pushNow).toHaveBeenCalledTimes(1);
-    fireEvent.click(
-      within(screen.getByText('pe').closest('li')!).getByRole('button', {
-        name: /^Back up now/,
-      }),
-    );
-    expect(api.pushNow).toHaveBeenCalledTimes(2);
+    expect(api.pushSpec).not.toHaveBeenCalled();
     expect(nav).not.toHaveBeenCalled();
   });
 
@@ -344,39 +333,33 @@ describe('Backup view groups', () => {
     ).toBeTruthy();
   });
 
-  it('[SB-17] shows notes under locked specs still on GitHub and under failures', async () => {
+  it('shows "Couldn\'t back up" under a failed spec and no removal note', async () => {
     await open([
-      spec('gone', { syncStatus: 'local', removing: true }),
-      spec('kept', { syncStatus: 'local' }),
+      spec('gone', { syncStatus: 'local', removing: true } as never),
       spec('bad', { syncStatus: 'error' }),
     ]);
-    expect(
-      screen.getAllByText(
-        "New edits aren't pushed to GitHub, and the current copy is removed on the next backup",
-      ),
-    ).toHaveLength(1);
     expect(screen.getByText("Couldn't back up")).toBeTruthy();
-    const note = screen.getByText(
-      "New edits aren't pushed to GitHub, and the current copy is removed on the next backup",
-    );
-    expect(
-      screen
-        .getByRole('button', { name: 'gone' })
-        .getAttribute('aria-describedby'),
-    ).toBe(note.id);
+    expect(screen.queryByText(/Removing from GitHub/)).toBeNull();
+    expect(screen.queryByText(/removed on the next backup/)).toBeNull();
   });
 
-  it('[LOCK-11] a locked spec still on GitHub says new edits are not pushed and the current copy goes next backup', async () => {
+  it('[LOCK-14] the Locked group says new edits stay here and GitHub keeps the last copy, under its rows', async () => {
     await open([
-      spec('gone', { syncStatus: 'local', removing: true }),
-      spec('kept', { syncStatus: 'local' }),
+      spec('kept', { syncStatus: 'local', onGithub: true }),
+      spec('plain', { syncStatus: 'local' }),
+      spec('pe', { syncStatus: 'pending' }),
     ]);
+    const note = screen.getAllByText(
+      'New edits stay on this Mac. GitHub keeps the last backed-up copy.',
+    );
+    expect(note).toHaveLength(1);
+    const lockedGroup = group('Locked').closest('li.folder')!;
+    expect(lockedGroup.contains(note[0])).toBe(true);
+    const lastRow = screen.getByText('plain').closest('li')!;
     expect(
-      screen.getAllByText(
-        "New edits aren't pushed to GitHub, and the current copy is removed on the next backup",
-      ),
-    ).toHaveLength(1);
-    expect(screen.queryByText(/Removing from GitHub/)).toBeNull();
+      lastRow.compareDocumentPosition(note[0]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('[LOCK-02] status switches in the Backup view ask first, then lock or unlock', async () => {
@@ -401,24 +384,22 @@ describe('Backup view groups', () => {
     expect(api.setLocked).toHaveBeenCalledWith('lk', false);
   });
 
-  it('[SB-19] before the GitHub state is known, does not claim "Not backed up yet"', async () => {
+  it('[SB-35] before the GitHub state is known, the Backup view is empty', async () => {
     await open([spec('a', { syncStatus: 'none' })], null);
-    const view = within(screen.getByTestId('side-scroll'));
-    expect(view.queryByText('Not backed up yet')).toBeNull();
-    expect(view.queryByRole('button', { name: 'Connect GitHub' })).toBeNull();
+    expect(screen.getByTestId('side-scroll').textContent).toBe('');
   });
 
-  it('[SB-19] when disconnected shows one line with Connect GitHub and no old controls', async () => {
-    const onConnect = vi.fn();
-    await mount([spec('a', { syncStatus: 'none' })], disconnected, {
-      onConnect,
-    });
-    fireEvent.click(backupTile());
-    const view = within(screen.getByTestId('side-scroll'));
-    expect(view.getByText('Not backed up yet')).toBeTruthy();
-    fireEvent.click(view.getByRole('button', { name: 'Connect GitHub' }));
-    expect(onConnect).toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Push now' })).toBeNull();
+  it('[SB-35] when disconnected the Backup view is empty: no text, no Connect GitHub, no rows', async () => {
+    await open(
+      [
+        spec('secret', { syncStatus: 'local' }),
+        spec('plain', { syncStatus: 'none' }),
+      ],
+      disconnected,
+    );
+    const view = screen.getByTestId('side-scroll');
+    expect(view.textContent).toBe('');
+    expect(within(view).queryAllByRole('button')).toHaveLength(0);
   });
 });
 
@@ -433,14 +414,15 @@ describe('lock confirmation', () => {
     const dlg = screen.getByRole('dialog', { name: 'Lock to this Mac?' });
     expect(within(dlg).getByText('review · Claude Code')).toBeTruthy();
     expect(
-      within(dlg).getByText(/stays on this Mac and won.t be backed up/),
+      within(dlg).getByText('New edits stay on this Mac and aren’t backed up.'),
     ).toBeTruthy();
+    expect(within(dlg).queryByText(/The copy already on GitHub/)).toBeNull();
     fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.setLocked).not.toHaveBeenCalled();
   });
 
-  it('[LOCK-02][LOCK-03] unlocking asks "Back up to GitHub?" and Escape cancels', async () => {
+  it('[LOCK-02][LOCK-13] unlocking asks "Back up to GitHub?" and Escape cancels', async () => {
     await mount([spec('review', { syncStatus: 'local' })]);
     fireEvent.click(
       screen.getByRole('button', {
@@ -448,17 +430,16 @@ describe('lock confirmation', () => {
       }),
     );
     const dlg = screen.getByRole('dialog', { name: 'Back up to GitHub?' });
+    expect(within(dlg).queryByText(/in about a minute/)).toBeNull();
     expect(
-      within(dlg).getByText(
-        /backed up to GitHub with the next backup, in about a minute/,
-      ),
+      within(dlg).getByText('Your latest version goes up in the next backup.'),
     ).toBeTruthy();
     fireEvent.keyDown(dlg, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.setLocked).not.toHaveBeenCalled();
   });
 
-  it('[LOCK-03] unlocking while GitHub is not connected says it backs up once connected', async () => {
+  it('[LOCK-13] unlocking while GitHub is not connected says it backs up once connected', async () => {
     api.getGithubState.mockResolvedValue(disconnected);
     await mount([spec('review', { syncStatus: 'local' })], disconnected);
     fireEvent.click(
@@ -470,10 +451,11 @@ describe('lock confirmation', () => {
     const dlg = screen.getByRole('dialog', { name: 'Back up to GitHub?' });
     expect(
       within(dlg).getByText(
-        'This spec will be backed up once GitHub is connected.',
+        'Your latest version is backed up once GitHub is connected.',
       ),
     ).toBeTruthy();
-    expect(within(dlg).queryByText(/in about a minute/)).toBeNull();
+    expect(within(dlg).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(within(dlg).getByRole('button', { name: 'Back up' })).toBeTruthy();
   });
 
   it('[LOCK-02] confirming calls setLocked once and closes; focus returns to the switch', async () => {
@@ -491,8 +473,42 @@ describe('lock confirmation', () => {
   });
 });
 
+describe('lock wording', () => {
+  it('[LOCK-13] locking a spec that is on GitHub says its GitHub copy stays as it is', async () => {
+    await mount([spec('review', { syncStatus: 'ok', onGithub: true })]);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'On GitHub. Click to lock it to this Mac',
+      }),
+    );
+    const dlg = screen.getByRole('dialog', { name: 'Lock to this Mac?' });
+    expect(
+      within(dlg).getByText('New edits stay on this Mac and aren’t backed up.'),
+    ).toBeTruthy();
+    expect(
+      within(dlg).getByText('The copy already on GitHub stays as it is.'),
+    ).toBeTruthy();
+    expect(dlg.textContent).not.toContain(';');
+    expect(dlg.textContent).not.toMatch(/removed/);
+  });
+
+  it('[LOCK-13] locking a spec never pushed says only the first sentence', async () => {
+    await mount([spec('review', { syncStatus: 'pending', onGithub: false })]);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Waiting to push. Click to lock it to this Mac',
+      }),
+    );
+    const dlg = screen.getByRole('dialog', { name: 'Lock to this Mac?' });
+    expect(
+      within(dlg).getByText('New edits stay on this Mac and aren’t backed up.'),
+    ).toBeTruthy();
+    expect(within(dlg).queryByText(/already on GitHub/)).toBeNull();
+  });
+});
+
 describe('Backup scenarios', () => {
-  it('[SB-14] choosing Recent leaves the Backup view as it is, and the scroll area swaps views', async () => {
+  it('[SB-27] typing in the search box leaves the Backup view as it is, and the scroll area swaps views', async () => {
     const onNavigate = vi.fn();
     const props = (route: Route) => ({
       specs: [spec('a')],
@@ -503,6 +519,8 @@ describe('Backup scenarios', () => {
       onRemoveFailed: () => {},
       github: idle,
       onConnect: () => {},
+      query: '',
+      onQuery: () => {},
       width: 260,
       onWidthChange: () => {},
       onWidthCommit: () => {},
@@ -519,14 +537,15 @@ describe('Backup scenarios', () => {
       screen.queryByRole('button', { name: 'Slash workflows' }),
     ).toBeNull();
     expect(group('Backed up · 1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Recent' }));
-    expect(onNavigate).toHaveBeenCalledWith({ page: 'home' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search specs' }), {
+      target: { value: 'a' },
+    });
     rerender(<Sidebar {...props({ page: 'home' })} />);
     expect(backupTile().getAttribute('aria-pressed')).toBe('true');
     expect(group('Backed up · 1')).toBeTruthy();
   });
 
-  it('[SB-16] open and closed Backup groups last for the session only', async () => {
+  it('[ONE-04] open and closed Backup groups last for the session only', async () => {
     await open([spec('pe', { syncStatus: 'pending' }), spec('o1')]);
     fireEvent.click(group('Backed up · 1'));
     fireEvent.click(group('Needs backing up'));
@@ -537,24 +556,6 @@ describe('Backup scenarios', () => {
     expect(group('Needs backing up').getAttribute('aria-expanded')).toBe(
       'true',
     );
-  });
-
-  it('[SB-19] while GitHub is not connected the Backup view still lists locked specs', async () => {
-    await open(
-      [
-        spec('secret', { syncStatus: 'local' }),
-        spec('plain', { syncStatus: 'none' }),
-      ],
-      disconnected,
-    );
-    const view = within(screen.getByTestId('side-scroll'));
-    expect(view.getByText('Not backed up yet')).toBeTruthy();
-    expect(
-      view
-        .getByRole('button', { name: 'Locked to this Mac' })
-        .getAttribute('aria-expanded'),
-    ).toBe('true');
-    expect(view.getByText('secret')).toBeTruthy();
   });
 
   it('[LOCK-02] focus stays inside the lock dialog while tabbing', async () => {

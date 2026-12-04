@@ -6,6 +6,7 @@ const v = (oid: string, at: Date): VersionInfo => ({
   oid,
   label: `Updated ${oid}`,
   at: at.toISOString(),
+  pushed: false,
 });
 
 describe('groupByDay', () => {

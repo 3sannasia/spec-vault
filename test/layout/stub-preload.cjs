@@ -2,39 +2,61 @@
 const params = new URLSearchParams(location.search);
 const count = Number(params.get('specs'));
 const width = Number(params.get('sidebar'));
+// ?longName=1 gives the first spec a 120-character name, ?deleted=N marks the last N specs deleted,
+// ?history=W sets the saved width of Version history.
+const longName = params.get('longName') === '1';
+const deletedCount = Number(params.get('deleted') ?? 0);
+// ?connected=1 shows GitHub as connected, with specs in each backup state.
+const connected = params.get('connected') === '1';
+const historyWidth = Number(params.get('history') ?? 200);
 const folder = '/layout-check/project';
 const none = () => () => {};
 const empty = async () => {};
 
+const gone = (i) => i >= count - deletedCount;
 const specs = Array.from({ length: count }, (_, i) => ({
   id: `spec${i}`,
-  name: `spec-${i}`,
+  name: i === 0 && longName ? `long-${'x'.repeat(115)}` : `spec-${i}`,
   type: 'instruction',
   tool: 'Claude Code',
   format: 'markdown',
   sourcePath: `${folder}/.claude/spec-${i}.md`,
   resolvedPath: `${folder}/.claude/spec-${i}.md`,
   rootPath: folder,
-  sourceRemoved: false,
+  sourceRemoved: gone(i),
   updatedAt: '2026-01-01T00:00:00.000Z',
   contentHash: `hash${i}`,
   alsoUsedBy: [],
   libraryRel: `rules/spec-${i}.md`,
   files: [],
   skipped: [],
-  unread: false,
+  deleted: gone(i) ? 'file' : null,
   scope: 'project',
-  syncStatus: 'none',
-  removing: false,
+  syncStatus: connected ? ['ok', 'pending', 'local'][i % 3] : 'none',
+  onGithub: false,
   githubUrl: null,
 }));
 
 window.specVault = {
   whenReady: async () => ({ vaultError: null }),
   listSpecs: async () => specs,
-  listVersions: async () => [],
-  readVersion: async () => '',
-  markOpened: empty,
+  listVersions: async () => [
+    {
+      oid: 'v2',
+      label: 'Edited',
+      at: '2026-01-02T10:00:00.000Z',
+      pushed: false,
+    },
+    {
+      oid: 'v1',
+      label: 'First saved',
+      at: '2026-01-01T10:00:00.000Z',
+      pushed: false,
+    },
+  ],
+  readVersion: async () => 'Some text\nMore text\n',
+  searchSpecs: async () =>
+    specs.slice(0, 3).map((s) => ({ id: s.id, line: null })),
   copyText: empty,
   addFolder: async () => ({ added: false }),
   removeFolder: async () => ({ removed: false }),
@@ -53,7 +75,38 @@ window.specVault = {
   onSpecsChanged: none,
   onStatus: none,
   onRemoveFailed: none,
-  getGithubState: async () => ({ kind: 'disconnected', deviceSignIn: false }),
+  // ?github=idle|error|paused picks the footer state for [SB-33]; otherwise as ?connected says.
+  getGithubState: async () => {
+    const repo = 'layout-check/library';
+    const g = params.get('github');
+    if (g === 'idle')
+      return {
+        kind: 'idle',
+        repo,
+        lastPushAt: new Date(Date.now() - 5000).toISOString(),
+      };
+    if (g === 'error')
+      return {
+        kind: 'error',
+        repo,
+        lastPushAt: null,
+        signInAgain: false,
+        retryAt: null,
+        message: "Can't reach GitHub. Retrying in 30s.",
+      };
+    if (g === 'paused')
+      return {
+        kind: 'paused',
+        repo,
+        reason: 'public',
+        message: 'm',
+        conflict: null,
+        lastPushAt: null,
+      };
+    return connected
+      ? { kind: 'idle', repo, lastPushAt: null }
+      : { kind: 'disconnected', deviceSignIn: false };
+  },
   onGithubState: none,
   beginDeviceSignIn: empty,
   useToken: empty,
@@ -67,6 +120,9 @@ window.specVault = {
   setLocked: empty,
   getClosedFolders: async () => [],
   setFolderOpen: empty,
+  getHistoryPanel: async () => ({ open: true, width: historyWidth }),
+  setHistoryPanel: empty,
+  setMinWindowWidth: empty,
   getSidebarWidth: async () => width,
   setSidebarWidth: empty,
   openOnGitHub: empty,

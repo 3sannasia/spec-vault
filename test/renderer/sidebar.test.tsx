@@ -7,7 +7,9 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Route } from '../../src/renderer/App';
 import { Sidebar } from '../../src/renderer/components/Sidebar';
 import { SidebarResizer } from '../../src/renderer/components/SidebarResizer';
 import { SyncFooter } from '../../src/renderer/components/SyncFooter';
@@ -31,10 +33,10 @@ function spec(id: string, over: Partial<SpecSummary> = {}): SpecSummary {
     sourceRemoved: false,
     updatedAt: '2026-11-20T10:00:00.000Z',
     contentHash: `h-${id}`,
-    unread: false,
+    deleted: null,
     scope: 'user',
     syncStatus: 'ok',
-    removing: false,
+    onGithub: false,
     githubUrl: null,
     alsoUsedBy: [],
     libraryRel: 'x.md',
@@ -55,6 +57,9 @@ let api: {
 let closed: string[];
 
 beforeEach(() => {
+  onQuery = vi.fn();
+  queryValue = '';
+  routeValue = { page: 'home' };
   closed = [];
   api = {
     getClosedFolders: vi.fn(async () => closed),
@@ -81,6 +86,10 @@ const statusWith = (addedFolders: string[]): SyncStatus => ({
   lastSavedAt: null,
 });
 
+let onQuery = vi.fn();
+let queryValue = '';
+let routeValue: Route = { page: 'home' };
+
 async function mount(
   specs: SpecSummary[],
   github: GithubState | null = idle,
@@ -91,13 +100,15 @@ async function mount(
   render(
     <Sidebar
       specs={specs}
-      route={{ page: 'home' }}
+      route={routeValue}
       onNavigate={onNavigate}
       onAddFolder={() => {}}
       syncStatus={status}
       onRemoveFailed={onRemoveFailed}
       github={github}
       onConnect={() => {}}
+      query={queryValue}
+      onQuery={onQuery}
       width={260}
       onWidthChange={() => {}}
       onWidthCommit={() => {}}
@@ -111,7 +122,7 @@ describe('Sidebar project folders', () => {
   const proj = (id: string) =>
     spec(id, { scope: 'project', rootPath: '/work/proj', tool: null as never });
 
-  it('[SB-09] the trash button removes the folder by its root path', async () => {
+  it('[DEL-02] the trash button removes the folder by its root path', async () => {
     const removeFolder = vi.fn(async () => ({ removed: true }));
     Object.assign(api, { removeFolder });
     const onNavigate = await mount([proj('a')]);
@@ -122,7 +133,7 @@ describe('Sidebar project folders', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  it('[SB-09] right-click on the folder row shows the folder menu; a rejection is caught', async () => {
+  it('[DEL-02] right-click on the folder row shows the folder menu; a rejection is caught', async () => {
     const showFolderMenu = vi.fn(async () => {
       throw new Error('boom');
     });
@@ -171,11 +182,136 @@ describe('Sidebar project folders', () => {
     expect(onRemoveFailed).toHaveBeenCalledWith('/work/proj');
   });
 
-  it('[SB-09] tool folders have no remove button', async () => {
+  it('[DEL-02] tool folders have no remove button', async () => {
     await mount([spec('review')]);
     expect(
       screen.queryByRole('button', { name: /Remove .* from Spec Vault/ }),
     ).toBeNull();
+  });
+});
+
+describe('Deleted group and the x', () => {
+  const gone = (id: string, over: Partial<SpecSummary> = {}) =>
+    spec(id, { sourceRemoved: true, deleted: 'file', ...over });
+  const goneProj = (id: string, root = '/work/old') =>
+    spec(id, {
+      sourceRemoved: true,
+      deleted: 'project',
+      scope: 'project',
+      rootPath: root,
+    });
+
+  it('[DEL-01] the Deleted group shows its note and the specs whose file is gone', async () => {
+    await mount([spec('kept'), gone('old')]);
+    const group = screen
+      .getByRole('button', { name: 'Deleted' })
+      .closest('li.folder') as HTMLElement;
+    expect(
+      within(group).getByText('Previous saved versions still exist'),
+    ).toBeTruthy();
+    expect(within(group).getByText('old')).toBeTruthy();
+    expect(within(group).queryByText('kept')).toBeNull();
+    expect(screen.queryByText('No longer in use')).toBeNull();
+  });
+
+  it('[DEL-02] specs of a removed project appear under a Deleted folder with its name', async () => {
+    await mount([goneProj('a'), goneProj('b'), gone('loose')]);
+    const group = screen
+      .getByRole('button', { name: 'Deleted' })
+      .closest('li.folder') as HTMLElement;
+    const folder = within(group).getByRole('button', { name: /^old$/ });
+    expect(folder.getAttribute('aria-expanded')).toBe('true');
+    const items = within(
+      folder.closest('.folder-row-wrap')!.parentElement as HTMLElement,
+    );
+    expect(items.getByText('a')).toBeTruthy();
+    expect(items.getByText('b')).toBeTruthy();
+    expect(items.queryByText('loose')).toBeNull();
+    expect(within(group).getByText('loose')).toBeTruthy();
+  });
+
+  const xFor = (name: string) =>
+    screen.getByRole('button', { name: `Delete ${name} from Spec Vault` });
+
+  it('[DEL-03] every Deleted spec has an x that shows on hover and focus, at the right edge', async () => {
+    await mount([spec('live'), gone('old')]);
+    expect(
+      screen.queryByRole('button', { name: 'Delete live from Spec Vault' }),
+    ).toBeNull();
+    const row = screen.getByText('old').closest('li')!;
+    expect(row.contains(xFor('old'))).toBe(true);
+    expect(row.querySelector('.status-switch')).toBeNull();
+    const css = readFileSync('src/renderer/styles.css', 'utf8');
+    expect(css).toMatch(/\.spec-row:hover \.spec-delete/);
+    expect(css).toMatch(/\.spec-delete:focus-visible/);
+  });
+
+  it('[DEL-03] the x asks first: Cancel is the default and leaves everything, Delete calls deleteSpecs', async () => {
+    const deleteSpecs = vi.fn(async () => undefined);
+    Object.assign(api, { deleteSpecs });
+    const onNavigate = await mount([gone('old')]);
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog');
+    expect(
+      within(dlg).getByRole('heading', {
+        name: 'Delete “old” from Spec Vault?',
+      }),
+    ).toBeTruthy();
+    expect(within(dlg).getByText('Spec')).toBeTruthy();
+    expect(within(dlg).getByText('It’s removed from Spec Vault.')).toBeTruthy();
+    expect(
+      within(dlg).getByText('The copy on GitHub stays as it is.'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(dlg);
+    expect(
+      within(dlg)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cancel', 'Delete']);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Cancel' }));
+    expect(deleteSpecs).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(deleteSpecs).toHaveBeenCalledWith(['old']);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('[DEL-03] the dialog leaves out the GitHub sentence while GitHub is not connected', async () => {
+    Object.assign(api, {
+      getGithubState: vi.fn(async () => ({
+        kind: 'disconnected',
+        deviceSignIn: false,
+      })),
+    });
+    await mount([gone('old')], { kind: 'disconnected', deviceSignIn: false });
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog');
+    expect(within(dlg).getByText('It’s removed from Spec Vault.')).toBeTruthy();
+    expect(within(dlg).queryByText(/GitHub/)).toBeNull();
+  });
+
+  it('[DEL-04] the x on a removed project deletes every spec in it', async () => {
+    const deleteSpecs = vi.fn(async () => undefined);
+    Object.assign(api, { deleteSpecs });
+    await mount([goneProj('a'), goneProj('b'), goneProj('c', '/work/other')]);
+    fireEvent.click(xFor('old'));
+    await act(async () => {});
+    const dlg = screen.getByRole('dialog');
+    expect(
+      within(dlg).getByRole('heading', {
+        name: 'Delete “old” from Spec Vault?',
+      }),
+    ).toBeTruthy();
+    expect(within(dlg).getByText('Project and its specs')).toBeTruthy();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Delete' }));
+    expect(deleteSpecs).toHaveBeenCalledTimes(1);
+    const [ids] = deleteSpecs.mock.calls[0] as unknown as [string[]];
+    expect(ids.slice().sort()).toEqual(['a', 'b']);
   });
 });
 
@@ -191,16 +327,6 @@ describe('Sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lock' }));
     expect(api.setLocked).toHaveBeenCalledWith('review', true);
     expect(onNavigate).not.toHaveBeenCalled();
-  });
-
-  it('[SB-13] unread spec name is bold and has no dot', async () => {
-    await mount([spec('fresh', { unread: true }), spec('seen')]);
-    expect(screen.getByText('fresh')).toHaveProperty('style.fontWeight', '700');
-    expect(screen.getByText('seen').style.fontWeight).toBe('');
-    expect(
-      screen.getAllByText(/changed since you last opened it/),
-    ).toHaveLength(1);
-    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('[SB-02][SB-03] clicking a folder closes it and calls setFolderOpen', async () => {
@@ -235,7 +361,7 @@ describe('Sidebar', () => {
     ).toBe('false');
     expect(
       screen
-        .getByRole('button', { name: /No longer in use/ })
+        .getByRole('button', { name: /Deleted/ })
         .getAttribute('aria-expanded'),
     ).toBe('false');
     expect(screen.queryByText('x')).toBeNull();
@@ -247,9 +373,7 @@ describe('Sidebar', () => {
     await mount([spec('review')]);
     const scroll = screen.getByTestId('side-scroll');
     expect(scroll.contains(screen.getByText('review'))).toBe(true);
-    expect(scroll.contains(screen.getByText('Backed up to GitHub'))).toBe(
-      false,
-    );
+    expect(scroll.contains(screen.getByText('Backed up'))).toBe(false);
     expect(
       scroll.contains(screen.getByRole('button', { name: 'Add folder' })),
     ).toBe(false);
@@ -388,6 +512,24 @@ describe('SidebarResizer', () => {
     expect(onCommit).toHaveBeenCalledTimes(2);
   });
 
+  it('[VIEW-08] the sidebar stops where the text column would go under 320 px', () => {
+    const onChange = vi.fn();
+    render(
+      <SidebarResizer
+        width={300}
+        onChange={onChange}
+        getMax={() => 310}
+        onCommit={() => {}}
+      />,
+    );
+    const sep = screen.getByRole('separator');
+    fireEvent(sep, ptr('pointerdown', 100));
+    fireEvent(sep, ptr('pointermove', 400));
+    expect(onChange).toHaveBeenLastCalledWith(310);
+    fireEvent.keyDown(sep, { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenLastCalledWith(310);
+  });
+
   it('[SB-06] arrow keys stop at the limits', () => {
     const { sep, onChange } = setup(205);
     fireEvent.keyDown(sep, { key: 'ArrowLeft' });
@@ -403,7 +545,7 @@ describe('SyncFooter', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('[SB-21] shows backed up with the time of the last backup', () => {
+  it('[SB-33] shows backed up with the time of the last backup', () => {
     render(
       <SyncFooter
         state={{
@@ -414,7 +556,7 @@ describe('SyncFooter', () => {
         onConnect={() => {}}
       />,
     );
-    expect(screen.getByText('Backed up to GitHub')).toBeTruthy();
+    expect(screen.getByText('Backed up')).toBeTruthy();
     expect(screen.getByText('2 minutes ago')).toBeTruthy();
   });
 
@@ -429,28 +571,20 @@ describe('SyncFooter', () => {
     },
     { kind: 'pushing', repo: 'me/lib', lastPushAt: null },
     { kind: 'uploading', repo: 'me/lib', lastPushAt: null },
-  ])(
-    '[SB-20] shows a calm centered "Backing up…" with no numbers for %o',
-    (state) => {
-      const onSettings = vi.fn();
-      const { container } = render(
-        <SyncFooter
-          state={state}
-          onConnect={() => {}}
-          onSettings={onSettings}
-        />,
-      );
-      const footer = container.querySelector('.sync-footer')!;
-      expect(footer.classList.contains('centered')).toBe(true);
-      expect(footer.classList.contains('tone-wait')).toBe(false);
-      expect(footer.querySelector('svg')).toBeNull();
-      expect(footer.textContent).toBe('Backing up…GitHub settings');
-      act(() => void vi.advanceTimersByTime(5000));
-      expect(footer.textContent).toBe('Backing up…GitHub settings');
-      fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
-      expect(onSettings).toHaveBeenCalled();
-    },
-  );
+  ])('[SB-20] shows a calm "Backing up…" with no numbers for %o', (state) => {
+    const onSettings = vi.fn();
+    const { container } = render(
+      <SyncFooter state={state} onConnect={() => {}} onSettings={onSettings} />,
+    );
+    const footer = container.querySelector('.sync-footer')!;
+    expect(footer.classList.contains('tone-wait')).toBe(false);
+    expect(footer.querySelector('svg')).toBeNull();
+    expect(footer.textContent).toBe('Backing up…GitHub settings');
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(footer.textContent).toBe('Backing up…GitHub settings');
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub settings' }));
+    expect(onSettings).toHaveBeenCalled();
+  });
 
   it('[SB-22] shows retry and paused lines', () => {
     const err: GithubState = {
@@ -525,6 +659,8 @@ describe('Sidebar scenarios', () => {
       onRemoveFailed: () => {},
       github: idle,
       onConnect: () => {},
+      query: '',
+      onQuery: () => {},
       width: 260,
       onWidthChange: () => {},
       onWidthCommit: () => {},
@@ -536,7 +672,7 @@ describe('Sidebar scenarios', () => {
     );
     await act(async () => {});
     const removed = screen
-      .getByRole('button', { name: 'No longer in use' })
+      .getByRole('button', { name: 'Deleted' })
       .closest('li.folder')!;
     expect(within(removed as HTMLElement).getByText('back')).toBeTruthy();
     rerender(
@@ -544,16 +680,14 @@ describe('Sidebar scenarios', () => {
         {...props([spec('kept'), spec('back', { sourceRemoved: false })])}
       />,
     );
-    expect(
-      screen.queryByRole('button', { name: 'No longer in use' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deleted' })).toBeNull();
     const workflows = screen.getByRole('button', {
       name: 'Slash workflows',
     }).parentElement!;
     expect(within(workflows).getByText('back')).toBeTruthy();
   });
 
-  it('[SB-05] tool folders show their badge and brand color; Projects and No longer in use are grey', async () => {
+  it('[SB-05] tool folders show their badge and brand color; Projects and Deleted are grey', async () => {
     await mount([
       spec('a'),
       spec('x', { tool: 'Codex' }),
@@ -580,14 +714,14 @@ describe('Sidebar scenarios', () => {
     expect(top('Projects').querySelector('.tool-badge')).toBeNull();
     expect(guide('Projects')).toBe('rgb(207, 202, 189)');
     expect(subIcon('Projects', 'proj')).toBe('#7a776d');
-    expect(guide('No longer in use')).toBe('rgb(207, 202, 189)');
+    expect(guide('Deleted')).toBe('rgb(207, 202, 189)');
   });
 
-  it('[SB-07] the tiles also stay outside the scrolling folder tree', async () => {
+  it('[SB-07] the search box and tiles also stay outside the scrolling folder tree', async () => {
     await mount([spec('review')]);
     const scroll = screen.getByTestId('side-scroll');
     expect(
-      scroll.contains(screen.getByRole('button', { name: 'Recent' })),
+      scroll.contains(screen.getByRole('searchbox', { name: 'Search specs' })),
     ).toBe(false);
     expect(
       scroll.contains(screen.getByRole('group', { name: 'Sidebar view' })),
@@ -602,5 +736,125 @@ describe('Sidebar scenarios', () => {
     expect(document.activeElement).toBe(name);
     fireEvent.click(name); // what Enter does on a focused button
     expect(onNavigate).toHaveBeenCalledWith({ page: 'spec', id: 'review' });
+  });
+});
+
+describe('Sidebar header (v4)', () => {
+  const box = () => screen.getByRole('searchbox', { name: 'Search specs' });
+
+  it('[SB-27] shows a search box above Folders | Backup and no Recent tile', async () => {
+    await mount([spec('a')]);
+    expect(screen.queryByRole('button', { name: 'Recent' })).toBeNull();
+    const group = screen.getByRole('group', { name: 'Sidebar view' });
+    expect(
+      box().compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText('⌘K')).toBeTruthy();
+  });
+
+  it('[SB-27] typing sends the query, Escape clears it', async () => {
+    await mount([spec('a')]);
+    fireEvent.change(box(), { target: { value: 'rev' } });
+    expect(onQuery).toHaveBeenLastCalledWith('rev');
+    cleanup();
+    queryValue = 'rev';
+    await mount([spec('a')]);
+    expect((box() as HTMLInputElement).value).toBe('rev');
+    fireEvent.keyDown(box(), { key: 'Escape' });
+    expect(onQuery).toHaveBeenLastCalledWith('');
+  });
+
+  it('[SB-27] focusing the box leaves the open spec alone', async () => {
+    routeValue = { page: 'spec', id: 'a' };
+    const onNavigate = await mount([spec('a')]);
+    fireEvent.focus(box());
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('[SB-28] Folders has a folder icon and Backup an upload arrow, both hidden from readers', async () => {
+    await mount([spec('a')]);
+    const folders = screen.getByRole('button', { name: 'Folders' });
+    const backup = screen.getByRole('button', { name: 'Backup' });
+    const fIcon = folders.querySelector('svg')!;
+    expect(fIcon.getAttribute('aria-hidden')).toBe('true');
+    expect(fIcon.querySelector('path')!.getAttribute('d')).toMatch(/^M3 7a2 2/);
+    const bIcon = backup.querySelector('svg')!;
+    expect(bIcon.getAttribute('aria-hidden')).toBe('true');
+    expect(bIcon.querySelector('path')!.getAttribute('d')).toBe(
+      'M12 16V5M7 10l5-5 5 5M5 19h14',
+    );
+    expect(bIcon.classList.contains('spin')).toBe(false);
+  });
+
+  it('[SB-30] names are never bold, even for a spec that changed, and nothing says it changed', async () => {
+    await mount([spec('fresh', { unread: true } as never), spec('seen')]);
+    expect(screen.getByText('fresh').style.fontWeight).toBe('');
+    expect(screen.getByText('seen').style.fontWeight).toBe('');
+    expect(screen.queryByText(/changed since you last opened it/)).toBeNull();
+    const css = readFileSync('src/renderer/styles.css', 'utf8');
+    const rule = (sel: string) =>
+      css.match(new RegExp(`(^|\\n)${sel}\\s*\\{[^}]*\\}`))?.[0] ?? '';
+    expect(rule('\\.spec-name')).not.toMatch(/font-weight/);
+    expect(rule('\\.spec-row')).not.toMatch(/font-weight/);
+  });
+
+  it('[SB-31] the logo sits after the name, hidden from readers, with no coral dot', async () => {
+    await mount([spec('a')]);
+    const brand = document.querySelector('.brand')!;
+    expect(brand.children).toHaveLength(2);
+    expect(brand.children[0].tagName).toBe('SPAN');
+    expect(brand.children[0].textContent).toBe('Spec Vault');
+    const logo = brand.children[1];
+    expect(logo.tagName.toLowerCase()).toBe('svg');
+    expect(logo.getAttribute('aria-hidden')).toBe('true');
+    expect(logo.getAttribute('width')).toBe('26');
+    expect(logo.innerHTML).not.toContain('f3efe6');
+    const css = readFileSync('src/renderer/styles.css', 'utf8');
+    expect(css).not.toMatch(/\.brand::before/);
+  });
+
+  it('[SB-34] the Projects row has the grey code-brackets icon and projects have a folder', async () => {
+    await mount([
+      spec('p', {
+        scope: 'project',
+        rootPath: '/work/proj',
+        tool: null as never,
+      }),
+    ]);
+    const top = screen.getByRole('button', { name: 'Projects' });
+    const icon = top.querySelector('svg:not(.chev)')!;
+    expect(icon.querySelector('path')!.getAttribute('d')).toBe(
+      'M8 7l-5 5 5 5M16 7l5 5-5 5',
+    );
+    expect(icon.getAttribute('stroke')).toBe('#8a867b');
+    const proj = screen.getByRole('button', { name: /^proj$/ });
+    expect(
+      proj.querySelector('svg:not(.chev) path')!.getAttribute('d'),
+    ).toMatch(/^M3 7a2 2/);
+  });
+
+  it('[ANIM-01] a waiting spec shows a spinning arc, and Reduce motion stops it', async () => {
+    await mount([spec('w', { syncStatus: 'pending' }), spec('o')]);
+    const row = screen.getByText('w').closest('li')!;
+    expect(row.querySelector('.status-switch svg')!.classList).toContain(
+      'spin',
+    );
+    const other = screen.getByText('o').closest('li')!;
+    expect(other.querySelector('.status-switch svg.spin')).toBeNull();
+    const css = readFileSync('src/renderer/styles.css', 'utf8');
+    expect(css).toMatch(/@keyframes spin/);
+    expect(css).toMatch(/animation:\s*spin 0\.9s linear infinite/);
+    expect(css).toMatch(
+      /prefers-reduced-motion: reduce\)\s*\{\s*\.spin\s*\{\s*animation: none/,
+    );
+  });
+
+  it('[SB-28] a spec row ends with its status icon at the right edge, name first', async () => {
+    await mount([spec('a')]);
+    const row = screen.getByText('a').closest('li')!;
+    expect(row.children[0].classList.contains('spec-name')).toBe(true);
+    expect(row.lastElementChild!.classList.contains('status-switch')).toBe(
+      true,
+    );
   });
 });

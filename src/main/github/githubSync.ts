@@ -1,9 +1,12 @@
 import { EventEmitter } from 'node:events';
+import fs from 'node:fs';
 import os from 'node:os';
+import git from 'isomorphic-git';
 import type {
   GithubState,
   SpecSyncStatus,
   StoredSpec,
+  VersionInfo,
 } from '../../shared/types';
 import type { Library } from '../library/library';
 import type { Settings } from '../settings';
@@ -14,8 +17,12 @@ import { adopt, checkRepo, type RepoCheck, REFUSAL_COPY } from './connector';
 import {
   CycleCancelledError,
   entriesAt,
+  libraryTextAt,
+  type PushAttempt,
+  pushedAhead,
   RepoMissingError,
   runCycle,
+  versionsAt,
   withTimeout,
 } from './pushCycle';
 import {
@@ -27,7 +34,6 @@ import {
 import {
   AUTH_MESSAGE,
   batchCounts,
-  removingIds,
   blobUrl,
   connectError,
   failedMessage,
@@ -121,7 +127,7 @@ export class GithubSync extends EventEmitter {
   private uploading = false;
   private stopped = false;
   private conflictOid: string | null = null;
-  private attempt: { remote: string; vault: string } | null = null;
+  private attempt: PushAttempt | null = null;
 
   /** Specs with vault versions after lastPushedVaultOid. */
   private changedIds = new Set<string>();
@@ -238,11 +244,26 @@ export class GithubSync extends EventEmitter {
     return out;
   }
 
+  /**
+   * Specs unlocked since the last push (saved in settings, plus unlocks not yet saved): they wait
+   * for the next push even when GitHub still has a copy. A failed save drops the override, so the
+   * saved state comes back.
+   */
+  private unlockedSet(): Set<string> {
+    const saved = this.settings.lockedSpecs;
+    const out = new Set(this.settings.unlockedSpecs);
+    for (const [id, locked] of this.lockOverrides) {
+      if (locked) out.delete(id);
+      else if (saved.includes(id)) out.add(id);
+    }
+    return out;
+  }
+
   private view(): PushView {
     return {
       connected: this.connected(),
       locked: this.lockedSet(),
-      changed: this.changedIds,
+      changed: new Set([...this.changedIds, ...this.unlockedSet()]),
       entries: this.entries,
       failing:
         this.syncState?.kind === 'error' || this.syncState?.kind === 'paused',
@@ -253,12 +274,9 @@ export class GithubSync extends EventEmitter {
     return statusesFor(specs, this.view());
   }
 
-  /** Ids of locked specs still on GitHub, which the next push removes. */
-  removingFor(specs: StoredSpec[]): Set<string> {
-    return removingIds(
-      specs.map((s) => s.id),
-      this.view(),
-    );
+  /** A copy of this spec is in the last pushed library; false when not connected. */
+  onGithub(id: string): boolean {
+    return this.connected() && this.entries.has(id);
   }
 
   githubUrlFor(meta: StoredSpec): string | null {
@@ -267,6 +285,71 @@ export class GithubSync extends EventEmitter {
     const entry = this.entries.get(meta.id);
     if (!entry) return null;
     return blobUrl(g.htmlUrl, entry);
+  }
+
+  /** What the library holds at lastPushedRemoteOid, read once per push. */
+  private pushedCache: {
+    oid: string;
+    versions: Set<string>;
+    entries: Map<string, string>;
+  } | null = null;
+
+  /**
+   * Sets `pushed` on a spec's versions (newest first). A version is pushed when the last pushed
+   * library state on GitHub has a commit carrying it, or when it is the newest version whose text
+   * is the spec's copy there (an unlocked spec's latest goes up in the index commit). Versions
+   * recorded while the spec was locked, or still waiting, never have either. All false while
+   * GitHub isn't connected.
+   */
+  async markPushed(
+    id: string,
+    versions: VersionInfo[],
+  ): Promise<VersionInfo[]> {
+    const out = versions.map((v) => ({ ...v, pushed: false }));
+    const oid = this.connected()
+      ? (this.settings.github?.lastPushedRemoteOid ?? null)
+      : null;
+    if (oid === null) return out;
+    const dir = this.library.directory;
+    if (this.pushedCache?.oid !== oid) {
+      this.pushedCache = {
+        oid,
+        versions: await versionsAt(dir, oid),
+        entries: await entriesAt(dir, oid),
+      };
+    }
+    const { versions: sent, entries } = this.pushedCache;
+    for (const v of out) v.pushed = sent.has(`${id}:${v.oid}`);
+    const entry = entries.get(id);
+    const copy = entry ? await libraryTextAt(dir, oid, entry) : null;
+    if (!entry || copy === null) return out;
+    // A skill's supporting files are part of a version: the whole file set must match.
+    const base = entry.endsWith('/SKILL.md') ? entry.slice(0, -8) : null;
+    const held: Record<string, string> = {};
+    if (base !== null) {
+      for (const f of await git.listFiles({ fs, dir, ref: oid })) {
+        if (f.startsWith(base) && f !== entry)
+          held[f.slice(base.length)] = (await libraryTextAt(dir, oid, f)) ?? '';
+      }
+    }
+    const sameFiles = (a: Record<string, string>) => {
+      const k = Object.keys(a);
+      return (
+        k.length === Object.keys(held).length &&
+        k.every((n) => a[n] === held[n])
+      );
+    };
+    for (const v of out) {
+      if (v.pushed) break; // a newer version went up as its own commit
+      const got = await this.vault
+        .readVersionFiles(id, v.oid)
+        .catch(() => null);
+      if (got && got.content === copy && sameFiles(got.files)) {
+        v.pushed = true;
+        break;
+      }
+    }
+    return out;
   }
 
   /** Re-reads what is pushed and what is waiting. Runs in the chain. */
@@ -283,7 +366,11 @@ export class GithubSync extends EventEmitter {
     } catch {
       changes = await this.vault.changesSince(null);
     }
-    this.changedIds = new Set(changes.map((c) => c.meta.id));
+    // Versions a one-spec backup already sent aren't waiting.
+    const already = await pushedAhead(this.vault, this.settings.aheadSpecs);
+    this.changedIds = new Set(
+      changes.filter((c) => !already(c)).map((c) => c.meta.id),
+    );
     this.specIds = (await this.vault.listSpecs()).map((s) => s.id);
     this.entries = await entriesAt(
       this.library.directory,
@@ -432,18 +519,32 @@ export class GithubSync extends EventEmitter {
     return this.runPush();
   }
 
+  /**
+   * Backs up one spec right away, in a push of its own after any running one. The other waiting
+   * specs keep their batch timer. While paused or failing it does what pushNow does.
+   */
+  pushSpec(id: string): Promise<void> {
+    if (!this.connected() || this.lockedSet().has(id)) return Promise.resolve();
+    return this.enqueue(() => this.cycle(new Set([id])));
+  }
+
   private runPush(): Promise<void> {
     return this.enqueue(() => this.cycle());
   }
 
   // --- the push cycle ----------------------------------------------------------------------
 
-  private async cycle(): Promise<void> {
+  private async cycle(onlyIds: Set<string> | null = null): Promise<void> {
     const token = this.token;
     const g = this.settings.github;
     if (!token || !g) return;
     const session = this.session;
-    this.clearTimers();
+    const before = this.syncState;
+    let only = onlyIds;
+    if (only && (before?.kind === 'error' || before?.kind === 'paused'))
+      only = null; // the same as Back up all now in that state
+    if (only && [...only].every((id) => this.lockedSet().has(id))) return;
+    if (!only) this.clearTimers();
     this.refreshFailing = false;
     const kind = this.uploading ? 'uploading' : 'pushing';
     this.setSyncState({ kind, repo: g.repo, lastPushAt: g.lastPushAt });
@@ -459,11 +560,14 @@ export class GithubSync extends EventEmitter {
       timeoutMs: this.timeoutMs,
       locked: () => this.lockedSet(),
       lockEpoch: () => this.lockEpoch,
+      unlocked: () => this.unlockedSet(),
+      pushedUnlocked: (ids: Set<string>) => this.settings.clearUnlocked(ids),
       alive: () => this.session === session,
       attempt: () => this.attempt,
-      setAttempt: (a: { remote: string; vault: string } | null) => {
+      setAttempt: (a: PushAttempt | null) => {
         this.attempt = a;
       },
+      only,
     };
     let outcome;
     try {
@@ -482,6 +586,7 @@ export class GithubSync extends EventEmitter {
       }
     } catch (e) {
       if (session !== this.session) return;
+      this.clearTimers(); // the retry schedule covers everything waiting
       await this.refresh().catch(() => undefined);
       this.fail(e);
       return;
@@ -489,6 +594,7 @@ export class GithubSync extends EventEmitter {
     if (session !== this.session) return;
     await this.refresh().catch(() => undefined);
     if (outcome.kind === 'paused') {
+      this.clearTimers();
       this.conflictOid =
         outcome.reason === 'conflict' ? outcome.fetchedOid : null;
       this.setSyncState({
@@ -507,11 +613,16 @@ export class GithubSync extends EventEmitter {
     this.retryIndex = 0;
     this.uploading = false;
     this.conflictOid = null;
-    this.setSyncState({
-      kind: 'idle',
-      repo: g.repo,
-      lastPushAt: this.lastPushAt(),
-    });
+    if (only && before?.kind === 'waiting' && this.batchTimer) {
+      // The batch carries on with its original timer.
+      this.setSyncState({ ...before, lastPushAt: this.lastPushAt() });
+    } else {
+      this.setSyncState({
+        kind: 'idle',
+        repo: g.repo,
+        lastPushAt: this.lastPushAt(),
+      });
+    }
     this.maybeBatch(this.now());
   }
 

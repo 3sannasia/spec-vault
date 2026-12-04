@@ -16,6 +16,7 @@
   },
   "scripts": {
     "start": "electron-forge start",
+    "start:demo": "node scripts/start-demo.mjs",
     "package": "electron-forge package",
     "make": "electron-forge make",
     "release": "electron-forge release",

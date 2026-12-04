@@ -61,18 +61,9 @@ export function statusesFor(
   return out;
 }
 
-/** Locked specs that are still on GitHub and will be removed by the next push (the same rule batchCounts uses). */
-export function removingIds(specIds: string[], v: PushView): Set<string> {
-  return new Set(
-    specIds.filter(
-      (id) => v.connected && v.locked.has(id) && v.entries.has(id),
-    ),
-  );
-}
-
 /**
- * What the next push would send: `count` unlocked specs waiting, `locked` specs held back (unpushed
- * versions or a removal from GitHub); `needed` when there is anything to push.
+ * What the next push would send: `count` unlocked specs waiting, `locked` specs with unpushed
+ * versions held back (GitHub keeps their last pushed copy); `needed` when there is anything to push.
  */
 export function batchCounts(
   specIds: string[],
@@ -80,16 +71,14 @@ export function batchCounts(
 ): { count: number; locked: number; needed: boolean } {
   let count = 0;
   let held = 0;
-  let removals = 0;
   for (const id of specIds) {
     if (!v.locked.has(id)) {
       if (isPending(v, id)) count++;
-    } else if (v.changed.has(id) || v.entries.has(id)) {
+    } else if (v.changed.has(id)) {
       held++;
-      if (v.entries.has(id)) removals++;
     }
   }
-  return { count, locked: held, needed: count > 0 || removals > 0 };
+  return { count, locked: held, needed: count > 0 };
 }
 
 /** `<htmlUrl>/blob/main/<entry>`, each path segment encoded. */
