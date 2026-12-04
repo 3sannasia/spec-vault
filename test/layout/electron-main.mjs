@@ -35,8 +35,12 @@ async function checkWindow(mod, { width, height, sidebarWidth, query = {} }) {
     ) {
       await new Promise((r) => setTimeout(r, 100));
     }
-    // The app fades and scales in for 0.3 s. Measure after that, or every size is 2% off.
-    await new Promise((r) => setTimeout(r, 500));
+    // The app fades and scales in for 0.3 s; measured mid-way, every size is 2% off.
+    // A hidden window on Linux CI may never play it, so a wait is not enough: end every
+    // animation that ends (spinners loop forever) and measure the app at rest.
+    await exec(`document.getAnimations()
+      .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+      .forEach((a) => a.finish())`);
     return await mod.check(exec);
   } catch (e) {
     return [`check crashed: ${e instanceof Error ? e.message : e}`];
