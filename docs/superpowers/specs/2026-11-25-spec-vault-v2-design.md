@@ -58,7 +58,7 @@ Failures even if they technically work:
 - Node 26 for development and CI.
 - One GitHub repo per Mac, created by the developer before connecting.
 - GitHub sign-in: a **GitHub App** using the device flow (the developer enters a short code on github.com), with a **pasted fine-grained personal access token** as a fallback (owner's decision). The owner registers the GitHub App (free) before release, with **device flow enabled** and **"Expire user authorization tokens" turned off** (owner's decision, 2026-11-25). Expiring tokens last eight hours and renewing them needs the App's client secret, which cannot be kept private in an open-source desktop app; with expiry off, one sign-in keeps background sync working until the developer revokes it.
-- Tokens are stored with Electron's `safeStorage` asynchronous API (the synchronous one is deprecated). For an unsigned app, macOS may ask for Keychain access again after an update; that is acceptable for v2.
+- The token is saved in a file in Spec Vault's settings folder that only the user's Mac account can read (permissions 600), not in the Keychain (owner's decision, 2026-12-03). Locking it with a Keychain key made macOS ask for the Mac's password after every install or update of the unsigned app, which scares people off. The token is a fine-grained token limited to one repo, so the trade is small, and it's how `git` and many developer tools keep tokens. A token file saved by an older version, which was locked with the Keychain key, counts as no token: the user connects GitHub once more, and the same repo resumes (builder's call).
 - Network use: the update check (v1), GitHub sign-in, and pushes to the connected repo. Nothing else.
 
 ## Libraries to build on
@@ -69,7 +69,7 @@ Checked 2026-11-25; all are widely used and maintained by the projects that own 
 - **`@octokit/auth-oauth-device`** (GitHub's official Octokit project): the device-flow sign-in for a GitHub App (`clientType: "github-app"`), using only the App's public client ID, no client secret.
 - **`@octokit/rest`** or **`@octokit/core`** (official): GitHub's web API for the parts git can't do: checking the App is installed, listing the repos the user can reach through it (`GET /user/installations` and each installation's repositories), and checking whether the repo is private.
 - **`isbinaryfile`**: deciding which supporting files in a skill folder are binary and should be skipped.
-- Electron's built-in **`safeStorage`** (async API) for the sign-in token, and **`chokidar`** (already used) for watching the new Devin locations and whole skill folders.
+- **`chokidar`** (already used) for watching the new Devin locations and whole skill folders.
 
 No existing app or library does what Spec Vault's sync does (watch AI tool folders and keep a readable, filtered library on GitHub), so the sync logic itself is Spec Vault's own code.
 
@@ -362,7 +362,7 @@ The app icon from v1 (concept A1, "Tilted drop": a coral folder with a white pag
 
 **Scenarios: safety**
 
-- **SAFE-01 Tokens stay secret.** Given a sign-in token, then it is never written to the vault, the library, logs or crash reports, and it is stored with Electron's `safeStorage`. Crash reports and `safeStorage` are also checked by hand.
+- **SAFE-01 Tokens stay secret.** Given a sign-in token, then it is never written to the vault, the library, logs or crash reports, and it is saved only in a file that just the user's Mac account can read, with no Keychain prompt. Crash reports are also checked by hand.
 - **SAFE-02 Network use.** Given normal use, the only network traffic is the update check, GitHub sign-in and pushes to the connected repo (checked by hand).
 - **SAFE-03 Look and feel.** Given the app, it matches the Visual design section and the committed mockup (checked by hand).
 
