@@ -2,6 +2,8 @@
 
 Thanks for helping. Spec Vault is in open beta and has one maintainer, so this guide is short and is meant to save your time as much as theirs. If something here is unclear, open an issue and ask.
 
+> **Short version:** bugs and ideas → [open an issue](https://github.com/3sannasia/spec-vault/issues/new). Small fixes → send a pull request. Anything bigger → open an issue first and wait for a yes. Code changes start in the spec with a test; the details are below.
+
 ## Ways to help
 
 - **Report a bug.** [Open an issue](https://github.com/3sannasia/spec-vault/issues/new) with what you did, what you expected, what happened instead, and your macOS and Spec Vault versions (**Spec Vault → About Spec Vault**). Search the [existing issues](https://github.com/3sannasia/spec-vault/issues?q=is%3Aissue) first, including closed ones.
