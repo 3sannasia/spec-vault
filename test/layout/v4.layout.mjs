@@ -49,6 +49,9 @@ export default [
     ],
     async check(exec) {
       const failures = [];
+      // A Mac set to always show scroll bars, and Linux CI, give the list a 15 px scroll bar.
+      await exec(`document.head.insertAdjacentHTML('beforeend',
+        '<style>.side-scroll::-webkit-scrollbar { width: 15px }</style>')`);
       for (const view of ['Folders', 'Backup']) {
         await exec(clickTab(view));
         await until(
@@ -61,7 +64,9 @@ export default [
         );
         await sleep(200);
         const m = await exec(`(() => {
-          const sc = document.querySelector('.side-scroll').getBoundingClientRect();
+          const el = document.querySelector('.side-scroll');
+          // The scroll area ends where its scroll bar starts, not at the outer edge.
+          const sc = { right: el.getBoundingClientRect().left + el.clientLeft + el.clientWidth };
           const edge = (sel) =>
             [...document.querySelectorAll(sel)].map((e) => {
               const r = e.getBoundingClientRect();
